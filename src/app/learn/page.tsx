@@ -1,3 +1,4 @@
+import { WhaleEmptyState } from "@/components/whale-empty-state";
 import { SearchFilters, type SearchField } from "@/components/search-filters";
 import { BrowsePosition } from "@/components/browse-back";
 import { headers } from "next/headers";
@@ -128,16 +129,13 @@ export default async function Learn({
           共{resources.length}条资源 · 第{page}页
         </p>
         {!resources.length && (
-          <section className="empty-state surface">
-            <h2>{filters.saved === "1" ? "还没有符合条件的收藏" : "暂时没有匹配资料"}</h2>
-            <p>试试调整条件，或查看其他考试的学习资料。</p>
-            <Link href="/learn" className="button-secondary">
+          <WhaleEmptyState
+            message={filters.saved === "1" ? "还没有符合条件的收藏" : "暂时没有匹配资料"}
+          >
+            <Link href="/learn" className="button-primary">
               清除筛选
             </Link>
-            <Link href="/exams" className="button-secondary">
-              浏览考试
-            </Link>
-          </section>
+          </WhaleEmptyState>
         )}
         <div className="grid gap-4 md:grid-cols-2">
           {resources.slice((page - 1) * 12, page * 12).map((item) => (

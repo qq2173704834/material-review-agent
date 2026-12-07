@@ -1,4 +1,5 @@
 "use client";
+import { FilePicker } from "./file-picker";
 import { useEffect, useSyncExternalStore, useRef, useState, type ReactElement } from "react";
 function subscribeCapability(): () => void {
   return () => {};
@@ -111,8 +112,7 @@ export function StudyImageInput({
       <summary className="min-h-11">拍题或语音输入</summary>
       <label className="block">
         选择图片（JPG / PNG）
-        <input
-          type="file"
+        <FilePicker
           accept="image/jpeg,image/png"
           disabled={disabled || reading}
           onChange={(e) => {

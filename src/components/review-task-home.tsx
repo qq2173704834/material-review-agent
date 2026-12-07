@@ -1,7 +1,8 @@
+import { WhaleEmptyState } from "./whale-empty-state";
 import { headers } from "next/headers";
 import { displayDateTime } from "@/lib/display-date";
 import { requestIdentity } from "@/lib/server/access-config";
-import { ArrowRight, FileCheck2, FolderOpen, Plus } from "lucide-react";
+import { ArrowRight, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { AppShell } from "@/components/app-shell";
@@ -160,26 +161,11 @@ export default async function TasksPage(): Promise<ReactElement> {
             </h2>
             <Badge>尚未创建任务</Badge>
           </div>
-          <div className="flex flex-col items-center px-5 py-14 text-center sm:py-20">
-            <div className="relative mb-8 flex size-28 items-center justify-center rounded-full bg-primary/5">
-              <span className="absolute inset-2 rounded-full border border-dashed border-primary/20" />
-              <div className="relative -rotate-6 rounded-xl border border-primary/15 bg-white p-5 shadow-[0_8px_24px_-12px_#5b57d660]">
-                <FolderOpen className="size-10 text-primary" strokeWidth={1.4} aria-hidden="true" />
-              </div>
-              <span className="absolute right-0 bottom-1 rounded-lg border border-border bg-white p-2 text-primary">
-                <FileCheck2 className="size-5" aria-hidden="true" />
-              </span>
-            </div>
-            <h3 className="text-xl font-semibold tracking-tight">提交材料前，先自查一遍</h3>
-            <p className="mt-3 max-w-md text-sm leading-7 text-muted-foreground">
-              导入通知与材料，检查缺项、格式和信息一致性。
-            </p>
-            <Button asChild variant="outline" className="mt-7">
-              <Link href="/tasks/new">
-                创建第一个任务 <ArrowRight aria-hidden="true" />
-              </Link>
-            </Button>
-          </div>
+          <WhaleEmptyState message="导入通知与材料，检查缺项、格式和信息一致性。">
+            <Link className="button-primary" href="/tasks/new">
+              创建第一个任务 <ArrowRight aria-hidden="true" />
+            </Link>
+          </WhaleEmptyState>
         </section>
       )}
     </AppShell>

@@ -1,14 +1,105 @@
 import type { ReactElement } from "react";
 
 /** Original project artwork, shared by the launcher and conversation header. */
-export function AssistantMascot({ thinking = false }: { thinking?: boolean }): ReactElement {
+type Mood = "idle" | "thinking" | "complete" | "adjusted" | "error";
+const faces: Record<Mood, ReactElement> = {
+  idle: (
+    <g>
+      <ellipse cx="28" cy="39" rx="3" ry="4" fill="#154964" />
+      <ellipse cx="49" cy="39" rx="3" ry="4" fill="#154964" />
+      <path
+        d="M34 46Q39 51 44 46"
+        fill="none"
+        stroke="#17546e"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+    </g>
+  ),
+  thinking: (
+    <g>
+      <ellipse cx="30" cy="36" rx="2.6" ry="3.4" fill="#154964" />
+      <ellipse cx="51" cy="36" rx="2.6" ry="3.4" fill="#154964" />
+      <circle cx="39" cy="48" r="2.4" fill="none" stroke="#17546e" strokeWidth="2" />
+      <circle cx="64" cy="12" r="2.6" fill="#6D4FD8" />
+      <circle cx="71" cy="12" r="2.6" fill="#8B74E4" />
+      <circle cx="78" cy="12" r="2.6" fill="#A795EC" />
+    </g>
+  ),
+  complete: (
+    <g>
+      <path
+        d="M24 40Q28 35 32 40M45 40Q49 35 53 40"
+        fill="none"
+        stroke="#154964"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <path d="M32 46Q39 55 46 46Z" fill="#17546e" />
+      <path d="M70 14l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#FF9A3C" />
+      <path d="M8 18l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z" fill="#FF9A3C" />
+    </g>
+  ),
+  adjusted: (
+    <g>
+      <ellipse cx="28" cy="39" rx="3" ry="4" fill="#154964" />
+      <path
+        d="M45 39Q49 36 53 39"
+        fill="none"
+        stroke="#154964"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M33 46Q39 52 45 46"
+        fill="none"
+        stroke="#17546e"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <circle cx="70" cy="16" r="9" fill="#6D4FD8" />
+      <path
+        d="M66 16l3 3 5-6"
+        fill="none"
+        stroke="#fff"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </g>
+  ),
+  error: (
+    <g>
+      <path d="M24 33l7 3M54 33l-7 3" stroke="#154964" strokeWidth="2" strokeLinecap="round" />
+      <ellipse cx="28" cy="40" rx="3" ry="3.6" fill="#154964" />
+      <ellipse cx="49" cy="40" rx="3" ry="3.6" fill="#154964" />
+      <path
+        d="M33 49Q36 46 39 49Q42 52 45 49"
+        fill="none"
+        stroke="#17546e"
+        strokeWidth="2"
+        strokeLinecap="round"
+      />
+      <path d="M64 22Q68 28 64 31Q60 28 64 22Z" fill="#7FC8F8" stroke="#2F6FDE" strokeWidth="1.2" />
+    </g>
+  ),
+};
+export function AssistantMascot({
+  thinking = false,
+  mood = "idle",
+}: {
+  thinking?: boolean;
+  mood?: Mood;
+}): ReactElement {
+  const state = thinking ? "thinking" : mood;
   return (
     <svg
       aria-hidden="true"
       width="48"
       height="48"
-      viewBox="0 0 80 80"
-      className={`assistant-mascot shrink-0 ${thinking ? "is-thinking" : ""}`}
+      viewBox="0 0 84 80"
+      data-mood={state}
+      className={`assistant-mascot shrink-0 ${state === "thinking" ? "is-thinking" : ""}`}
     >
       <ellipse cx="39" cy="73" rx="24" ry="3" fill="#0f766e" opacity=".12" />
       <g className="mascot-body">
@@ -33,19 +124,9 @@ export function AssistantMascot({ thinking = false }: { thinking?: boolean }): R
           strokeWidth="1.7"
         />
         <path d="M28 23Q40 19 51 24" fill="none" stroke="#17546e" strokeWidth="3" />
-        <g className="mascot-eyes" fill="#154964">
-          <ellipse cx="28" cy="39" rx="3" ry="4" />
-          <ellipse cx="49" cy="39" rx="3" ry="4" />
-        </g>
         <circle cx="22" cy="46" r="4" fill="#f9a8bf" opacity=".65" />
         <circle cx="55" cy="46" r="4" fill="#f9a8bf" opacity=".65" />
-        <path
-          d="M34 46Q39 51 44 46"
-          fill="none"
-          stroke="#17546e"
-          strokeWidth="2"
-          strokeLinecap="round"
-        />
+        {faces[state]}
         <path
           d="M20 52Q13 48 10 54Q13 60 23 58"
           fill="#38b4c2"
@@ -54,10 +135,6 @@ export function AssistantMascot({ thinking = false }: { thinking?: boolean }): R
         />
         <path d="M35 57L28 53L29 63L36 60L43 64L46 54L38 57" fill="#17546e" />
         <circle cx="37" cy="58" r="2.6" fill="#f5faff" />
-      </g>
-      <g className="mascot-bubbles" fill="#38b4c2">
-        <circle cx="68" cy="22" r="3" />
-        <circle cx="62" cy="13" r="2" />
       </g>
     </svg>
   );

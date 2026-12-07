@@ -1,3 +1,4 @@
+import { WhaleEmptyState } from "@/components/whale-empty-state";
 import { examTimeline } from "@/lib/exam-timeline";
 import { personalSchedule } from "@/lib/server/personal-schedule";
 import { safeBrowseReturn } from "@/lib/browse-return";
@@ -129,7 +130,11 @@ export default async function Page({
                 </p>
               ))
             ) : (
-              <p>暂无反馈。</p>
+              <WhaleEmptyState message="暂无反馈。">
+                <Link href="/exams" className="button-primary">
+                  查看考试公告
+                </Link>
+              </WhaleEmptyState>
             )}
           </section>
         )}
@@ -150,7 +155,11 @@ export default async function Page({
                 </article>
               ))
             ) : (
-              <p>暂无学习资料收藏，可到学习页选择。</p>
+              <WhaleEmptyState message="还没有收藏的资料。">
+                <Link href="/learn" className="button-primary">
+                  浏览学习资料
+                </Link>
+              </WhaleEmptyState>
             )}
           </section>
         )}
@@ -158,13 +167,11 @@ export default async function Page({
           <section className="surface space-y-4">
             <h2 className="text-xl font-semibold">收藏的考试 · {items.length}</h2>
             {!items.length && (
-              <p>
-                还没有收藏，
-                <Link href="/exams" className="text-primary underline">
+              <WhaleEmptyState message="还没有收藏的考试。">
+                <Link href="/exams" className="button-primary">
                   前往考试中心
                 </Link>
-                。
-              </p>
+              </WhaleEmptyState>
             )}
             {items.map((item) => (
               <article className="space-y-3 rounded-xl border p-5" key={item.id}>

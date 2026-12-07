@@ -1,4 +1,5 @@
 "use client";
+import { FilterSheet } from "./filter-sheet";
 import Link from "next/link";
 import type { ReactElement } from "react";
 import { RotateCcw, Search, X } from "lucide-react";
@@ -85,14 +86,10 @@ export function SearchFilters({
           }
         }}
       >
-        <div className="grid gap-4 sm:grid-cols-3">{common.map(field)}</div>
-        {extra.length > 0 && (
-          <details className="mt-4" open={extra.some((item) => filters[item.name])}>
-            <summary className="goal-summary">更多筛选</summary>
-            <div className="grid gap-4 sm:grid-cols-3 mt-3">{extra.map(field)}</div>
-          </details>
-        )}
-        <div className="flex flex-wrap gap-3 mt-4">
+        <div className="filter-bar">
+          {common.map(field)}
+          {extra.length > 0 && <FilterSheet>{extra.map(field)}</FilterSheet>}
+
           <button className="button-primary">
             <Search size={16} />
             {submit}

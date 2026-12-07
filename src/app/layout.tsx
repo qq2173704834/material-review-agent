@@ -1,6 +1,7 @@
 import { ExamAssistantWidget } from "@/components/exam-assistant-widget";
 import { isLegacyTestMode } from "@/lib/server/access-config";
 import "@/app/globals.css";
+import "@/app/study-controls.css";
 
 import type { Metadata } from "next";
 import type { ReactElement, ReactNode } from "react";

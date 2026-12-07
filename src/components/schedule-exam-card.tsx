@@ -55,6 +55,7 @@ export function ScheduleExamCard({ node, now }: { node: ScheduleNode; now: numbe
   }
   return (
     <article
+      data-schedule-group={node.group}
       id={encodeURIComponent(node.id)}
       className="space-y-3 rounded-2xl border bg-card p-4"
       aria-label={node.title}

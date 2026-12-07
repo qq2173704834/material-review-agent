@@ -1,4 +1,9 @@
 "use client";
+import { CalendarInput } from "./calendar-input";
+import { WhaleEmptyState } from "./whale-empty-state";
+import { FilterSheet } from "./filter-sheet";
+import { scheduleGroup } from "@/lib/schedule";
+import { FilePicker } from "./file-picker";
 import { ScheduleExamCard } from "@/components/schedule-exam-card";
 import { BrowsePosition } from "@/components/browse-back";
 import { notifyScheduleChanged } from "@/components/schedule-refresh";
@@ -323,6 +328,7 @@ export function CampusHub({
     node.event ? renderEvent(node.event) : <ScheduleExamCard key={node.id} node={node} now={now} />;
   const renderEvent = (event: CampusEvent): ReactElement => (
     <article
+      data-schedule-group={scheduleGroup(event.kind)}
       id={`event-${event.id}`}
       key={event.id}
       aria-label={event.title}
@@ -553,6 +559,7 @@ export function CampusHub({
       </p>
       {isSettingsOpen && (
         <form
+          id="campus-school-settings"
           className="grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-2"
           onSubmit={(event) => {
             event.preventDefault();
@@ -698,7 +705,7 @@ export function CampusHub({
             </label>
             <label className="text-sm">
               原通知 / 消息日期（相对日期需要）
-              <input
+              <CalendarInput
                 type="date"
                 className={fieldClass}
                 value={referenceDate}
@@ -712,8 +719,7 @@ export function CampusHub({
             </button>
             <label className={buttonClass}>
               上传通知
-              <input
-                type="file"
+              <FilePicker
                 className="max-w-52 text-xs"
                 disabled={busy}
                 accept=".pdf,.docx,.txt,.jpg,.jpeg,.png"
@@ -871,7 +877,7 @@ export function CampusHub({
       )}
       {tab === "notices" ? (
         <>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="filter-bar">
             <select
               aria-label="通知分类"
               className={`${fieldClass} max-w-44`}
@@ -891,26 +897,47 @@ export function CampusHub({
               />{" "}
               只看未读
             </label>
-            <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                checked={favoritesOnly}
-                onChange={(event) => setFavoritesOnly(event.target.checked)}
-              />
-              我的收藏
-            </label>
+            <FilterSheet>
+              <label className="flex items-center gap-2 text-sm">
+                <input
+                  type="checkbox"
+                  checked={favoritesOnly}
+                  onChange={(event) => setFavoritesOnly(event.target.checked)}
+                />
+                我的收藏
+              </label>
+            </FilterSheet>
+          </div>
+          <div className="flex flex-wrap gap-2 items-center" aria-label="通知筛选结果">
+            <span role="status">共 {visibleNotices.length} 条通知</span>
+            {category && (
+              <button className="filter-chip" onClick={() => setCategory("")}>
+                {category} ×
+              </button>
+            )}
+            {unread && (
+              <button className="filter-chip" onClick={() => setUnread(false)}>
+                只看未读 ×
+              </button>
+            )}
+            {favoritesOnly && (
+              <button className="filter-chip" onClick={() => setFavoritesOnly(false)}>
+                我的收藏 ×
+              </button>
+            )}
           </div>
           {!visibleNotices.length && (
-            <div className="space-y-3 rounded-2xl bg-muted p-6" role="status">
-              <p>
-                {notices.length
+            <WhaleEmptyState
+              message={
+                notices.length
                   ? "没有符合筛选条件的通知。"
                   : school
                     ? hasCampusNoticeSource(school.id)
                       ? "暂未收录本校通知，可先查看上方学校通知原文，或导入收到的通知。"
                       : "暂未收录本校通知。可先查找学校通知，或到我的日程导入收到的消息。"
-                    : "选择学校后查看本校通知，也可以先添加个人日程。"}
-              </p>
+                    : "选择学校后查看本校通知，也可以先添加个人日程。"
+              }
+            >
               {notices.length > 0 ? (
                 <button
                   className={buttonClass}
@@ -922,14 +949,26 @@ export function CampusHub({
                 >
                   查看全部通知
                 </button>
+              ) : school ? (
+                <Link href="/me/schedule" className={buttonClass}>
+                  导入通知 / 添加日程 →
+                </Link>
               ) : (
-                school && (
-                  <Link href="/me/schedule" className={buttonClass}>
-                    导入通知 / 添加日程 →
-                  </Link>
-                )
+                <button
+                  className={buttonClass}
+                  onClick={() => {
+                    setIsSettingsOpen(true);
+                    requestAnimationFrame(() =>
+                      document
+                        .querySelector<HTMLInputElement>("#campus-school-settings input")
+                        ?.focus(),
+                    );
+                  }}
+                >
+                  查找学校
+                </button>
               )}
-            </div>
+            </WhaleEmptyState>
           )}
           <div className="grid gap-4 lg:grid-cols-2">
             {visibleNotices
@@ -1150,7 +1189,7 @@ export function CampusHub({
                 </button>
                 <label className="text-sm">
                   <span className="sr-only">月份</span>
-                  <input
+                  <CalendarInput
                     type="month"
                     value={month}
                     onChange={(event) => {
@@ -1235,7 +1274,14 @@ export function CampusHub({
                         </span>
                         {items.length > 0 && (
                           <span className="mt-1 flex items-center justify-center gap-1 text-[10px]">
-                            <span className="size-1 rounded-full bg-current" />
+                            {[...new Set(items.map((item) => item.group))].map((group) => (
+                              <span
+                                aria-hidden="true"
+                                key={group}
+                                data-schedule-group={group}
+                                className="calendar-mark"
+                              />
+                            ))}
                             {items.length}项
                           </span>
                         )}
@@ -1256,13 +1302,19 @@ export function CampusHub({
           </div>
           {!(view === "month" ? dated.filter((node) => scheduleDate(node.value) === day) : dated)
             .length && (
-            <p className="rounded-2xl bg-muted p-6 text-sm">
-              {view === "month"
-                ? "这一天暂无安排。"
-                : pendingNodes.length
-                  ? "暂无有明确日期的待办，可查看下方“时间待定”或添加日程。"
-                  : "暂无待办，可添加日程或选择考试目标。"}
-            </p>
+            <WhaleEmptyState
+              message={
+                view === "month"
+                  ? "这一天暂无安排。"
+                  : pendingNodes.length
+                    ? "暂无有明确日期的待办，可查看下方“时间待定”或添加日程。"
+                    : "暂无待办，可添加日程或选择考试目标。"
+              }
+            >
+              <button className="button-primary" onClick={() => openEditor(blankEvent())}>
+                创建个人安排
+              </button>
+            </WhaleEmptyState>
           )}
           {pendingNodes.length > 0 && (
             <details

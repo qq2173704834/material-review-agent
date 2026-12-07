@@ -1,4 +1,5 @@
 "use client";
+import { FilePicker } from "./file-picker";
 import { useState, type ReactElement } from "react";
 import type { PhotoCheck } from "@/lib/photo-spec";
 export function PhotoSelfCheck({ notice }: { notice: string }): ReactElement {
@@ -61,8 +62,7 @@ export function PhotoSelfCheck({ notice }: { notice: string }): ReactElement {
             }}
           />
         </label>
-        <input
-          type="file"
+        <FilePicker
           aria-label="选择报名照片"
           accept="image/png,image/jpeg"
           required

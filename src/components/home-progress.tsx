@@ -1,3 +1,4 @@
+import { AssistantMascot } from "./assistant-mascot";
 import { SampleButton } from "./sample-button";
 import { sampleKind } from "@/lib/server/sample-account";
 import { headers } from "next/headers";
@@ -69,6 +70,9 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
           </>
         ) : (
           <>
+            <div className="whale-hero">
+              <AssistantMascot />
+            </div>
             <p className="my-4">选择你想参加的考试，就可以查看日程、练习和报名材料。</p>
             <Link className="button-primary min-h-11" href="/me#goals">
               建立第一个考试目标

@@ -1,5 +1,6 @@
 "use client";
 
+import { CalendarInput } from "./calendar-input";
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import Link from "next/link";
@@ -695,7 +696,7 @@ export function PreparationCenter({
                   </label>
                   <label>
                     安排日期（可留空）
-                    <input name="date" type="date" defaultValue={editingTask?.date} />
+                    <CalendarInput name="date" type="date" defaultValue={editingTask?.date} />
                   </label>
                   <label>
                     预计分钟
@@ -719,7 +720,7 @@ export function PreparationCenter({
                   </label>
                   <label>
                     完成日期（未完成留空）
-                    <input name="doneOn" type="date" defaultValue={editingTask?.doneOn} />
+                    <CalendarInput name="doneOn" type="date" defaultValue={editingTask?.doneOn} />
                   </label>
                   <label className="sm:col-span-2">
                     关联资料
@@ -800,11 +801,11 @@ export function PreparationCenter({
                   </label>
                   <label>
                     个人阶段开始
-                    <input type="date" name="start" defaultValue={editingStage?.start} />
+                    <CalendarInput type="date" name="start" defaultValue={editingStage?.start} />
                   </label>
                   <label>
                     个人阶段结束
-                    <input type="date" name="end" defaultValue={editingStage?.end} />
+                    <CalendarInput type="date" name="end" defaultValue={editingStage?.end} />
                   </label>
                   <button disabled={busy} className="button-primary">
                     保存阶段
@@ -1027,7 +1028,7 @@ export function PreparationCenter({
                           }
                         />
                         <div className="flex flex-wrap gap-2">
-                          <input
+                          <CalendarInput
                             aria-label={`任务日期${index + 1}`}
                             type="date"
                             value={item.date}
@@ -1376,7 +1377,7 @@ export function PreparationCenter({
                 </label>
                 <label>
                   日期
-                  <input
+                  <CalendarInput
                     name="date"
                     type="date"
                     required

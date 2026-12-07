@@ -1,4 +1,5 @@
 "use client";
+import { CalendarInput } from "./calendar-input";
 import { useEffect, useState } from "react";
 import type { ReactElement } from "react";
 import { EXAM_CATEGORIES, EXAM_REGIONS } from "@/domain/exam-catalog";
@@ -191,7 +192,7 @@ export function LearningAdmin(): ReactElement {
         </label>
         <label>
           目录状态官方生效日期
-          <input
+          <CalendarInput
             name="catalogEffectiveAt"
             type="date"
             defaultValue={content?.catalogEffectiveAt ?? ""}

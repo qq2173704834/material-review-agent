@@ -1,4 +1,5 @@
 "use client";
+import { AssistantMascot } from "./assistant-mascot";
 import Link from "next/link";
 import { useState, type ReactElement } from "react";
 import type { PlanCard } from "@/domain/agent-plan";
@@ -28,6 +29,17 @@ export function AgentPlanCard({ card }: { card: PlanCard }): ReactElement {
   return (
     <fieldset className="mt-3 rounded-xl border bg-card p-3">
       <legend>本周学习计划</legend>
+      <AssistantMascot
+        mood={
+          error
+            ? "error"
+            : status === "saving"
+              ? "thinking"
+              : status === "saved"
+                ? "complete"
+                : "adjusted"
+        }
+      />
       {plan.reason && <p>{plan.reason}</p>}
       {plan.items.map((item, index) => (
         <label key={index} className="flex min-h-11 items-center gap-2">

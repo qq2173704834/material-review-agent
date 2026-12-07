@@ -1,4 +1,6 @@
 "use client";
+import { WhaleEmptyState } from "./whale-empty-state";
+import { AssistantMascot } from "./assistant-mascot";
 import { useState, type ReactElement } from "react";
 import Link from "next/link";
 import { AgentPlanCard } from "./agent-plan-card";
@@ -214,6 +216,9 @@ export function PracticeSession({
       )}
       {result && (
         <section className="surface space-y-3">
+          <div className="whale-hero">
+            <AssistantMascot mood="complete" />
+          </div>
           <h2>
             本次得分 {Number(result.grades.reduce((a, g) => a + g.points, 0).toFixed(2))} /{" "}
             {result.questions.length}
@@ -268,6 +273,17 @@ export function PracticeSession({
         </section>
       )}
       <TopicProgressList topics={history.topics} />
+      {!history.mistakes.length && !current && (
+        <WhaleEmptyState message="错题本还是空的，完成一次练习后可以在这里复习。">
+          <button
+            className="button-primary"
+            disabled={busy}
+            onClick={() => void run(() => start())}
+          >
+            开始第一次练习
+          </button>
+        </WhaleEmptyState>
+      )}
       {!!history.mistakes.length && (
         <section className="surface space-y-2">
           <h2>错题本</h2>

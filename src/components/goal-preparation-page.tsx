@@ -1,3 +1,4 @@
+import { WhaleEmptyState } from "@/components/whale-empty-state";
 import { TopicProgressList } from "./topic-progress";
 import { practiceHistory } from "@/lib/server/practice-store";
 import { personalSchedule } from "@/lib/server/personal-schedule";
@@ -39,13 +40,11 @@ export default async function Page({
       <AppShell activePage="me">
         <section className="surface">
           <h1 className="text-3xl font-semibold">{recordsOnly ? "学习记录" : "考试目标"}</h1>
-          <p className="my-4">添加一个考试目标，开始安排自己的备考路线。</p>
-          <Link className="button-primary" href="/me">
-            ＋ 添加考试目标
-          </Link>
-          <Link className="button-secondary ml-2" href="/exams">
-            浏览考试
-          </Link>
+          <WhaleEmptyState message="添加一个考试目标，开始安排自己的备考路线。">
+            <Link className="button-primary" href="/me#goals">
+              ＋ 添加考试目标
+            </Link>
+          </WhaleEmptyState>
         </section>
       </AppShell>
     );

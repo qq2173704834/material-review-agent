@@ -1,3 +1,4 @@
+import { WhaleEmptyState } from "@/components/whale-empty-state";
 import { examTimeline } from "@/lib/exam-timeline";
 import { headers } from "next/headers";
 import { sessionAccount } from "@/lib/server/account-auth";
@@ -125,18 +126,11 @@ export default async function Page({
           找到{results.length}条公告 · 第{page}页
         </p>
         {!results.length && (
-          <section className="empty-state surface">
-            <h2 className="font-semibold">
-              {all.length ? "没有匹配的考试公告" : "考试公告正在整理中"}
-            </h2>
-            <p className="mt-2 text-muted-foreground">试试调整筛选，或从官方入口了解最新安排。</p>
-            <Link href="/exams" className="button-secondary">
-              清除筛选
+          <WhaleEmptyState message={all.length ? "没有匹配的考试公告" : "考试公告正在整理中"}>
+            <Link href={all.length ? "/exams" : "#exam-directory"} className="button-primary">
+              {all.length ? "清除筛选" : "浏览考试目录"}
             </Link>
-            <a href="#exam-directory" className="button-secondary">
-              浏览考试目录
-            </a>
-          </section>
+          </WhaleEmptyState>
         )}
         <div className="grid gap-4">
           {results.slice((page - 1) * 20, page * 20).map((item) => (

@@ -1,4 +1,5 @@
 "use client";
+import { WhaleEmptyState } from "@/components/whale-empty-state";
 import { examTimeline } from "@/lib/exam-timeline";
 import { useEffect, useRef, useState } from "react";
 import { notifyScheduleChanged } from "@/components/schedule-refresh";
@@ -98,9 +99,20 @@ export function StudentGoals({
       </Link>
       <div className="grid gap-3 md:grid-cols-2">
         {!goals.length && (
-          <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground md:col-span-2">
-            还没有考试目标。展开下方“添加考试目标”，或从考试中心选择公告，即可开始记录备考进度。
-          </p>
+          <WhaleEmptyState message="还没有考试目标，选一门想准备的考试吧。">
+            <button
+              type="button"
+              className="button-primary"
+              onClick={() => {
+                if (editor.current) {
+                  editor.current.open = true;
+                  editor.current.querySelector("select")?.focus();
+                }
+              }}
+            >
+              选择考试目标
+            </button>
+          </WhaleEmptyState>
         )}
         {goals.map((goal) => (
           <article key={goal.id} className="space-y-2 rounded-xl border p-4">

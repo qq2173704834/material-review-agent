@@ -1,5 +1,6 @@
 "use client";
 
+import { FilePicker } from "./file-picker";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useUploadQueue } from "@/lib/use-upload-queue";
@@ -89,10 +90,10 @@ export function SupplementSourceUpload({ taskId }: { taskId: string }): ReactEle
         <label htmlFor="supplement-source-file" className="text-xs">
           选择或拖入 PDF、DOCX、TXT 通知文件，自动读取
         </label>
-        <input
+        <FilePicker
           id="supplement-source-file"
           aria-label="选择补充来源文件"
-          type="file"
+
           multiple
           accept=".pdf,.docx,.txt"
           onChange={(event) => {

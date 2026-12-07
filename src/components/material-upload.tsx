@@ -1,5 +1,6 @@
 "use client";
 
+import { FilePicker } from "./file-picker";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
@@ -50,10 +51,10 @@ export function MaterialUpload({
         <label htmlFor="material-files" className="block text-sm font-medium">
           选择或拖入文件，自动上传并读取
         </label>
-        <input
+        <FilePicker
           id="material-files"
           aria-label="选择审查材料"
-          type="file"
+
           multiple
           accept=".pdf,.docx,.txt,.xlsx,.csv,.jpg,.jpeg,.png,.zip,.md,.json,.yaml,.yml,.mp4,.webm,.mov"
           onChange={(event) => {

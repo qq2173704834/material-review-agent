@@ -1,5 +1,6 @@
 "use client";
 
+import { FilePicker } from "./file-picker";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExamSourcePicker } from "@/components/exam-source-picker";
@@ -255,9 +256,9 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
             <label className="block text-sm font-medium" htmlFor="source-file">
               要求文件
             </label>
-            <input
+            <FilePicker
               id="source-file"
-              type="file"
+
               required
               accept=".pdf,.docx,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain"
               onChange={(event) => setSourceFile(event.target.files?.[0] ?? null)}
