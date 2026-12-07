@@ -10,6 +10,7 @@ import { reviewTaskIdSchema } from "@/domain/review-task";
 import { hasCurrentRuleSources } from "@/domain/review-rule";
 import { getReviewStore } from "@/lib/server/review-store";
 import { RuleReview } from "@/components/rule-review";
+import { PhotoSelfCheck } from "@/components/photo-check";
 import { MaterialUpload } from "@/components/material-upload";
 import { ReviewExecutionPanel } from "@/components/review-execution";
 import { getRuntimeStatus } from "@/lib/server/runtime-status";
@@ -190,6 +191,7 @@ export default async function TaskPage({ params }: TaskPageProps): Promise<React
         }
         materials={
           <>
+            <PhotoSelfCheck notice={task.noticeSource.originalText} />
             <MaterialUpload key={task.id} taskId={task.id} initialMaterials={task.materials} />
             <details className="mt-4 rounded-xl border p-3">
               <summary className="cursor-pointer text-sm text-primary">添加链接 / 代码仓库</summary>

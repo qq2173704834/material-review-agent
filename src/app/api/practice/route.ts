@@ -2,6 +2,7 @@ import { sessionAccount } from "@/lib/server/account-auth";
 import { readSmallJson } from "@/lib/server/request-json";
 import {
   practiceHistory,
+  savePhotoMistake,
   setPracticeMastery,
   startPractice,
   submitPractice,
@@ -27,6 +28,9 @@ export async function POST(request: Request): Promise<Response> {
         return Response.json(await startPractice(account.id, input, request.signal));
       case "submit":
         return Response.json(await submitPractice(account.id, input, request.signal));
+      case "save-photo":
+        savePhotoMistake(account.id, input);
+        return Response.json({ ok: true });
       case "mastery":
         setPracticeMastery(account.id, input);
         return Response.json({ ok: true });

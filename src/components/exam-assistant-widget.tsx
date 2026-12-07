@@ -1,7 +1,11 @@
 "use client";
+import dynamic from "next/dynamic";
+import { StudyImageInput } from "./study-image-input";
 import { ContentFeedback } from "@/components/content-feedback";
-import { AgentScheduleCard } from "@/components/agent-schedule-card";
-import { AgentPlanCard } from "@/components/agent-plan-card";
+const AgentScheduleCard = dynamic(() =>
+  import("./agent-schedule-card").then((m) => m.AgentScheduleCard),
+);
+const AgentPlanCard = dynamic(() => import("./agent-plan-card").then((m) => m.AgentPlanCard));
 import { AssistantMascot } from "@/components/assistant-mascot";
 import { readAssistantStream } from "@/lib/assistant-stream";
 import type { AgentStep } from "@/domain/agent-plan";
@@ -42,6 +46,14 @@ function AssistantPanel(): ReactElement {
     [learning, setLearning] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const photoDraft = useRef(false);
+  const [photoAnswer, setPhotoAnswer] = useState<{
+    question: string;
+    answer: string;
+    id: string;
+    goalId?: string;
+  } | null>(null);
+  const [photoSaved, setPhotoSaved] = useState(false);
   const [partial, setPartial] = useState("");
   const [activeStep, setActiveStep] = useState("");
   const [finishedSteps, setFinishedSteps] = useState<AgentStep[]>([]);
@@ -91,6 +103,8 @@ function AssistantPanel(): ReactElement {
     historyAbort.current?.abort();
     historySequence.current++;
     setHistoryLoading(false);
+    photoDraft.current = false;
+    setPhotoAnswer(null);
     setOpen(false);
     setPartial("");
     setActiveStep("");
@@ -113,6 +127,19 @@ function AssistantPanel(): ReactElement {
     },
     [],
   );
+  useEffect(() => {
+    const openForGoal = (event: Event): void => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "string") return;
+      setGoal(event.detail);
+      setContext(true);
+      setOpen(true);
+      setError("");
+      setLearning(true);
+      void load(conversation);
+    };
+    window.addEventListener("study-assistant:open", openForGoal);
+    return () => window.removeEventListener("study-assistant:open", openForGoal);
+  }, [conversation, load]);
   async function send(): Promise<void> {
     if (pending.current || historyLoading || !question.trim()) return;
     pending.current = true;
@@ -120,6 +147,7 @@ function AssistantPanel(): ReactElement {
     setPartial("");
     setActiveStep("");
     setFinishedSteps([]);
+    const isPhoto = photoDraft.current;
     const submitted = {
       question,
       goalId: goal || undefined,
@@ -154,12 +182,26 @@ function AssistantPanel(): ReactElement {
             if (sequence !== sendSequence.current) return;
             if (event.type === "text") setPartial((value) => value + event.text);
             if (event.type === "step") {
-              setActiveStep(event.running ? event.step.label : "");
+              setActiveStep(
+                event.running
+                  ? [event.step.label, event.step.parameterSummary].filter(Boolean).join(" · ")
+                  : "",
+              );
               if (!event.running) setFinishedSteps((values) => [...values, event.step]);
             }
           })
         : ((await response.json()) as AssistantAnswer);
       if (sequence !== sendSequence.current) return;
+      if (isPhoto) {
+        setPhotoAnswer({
+          question: submitted.question,
+          answer: answer.answer,
+          id: attempt.current!.requestId,
+          goalId: submitted.goalId,
+        });
+        setPhotoSaved(false);
+        photoDraft.current = false;
+      }
       if (answer.conversationId) {
         setHistoryLoading(true);
         setConversation(answer.conversationId);
@@ -351,7 +393,8 @@ function AssistantPanel(): ReactElement {
                         <ol>
                           {message.payload.agentSteps.map((step, i) => (
                             <li key={i}>
-                              {step.label} · {step.summary}
+                              {step.failed ? "×" : "✓"} {step.label} · {step.parameterSummary}{" "}
+                              {step.summary} · {step.elapsedMs} ms
                             </li>
                           ))}
                         </ol>
@@ -380,6 +423,10 @@ function AssistantPanel(): ReactElement {
                         ))}
                       </div>
                     )}
+                    {!message.payload.conversationId &&
+                      (message.payload.planCard || message.payload.scheduleCard) && (
+                        <p className="mt-2 text-xs">本次会话未保存，刷新页面后请重新生成提案。</p>
+                      )}
                     {message.payload.scheduleCard && (
                       <AgentScheduleCard
                         key={message.payload.scheduleCard.schedule.id}
@@ -430,6 +477,7 @@ function AssistantPanel(): ReactElement {
                   </article>
                 ))}
               </div>
+              {busy && !activeStep && !partial && <p role="status">正在思考…</p>}
               {(finishedSteps.length > 0 || activeStep || partial) && (
                 <section className="rounded-xl border p-3 text-sm">
                   {!!finishedSteps.length && (
@@ -438,7 +486,8 @@ function AssistantPanel(): ReactElement {
                       <ol>
                         {finishedSteps.map((s, i) => (
                           <li key={i}>
-                            {s.label} · {s.failed ? "失败" : s.summary} · {s.elapsedMs} ms
+                            {s.failed ? "×" : "✓"} {s.label} · {s.parameterSummary}{" "}
+                            {s.failed ? "失败" : s.summary} · {s.elapsedMs} ms
                           </li>
                         ))}
                       </ol>
@@ -527,6 +576,38 @@ function AssistantPanel(): ReactElement {
                 void send();
               }}
             >
+              <StudyImageInput
+                disabled={busy}
+                onText={(text, isPhoto) => {
+                  photoDraft.current = isPhoto;
+                  setLearning(true);
+                  editRevision.current++;
+                  setQuestion(text);
+                  input.current?.focus();
+                }}
+              />
+              {photoAnswer && (
+                <button
+                  type="button"
+                  className="button-secondary min-h-11"
+                  disabled={photoSaved || busy}
+                  onClick={async () => {
+                    try {
+                      const res = await fetch("/api/practice?action=save-photo", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(photoAnswer),
+                      });
+                      if (!res.ok) throw Error("保存失败，请重试。");
+                      setPhotoSaved(true);
+                    } catch {
+                      setError("错题未保存，请重试。");
+                    }
+                  }}
+                >
+                  {photoSaved ? "已加入错题本" : "将拍题讲解加入错题本"}
+                </button>
+              )}
               <label className="block shrink-0 text-sm">
                 你的问题
                 <textarea

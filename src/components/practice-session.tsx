@@ -305,13 +305,15 @@ export function PracticeSession({
                 >
                   {m.mastered ? "恢复复习" : "标记已掌握"}
                 </button>{" "}
-                <button
-                  disabled={busy || (!!current && !result)}
-                  className="button-secondary"
-                  onClick={() => void run(() => start(m.topic, m.resourceId, m.id))}
-                >
-                  再练一次
-                </button>
+                {m.resourceId && (
+                  <button
+                    disabled={busy || (!!current && !result)}
+                    className="button-secondary"
+                    onClick={() => void run(() => start(m.topic, m.resourceId, m.id))}
+                  >
+                    再练一次
+                  </button>
+                )}
               </details>
             ))}
         </section>

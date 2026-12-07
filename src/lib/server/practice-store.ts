@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { containsPrivateOutput, supportedPolicyText } from "@/lib/study-output";
 import { retrieveKnowledge } from "./knowledge-index";
 import { assistantPolicy } from "@/lib/assistant-policy";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
@@ -40,9 +41,59 @@ interface PracticeRow {
 function practiceDb(): ReturnType<typeof platformDb> {
   const db = platformDb();
   db.exec(`CREATE TABLE IF NOT EXISTS practice_sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,goal_id TEXT REFERENCES student_goals(id) ON DELETE SET NULL,questions TEXT NOT NULL,responses TEXT,grades TEXT,mode TEXT NOT NULL,created_at INTEGER NOT NULL,submitted_at INTEGER);
+    CREATE TABLE IF NOT EXISTS photo_mistakes(user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,id TEXT NOT NULL,goal_id TEXT REFERENCES student_goals(id) ON DELETE SET NULL,question TEXT NOT NULL,answer TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,id));
     CREATE INDEX IF NOT EXISTS practice_owner ON practice_sessions(user_id,goal_id,submitted_at DESC);
     CREATE TABLE IF NOT EXISTS practice_mastery(user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,item_id TEXT NOT NULL,PRIMARY KEY(user_id,item_id));`);
   return db;
+}
+export function seedSamplePractice(userId: string, goalId: string): void {
+  const resource = preparationResources(userId, goalId).find(
+    (r) =>
+      r.content.kind === "resource" &&
+      r.content.permission !== "仅链接" &&
+      r.content.text.length >= 16,
+  );
+  if (!resource) throw new Error("缺少六级示例练习的站内资料。");
+  const text = resource.content.text.split(/[。\n]/).find((s) => s.length >= 12);
+  if (!text) throw new Error("示例资料原文过短。");
+  const quote = text.slice(0, 100);
+  const questions = Array.from({ length: 5 }, (_, i) => {
+    const answer = quote.slice(i + 1, i + 3);
+    return {
+      ...practiceQuestionSchema.parse({
+        kind: "填空",
+        stem: "依据原文补全：" + quote.slice(0, i + 1) + "____" + quote.slice(i + 3),
+        options: [],
+        answers: [answer],
+        explanation: "原文用词为「" + answer + "」。",
+        topic: resource.content.title.slice(0, 90),
+        resourceId: resource.id,
+        version: resource.version,
+        quote,
+      }),
+      id: randomUUID(),
+    };
+  });
+  const responses = questions.map((q, i) => (i > 2 ? q.answers : ["示例错答"]));
+  const grades = questions.map((q, i) => {
+    const correct = gradeObjective(q, responses[i]!);
+    return { correct, points: Number(correct), reason: q.explanation, evidence: "" };
+  });
+  const now = Date.now();
+  practiceDb()
+    .prepare(
+      "INSERT INTO practice_sessions(id,user_id,goal_id,questions,responses,grades,mode,created_at,submitted_at) VALUES(?,?,?,?,?,?,'mock',?,?)",
+    )
+    .run(
+      randomUUID(),
+      userId,
+      goalId,
+      JSON.stringify(questions),
+      JSON.stringify(responses),
+      JSON.stringify(grades),
+      now,
+      now,
+    );
 }
 function checkLimit(userId: string): void {
   const policy = assistantPolicy(process.env);
@@ -145,7 +196,13 @@ export async function startPractice(
       ) ||
       q.stem === retryItem?.stem ||
       questions.some((item) => item.stem === q.stem) ||
-      containsInstructionOverride(q.stem + q.explanation)
+      containsPrivateOutput(JSON.stringify(q)) ||
+      !supportedPolicyText([q.stem, ...q.options, ...q.answers, q.explanation].join("\n"), [
+        q.quote,
+      ]) ||
+      containsInstructionOverride(
+        [q.stem, ...q.answers, ...q.options, q.explanation, q.topic].join("\n"),
+      )
     )
       continue;
     questions.push({ ...q, id: randomUUID() });
@@ -241,6 +298,27 @@ export async function submitPractice(
     .run(responses, JSON.stringify(grades), Date.now(), userId, row.id).changes;
   return changed ? { questions, grades } : previous(find()!);
 }
+export function savePhotoMistake(userId: string, raw: unknown): void {
+  const item = z
+    .strictObject({
+      id: z.uuid(),
+      goalId: z.uuid().optional(),
+      question: z.string().trim().min(1).max(3000),
+      answer: z.string().trim().min(1).max(6000),
+    })
+    .parse(raw);
+  if (item.goalId && !studentGoal(userId, item.goalId)) throw Error("目标不存在。");
+  const db = practiceDb();
+  if (
+    !db
+      .prepare("SELECT 1 FROM assistant_requests WHERE user_id=? AND id=? AND status='completed'")
+      .get(userId, item.id)
+  )
+    throw Error("请先完成本人的拍题提问。");
+  db.prepare(
+    "INSERT OR IGNORE INTO photo_mistakes(user_id,id,goal_id,question,answer,created_at) VALUES(?,?,?,?,?,?)",
+  ).run(userId, item.id, item.goalId || null, item.question, item.answer, Date.now());
+}
 export interface PracticeMistake {
   id: string;
   stem: string;
@@ -304,6 +382,26 @@ export function practiceHistory(
         });
     }
   }
+  const photos = db
+    .prepare<
+      [string, string | null, string | null],
+      { id: string; question: string; answer: string; created_at: number }
+    >(
+      "SELECT * FROM photo_mistakes WHERE user_id=? AND (? IS NULL OR goal_id=?) ORDER BY created_at DESC",
+    )
+    .all(userId, goalId || null, goalId || null);
+  for (const p of photos)
+    mistakes.push({
+      id: p.id,
+      stem: p.question,
+      topic: "学生上传",
+      mastered: mastered.has(p.id),
+      submittedAt: p.created_at,
+      answers: [p.answer],
+      response: [],
+      resourceId: "",
+    });
+  mistakes.sort((a, b) => b.submittedAt - a.submittedAt);
   return {
     mistakes,
     topics: [...topics.values()].sort(
