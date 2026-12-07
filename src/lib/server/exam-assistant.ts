@@ -1,3 +1,4 @@
+import { containsPrivateOutput, supportedPolicyText } from "@/lib/study-output";
 import { retrieveKnowledge } from "./knowledge-index";
 import { personalSchedule } from "./personal-schedule";
 import { scheduleDate } from "@/lib/schedule";
@@ -622,6 +623,22 @@ export async function askExamAssistant(
     if (planningFailed) {
       answer.warning = "本次未能完成规划，已给出普通回答。";
       answer.agentSteps = planningSteps;
+    }
+    if (
+      containsPrivateOutput(JSON.stringify(answer)) ||
+      !supportedPolicyText(
+        answer.answer,
+        answer.citations.map((c) => c.quote),
+      )
+    ) {
+      answer = {
+        answer: "本次未找到可核验的依据，请查看该考试的官方通知。",
+        kind: "需补充信息",
+        mode,
+        warning: "",
+        citations: [],
+        conversationId,
+      };
     }
     answer.usage = { modelCall, cost: null };
     if (signal?.aborted) throw new Error("生成已取消；已发生的模型调用可能有耗用。");

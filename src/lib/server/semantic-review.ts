@@ -156,6 +156,10 @@ export async function reviewLiveRule(options: {
         coverage: context.coverage,
       },
     };
+  if (process.env.RAG_MATERIAL_MODE === "hybrid") {
+    const { rankPrivateEvidence } = await import("./knowledge-index");
+    context.snippets = await rankPrivateEvidence(rule.description, context.snippets);
+  }
   const generated = await generateModelJson({
     schema: semanticReviewSchema,
     operation: "material_review",

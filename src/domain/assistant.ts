@@ -15,7 +15,7 @@ export interface AssistantAnswer {
   agentSteps?: AgentStep[];
   planCard?: PlanCard;
   scheduleCard?: ScheduleCard;
-  actionLink?: { href: string; label: string };
+  actionLink?: { href: string; label: string; proposalId?: string };
   answer: string;
   kind: "考试信息" | "学习建议" | "需补充信息";
   mode: "mock" | "live" | "retrieval";

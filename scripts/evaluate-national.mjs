@@ -54,7 +54,7 @@ const summary = [
   "",
   `回归断言通过 ${details.filter((item) => item.passed).length}/${details.length}。长文同义样例记录实际命中表现。该表不评估材料最终判定。`,
   "",
-  "待补：Agent 行为、练习与人工抽检、混合检索排序指标、三类材料对照及真实模型成本。",
+  "其余结果见 [Agent 行为](national-agent-evaluation.md)、[检索对照](national-knowledge-evaluation.md) 和 [三类材料与练习](national-quality-evaluation.md)。真人抽检与实际模型费用另记。",
   "",
 ].join("\n");
 await writeFile(new URL("../docs/national-evaluation.md", import.meta.url), summary);

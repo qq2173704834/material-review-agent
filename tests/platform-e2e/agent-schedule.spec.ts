@@ -43,6 +43,14 @@ test("375px 助手核对通知、按项保存和撤销；旧提案与不同账�
       .map((frame) => JSON.parse(frame.slice(6)));
     expect(frames.map((e) => e.type)).toContain("text");
     const card = frames.at(-1).answer.scheduleCard;
+    const historySteps = panel
+      .locator("details")
+      .filter({ has: page.locator("summary").filter({ hasText: "查看规划步骤" }) });
+    const summary = historySteps.locator("summary");
+    await summary.click();
+    await expect(historySteps.locator("ol")).toContainText("预览日程变更");
+    await summary.click();
+    await expect(historySteps.locator("ol")).toBeHidden();
     const receipt = { ...card, selected: [0] };
     expect(
       (await other.request.post("/api/assistant/confirm?kind=schedule", { data: receipt })).ok(),

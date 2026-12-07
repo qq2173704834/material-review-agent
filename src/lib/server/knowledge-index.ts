@@ -39,6 +39,33 @@ async function loadEncoder(): Promise<Encode | null> {
     return null;
   }
 }
+/** 材料向量仅在当前请求内使用。排序保留全部原候选，覆盖范围和引用坐标不变。 */
+export async function rankPrivateEvidence<T extends { text: string }>(
+  query: string,
+  snippets: T[],
+): Promise<T[]> {
+  if (process.env.RAG_MATERIAL_MODE !== "hybrid" || snippets.length < 2) return snippets;
+  const encode = await (encoder ??= loadEncoder());
+  if (!encode) return snippets;
+  try {
+    const [q] = await encode(["为这个句子生成表示以用于检索相关文章：" + query]);
+    const scores: number[] = [];
+    for (let i = 0; i < snippets.length; i += 8) {
+      const rows = await encode(snippets.slice(i, i + 8).map((s) => s.text));
+      scores.push(...rows.map((row) => row.reduce((n, value, index) => n + value * q![index]!, 0)));
+    }
+    const indices = scores.map((_, i) => i).sort((a, b) => scores[b]! - scores[a]!);
+    const fused = indices.map((original, rank) => ({
+      original,
+      score: 1 / (61 + original) + 1 / (61 + rank),
+    }));
+    return fused
+      .sort((a, b) => b.score - a.score || a.original - b.original)
+      .map((item) => snippets[item.original]!);
+  } catch {
+    return snippets;
+  }
+}
 interface SavedChunk {
   offset: number;
   body: string;

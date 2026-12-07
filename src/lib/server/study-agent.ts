@@ -82,6 +82,10 @@ export async function planWithStudyAgent(
   let scheduleRead = false;
   const budget = studyBudget(input.question, goal.minutesPerDay);
   let clarification = "";
+  const needsEdition =
+    goal.edition === "待确认考期" &&
+    /倒排|考前冲刺|距离考试|直到考试|按考期/.test(input.question) &&
+    !/跳过|默认|\d{1,2}月/.test(input.question);
   function registered<S extends z.ZodType<Record<string, unknown>>>(
     name: string,
     kind: NonNullable<AgentStep["kind"]>,
@@ -242,6 +246,7 @@ export async function planWithStudyAgent(
       z.strictObject({ topic: z.string().trim().max(90), count: z.number().int().min(1).max(10) }),
       ({ topic, count }) => {
         actionLink = {
+          proposalId: randomUUID(),
           href: "/practice?" + new URLSearchParams({ goal: goal.id, topic, count: String(count) }),
           label: `练 ${count} 题`,
         };
@@ -259,6 +264,7 @@ export async function planWithStudyAgent(
         const source = goal.noticeId ? notice(goal.noticeId) : undefined;
         const names = source?.content.attachments.map((a) => a.name).slice(0, 12) || [];
         actionLink = {
+          proposalId: randomUUID(),
           href: `/me/preparation?goal=${goal.id}&view=materials`,
           label: "查看材料自检",
         };
@@ -304,7 +310,12 @@ export async function planWithStudyAgent(
           });
         }
         return {
-          summary: points.length ? `找到 ${points.length} 个有出处的日期节点` : "未找到已公布日期",
+          summary: points.length
+            ? points
+                .slice(0, 4)
+                .map((p) => p.label + " " + p.value)
+                .join("，")
+            : "未找到已公布日期",
           details: points.slice(0, 20).map((p) => p.label + " " + p.value),
         };
       },
@@ -391,9 +402,14 @@ export async function planWithStudyAgent(
       "集中提示补充欠缺的计划信息",
       empty,
       () => {
-        clarification =
-          budget.explanation ||
-          "每天或每周能投入多少时间？可以补充考期，或回复「跳过，先按默认时间规划」。";
+        clarification = [
+          budget.explanation,
+          !budget.minutesPerDay ? "每天或每周能投入多少时间？" : "",
+          needsEdition ? "你打算参加哪个考期？" : "",
+          "也可回复「跳过，先按默认时间规划」。",
+        ]
+          .filter(Boolean)
+          .join("");
         return { summary: clarification, details: [] };
       },
     ),
@@ -416,6 +432,7 @@ export async function planWithStudyAgent(
       }),
       ({ items }) => {
         if (!scheduleRead) throw new Error("请先查看个人日程。");
+        if (needsEdition) throw Error("请先询问学生希望参加的考期。");
         const minutes = budget.minutesPerDay;
         if (!minutes) throw new Error("请补充每日可用时间。");
         const proposals = items.map((item) => ({
@@ -476,7 +493,7 @@ export async function planWithStudyAgent(
       tools.getMySchedule.execute({ start: today, end: after(6) });
       tools.getStudyProgress.execute({});
       tools.searchLearningResources.execute({});
-      if (!budget.minutesPerDay) tools.askStudent.execute({});
+      if (!budget.minutesPerDay || needsEdition) tools.askStudent.execute({});
       else {
         const items = [];
         for (let day = 0; day < 7 && items.length < 3; day++) {
@@ -541,6 +558,9 @@ export async function planWithStudyAgent(
     };
     if (!steps.length || steps.every((step) => step.failed) || steps.at(-1)?.failed)
       throw new Error("未完成规划。");
+    if (!responseText && !clarification && !planCard && !scheduleCard && !actionLink) {
+      responseText = result.text.trim() || steps.at(-1)?.summary || "";
+    }
     if (calls >= TOOL_LIMIT && !actionLink && !planCard && !scheduleCard && !clarification)
       responseText = "已达到本轮工具调用上限，可查看已完成的步骤。";
   }

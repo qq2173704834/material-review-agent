@@ -9,6 +9,17 @@ const server = createServer(async (request, response) => {
   for await (const chunk of request) body += chunk;
   const payload = JSON.parse(body);
   const prompt = payload.messages.find((message) => message.role === "user")?.content ?? "";
+  if (Array.isArray(prompt)) {
+    const image = prompt.find((part) => part.type === "image_url")?.image_url?.url;
+    if (typeof image !== "string" || !image.startsWith("data:image/jpeg;base64,")) {
+      response.writeHead(400).end();
+      return;
+    }
+    response
+      .writeHead(200, { "content-type": "application/json" })
+      .end(JSON.stringify({ choices: [{ message: { content: "取景边缘可再核对。" } }] }));
+    return;
+  }
   if (prompt.includes("AUTH_FAILURE")) {
     response.writeHead(401, { "Content-Type": "application/json" });
     response.end(
@@ -18,11 +29,50 @@ const server = createServer(async (request, response) => {
     );
     return;
   }
+  if (payload.tools?.length) {
+    const outputs = payload.messages.filter((m) => m.role === "tool");
+    if (prompt.includes("服务中断") && outputs.length) {
+      response.writeHead(503).end();
+      return;
+    }
+    const name = outputs.length && !prompt.includes("八步") ? "createPractice" : "getMyGoals";
+    const args = name === "createPractice" ? { count: 3, topic: "听力" } : {};
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(
+      JSON.stringify({
+        id: "controlled-tools",
+        object: "chat.completion",
+        model: payload.model,
+        created: 1,
+        choices: [
+          {
+            index: 0,
+            finish_reason: "tool_calls",
+            message: {
+              role: "assistant",
+              content: null,
+              tool_calls: [
+                {
+                  id: "step-" + outputs.length,
+                  type: "function",
+                  function: { name, arguments: JSON.stringify(args) },
+                },
+              ],
+            },
+          },
+        ],
+        usage: { prompt_tokens: 10, completion_tokens: 4, total_tokens: 14 },
+      }),
+    );
+    return;
+  }
   let result;
   if (prompt.includes("连接测试")) result = { ok: true };
   else {
     const context = JSON.parse(prompt);
-    if (context.noticeParagraphs) {
+    if (context.requirement && Array.isArray(context.materials))
+      result = { verdict: "pending", quotes: [] };
+    else if (context.noticeParagraphs) {
       const paragraph = context.noticeParagraphs[0];
       result = {
         rules: [

@@ -238,3 +238,13 @@ docs/             技术、环境和使用文档
 | 指导教师 | 张洋               |
 
 项目使用 Next.js、React、SQLite、AI SDK 及文档解析等开源组件构建，具体依赖与版本见仓库清单。
+
+## 国赛版的本地体验
+
+在模拟模式下，登录页的“一键体验六级备考示例”会创建独立学生账号。首页提供目标、练习、备考助手和材料自检入口。示例账号可在首页重置练习和目标。创建评审账号时，在本地环境中设置 `REVIEWER_USERNAME` 与 `REVIEWER_PASSWORD`，使用与网站相同的 `REVIEW_DATA_DIR` 执行 `node scripts/reviewer-account.mjs`。首次登录后点击“重置示例数据”。
+
+账号设置中的“外部助手只读访问”可生成个人令牌。复制到当前终端的 `MCP_TOKEN` 环境变量后运行 `node scripts/mcp-client.mjs`，客户端会连接本机 3000 端口、列出工具并查询本人目标。其他地址通过 `MCP_URL` 指定。外部客户端选择 Streamable HTTP，地址使用网站的 `/api/mcp`，请求头采用 Bearer 令牌。撤销后令牌立即失效。
+
+本地中文知识检索使用 BAAI/bge-small-zh-v1.5（原模型许可 MIT）的量化 ONNX 版本。执行 `node scripts/fetch-embedding-model.mjs` 获取并校验文件，网络需要时可加 `--mirror`。设置 `RAG_MODE=hybrid` 后重启服务即可使用。默认缓存位于数据目录的 `models/bge-small-zh-v1.5`。执行 `node scripts/evaluate-knowledge.mjs` 可复测关键词与混合检索。独立设置 `RAG_MATERIAL_MODE=hybrid` 可在同一批已选择的材料片段内重新排序，材料向量只在请求期间使用。
+
+运行 `pnpm evaluate:national` 会构建模拟版，运行材料、检索、Agent、练习及本地受控模型对照，并生成[评测结果](docs/national-evaluation.md)。首次运行浏览器测试前执行 `pnpm test:install`。各项验收、外部配置和人工核对条件见[国赛验收记录](docs/national-acceptance.md)。
