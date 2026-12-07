@@ -20,13 +20,17 @@ export function PracticeSession({
   goalId,
   resourceId,
   initialHistory,
+  initialCount = 5,
+  initialTopic = "",
 }: {
   goalId?: string;
   resourceId?: string;
+  initialCount?: number;
+  initialTopic?: string;
   initialHistory: ReturnType<typeof practiceHistory>;
 }): ReactElement {
-  const [count, setCount] = useState(5),
-    [topic, setTopic] = useState(""),
+  const [count, setCount] = useState(initialCount),
+    [topic, setTopic] = useState(initialTopic),
     [session, setSession] = useState<Session | null>(null),
     [answers, setAnswers] = useState<string[][]>([]),
     [index, setIndex] = useState(0),

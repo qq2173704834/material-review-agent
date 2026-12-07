@@ -1,4 +1,5 @@
 import type { AgentStep, PlanCard } from "./agent-plan";
+import type { ScheduleCard } from "./agent-schedule";
 import type { ModelCall } from "./model-call";
 export interface AssistantCitation {
   id: string;
@@ -13,6 +14,7 @@ export interface AssistantCitation {
 export interface AssistantAnswer {
   agentSteps?: AgentStep[];
   planCard?: PlanCard;
+  scheduleCard?: ScheduleCard;
   actionLink?: { href: string; label: string };
   answer: string;
   kind: "考试信息" | "学习建议" | "需补充信息";

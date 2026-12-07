@@ -35,13 +35,12 @@ export function AgentPlanCard({ card }: { card: PlanCard }): ReactElement {
             type="checkbox"
             checked={selected.includes(index)}
             disabled={status !== "ready"}
-            onChange={(event) =>
+            onChange={(event) => {
+              const checked = event.target.checked;
               setSelected((values) =>
-                event.target.checked
-                  ? [...values, index]
-                  : values.filter((value) => value !== index),
-              )
-            }
+                checked ? [...values, index] : values.filter((value) => value !== index),
+              );
+            }}
           />
           ＋ {item.date} · {item.title} · {item.minutes} 分钟
         </label>

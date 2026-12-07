@@ -1,7 +1,10 @@
 "use client";
 import { ContentFeedback } from "@/components/content-feedback";
+import { AgentScheduleCard } from "@/components/agent-schedule-card";
 import { AgentPlanCard } from "@/components/agent-plan-card";
 import { AssistantMascot } from "@/components/assistant-mascot";
+import { readAssistantStream } from "@/lib/assistant-stream";
+import type { AgentStep } from "@/domain/agent-plan";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CATEGORY_LABELS } from "@/domain/exam-catalog";
@@ -39,7 +42,16 @@ function AssistantPanel(): ReactElement {
     [learning, setLearning] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [partial, setPartial] = useState("");
+  const [activeStep, setActiveStep] = useState("");
+  const [finishedSteps, setFinishedSteps] = useState<AgentStep[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const scrollArea = useRef<HTMLDivElement>(null);
+  const following = useRef(true);
+  useEffect(() => {
+    const area = scrollArea.current;
+    if (area && busy && following.current) area.scrollTop = area.scrollHeight;
+  }, [busy, partial, activeStep, finishedSteps]);
   const historyAbort = useRef<AbortController | null>(null);
   const historySequence = useRef(0);
   const sendSequence = useRef(0);
@@ -80,6 +92,9 @@ function AssistantPanel(): ReactElement {
     historySequence.current++;
     setHistoryLoading(false);
     setOpen(false);
+    setPartial("");
+    setActiveStep("");
+    setFinishedSteps([]);
     trigger.current?.focus();
   }, []);
   useEffect(() => {
@@ -102,11 +117,20 @@ function AssistantPanel(): ReactElement {
     if (pending.current || historyLoading || !question.trim()) return;
     pending.current = true;
     const sequence = ++sendSequence.current;
+    setPartial("");
+    setActiveStep("");
+    setFinishedSteps([]);
     const submitted = {
       question,
       goalId: goal || undefined,
       useContext: context,
-      planning: (!!goal && context && /计划|规划|排一下|安排学习/u.test(question)) || undefined,
+      planning:
+        (!!goal &&
+          context &&
+          /计划|规划|排一下|安排学习|日程|通知|改期|改到|练\s*\d+\s*题|练习题|出题|材料|自检|自查/u.test(
+            question,
+          )) ||
+        undefined,
       learning,
       conversationId: conversation || undefined,
     };
@@ -120,12 +144,21 @@ function AssistantPanel(): ReactElement {
     try {
       const response = await fetch("/api/assistant", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         signal: abort.current.signal,
         body: JSON.stringify({ requestId: attempt.current.requestId, ...submitted }),
       });
-      const answer = (await response.json()) as AssistantAnswer & { error?: string };
-      if (!response.ok) throw new Error(answer.error ?? "回答失败");
+      if (!response.ok) throw new Error((await response.json()).error ?? "回答失败");
+      const answer = response.headers.get("Content-Type")?.includes("text/event-stream")
+        ? await readAssistantStream(response, (event) => {
+            if (sequence !== sendSequence.current) return;
+            if (event.type === "text") setPartial((value) => value + event.text);
+            if (event.type === "step") {
+              setActiveStep(event.running ? event.step.label : "");
+              if (!event.running) setFinishedSteps((values) => [...values, event.step]);
+            }
+          })
+        : ((await response.json()) as AssistantAnswer);
       if (sequence !== sendSequence.current) return;
       if (answer.conversationId) {
         setHistoryLoading(true);
@@ -144,10 +177,14 @@ function AssistantPanel(): ReactElement {
               }
             : previous,
         );
+      setPartial("");
+      setFinishedSteps([]);
+      setActiveStep("");
       attempt.current = null;
       if (sequence === sendSequence.current && editRevision.current === revision) setQuestion("");
     } catch (cause) {
       if (sequence !== sendSequence.current) return;
+      attempt.current = null;
       setError(
         cause instanceof Error && cause.name === "AbortError"
           ? "已停止等待回复。"
@@ -214,7 +251,14 @@ function AssistantPanel(): ReactElement {
             </button>
           </div>
           <div className="flex min-h-0 flex-1 flex-col gap-3">
-            <div className="assistant-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
+            <div
+              ref={scrollArea}
+              onScroll={(event) => {
+                const area = event.currentTarget;
+                following.current = area.scrollHeight - area.scrollTop - area.clientHeight < 48;
+              }}
+              className="assistant-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+            >
               {historyLoading && <p role="status">正在读取会话…</p>}
               <p className="text-xs leading-6 text-muted-foreground">
                 {state?.mode === "mock"
@@ -313,6 +357,35 @@ function AssistantPanel(): ReactElement {
                         </ol>
                       </details>
                     )}
+                    {message.payload.agentSteps?.some((step) => step.name === "askStudent") && (
+                      <div className="flex flex-wrap gap-2">
+                        {[
+                          "每天30分钟，继续规划",
+                          "每周能学10小时，继续规划",
+                          "跳过，先按默认时间规划",
+                        ].map((option) => (
+                          <button
+                            type="button"
+                            className="button-secondary min-h-11"
+                            disabled={busy}
+                            key={option}
+                            onClick={() => {
+                              setQuestion(option);
+                              editRevision.current++;
+                              input.current?.focus();
+                            }}
+                          >
+                            {option}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    {message.payload.scheduleCard && (
+                      <AgentScheduleCard
+                        key={message.payload.scheduleCard.schedule.id}
+                        card={message.payload.scheduleCard}
+                      />
+                    )}
                     {message.payload.planCard && (
                       <AgentPlanCard
                         key={message.payload.planCard.plan.id}
@@ -323,6 +396,8 @@ function AssistantPanel(): ReactElement {
                       <p className="mt-2 text-xs">{message.payload.warning}</p>
                     )}
                     {(message.payload.actionLink?.href.startsWith("/me/schedule?") ||
+                      message.payload.actionLink?.href.startsWith("/practice?") ||
+                      message.payload.actionLink?.href.startsWith("/me/preparation?") ||
                       message.payload.actionLink?.href.startsWith("/campus?")) && (
                       <Link
                         className="button-secondary mt-3"
@@ -355,6 +430,33 @@ function AssistantPanel(): ReactElement {
                   </article>
                 ))}
               </div>
+              {(finishedSteps.length > 0 || activeStep || partial) && (
+                <section className="rounded-xl border p-3 text-sm">
+                  {!!finishedSteps.length && (
+                    <details>
+                      <summary className="min-h-11">已完成 {finishedSteps.length} 步</summary>
+                      <ol>
+                        {finishedSteps.map((s, i) => (
+                          <li key={i}>
+                            {s.label} · {s.failed ? "失败" : s.summary} · {s.elapsedMs} ms
+                          </li>
+                        ))}
+                      </ol>
+                    </details>
+                  )}
+                  {activeStep && busy && <p role="status">{activeStep}…</p>}
+                  {partial && (
+                    <p className="whitespace-pre-wrap" aria-live="off">
+                      {partial}
+                    </p>
+                  )}
+                </section>
+              )}
+              {error && !busy && question.trim() && (
+                <button className="button-secondary min-h-11" onClick={() => void send()}>
+                  重试回答
+                </button>
+              )}
               <div className="flex flex-wrap gap-2" aria-label="示例问题">
                 {[
                   "本考期的报名条件和截止时间是什么？",

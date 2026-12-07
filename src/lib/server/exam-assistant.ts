@@ -5,6 +5,7 @@ import { reviewedExamDates } from "@/lib/exam-timeline";
 import { campusQuestionEvents } from "@/lib/campus";
 import { CAMPUS_SCHOOLS } from "@/domain/campus-schools";
 import "server-only";
+import type { AgentStep } from "@/domain/agent-plan";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { platformDb, consumeRate } from "./platform-db";
@@ -315,6 +316,7 @@ export async function askExamAssistant(
   userId: string,
   input: AssistantInput,
   signal?: AbortSignal,
+  onStep?: (step: AgentStep, running: boolean) => void,
 ): Promise<AssistantAnswer> {
   input = {
     ...input,
@@ -393,6 +395,7 @@ export async function askExamAssistant(
       ).size > 1;
     let planningAnswer: AssistantAnswer | undefined;
     let planningFailed = false;
+    const planningSteps: AgentStep[] = [];
     if (
       input.planning &&
       input.useContext &&
@@ -406,6 +409,10 @@ export async function askExamAssistant(
           goalId: input.goalId,
           question: input.question,
           signal,
+          onStep: (step, running) => {
+            if (!running) planningSteps.push(step);
+            onStep?.(step, running);
+          },
         });
         modelCall = result.call;
         planningAnswer = { ...result.answer, conversationId };
@@ -499,14 +506,16 @@ export async function askExamAssistant(
         conversationId,
         warning: "没有可核验的当前证据，不推断报名时间或报考资格。",
       };
-    } else if (!externalEnabled) {
+    } else if (!externalEnabled || planningFailed) {
       answer = {
         answer: sources.length
-          ? `已关闭AI生成，找到以下本站资料：\n${sources
+          ? `${planningFailed ? "找到以下本站资料" : "已关闭AI生成，找到以下本站资料"}：\n${sources
               .slice(0, 3)
               .map((source) => source.text.slice(0, 240))
               .join("\n\n")}`
-          : "已关闭AI生成，暂未找到匹配的本站资料。可到学习页的AI与隐私设置调整。",
+          : planningFailed
+            ? "暂未找到匹配的本站资料，可补充目标或明确要添加的日程再试。"
+            : "已关闭AI生成，暂未找到匹配的本站资料。可到学习页的AI与隐私设置调整。",
         kind: "需补充信息",
         mode: "retrieval",
         conversationId,
@@ -603,7 +612,10 @@ export async function askExamAssistant(
         warning,
       };
     }
-    if (planningFailed) answer.warning = "本次未能完成规划，已给出普通回答。";
+    if (planningFailed) {
+      answer.warning = "本次未能完成规划，已给出普通回答。";
+      answer.agentSteps = planningSteps;
+    }
     answer.usage = { modelCall, cost: null };
     if (signal?.aborted) throw new Error("生成已取消；已发生的模型调用可能有耗用。");
     // 生成期间历史可能已被删除；写消息前再次核对归属，不重新创建已删除的会话。

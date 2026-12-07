@@ -23,6 +23,8 @@ export interface AgentStep {
   name: string;
   label: string;
   elapsedMs: number;
+  kind?: "read" | "proposal" | "interaction";
+  parameterSummary?: string;
   summary: string;
   failed: boolean;
 }

@@ -1,3 +1,5 @@
+import { setTimeout as delay } from "node:timers/promises";
+import type { AssistantEvent } from "@/lib/assistant-stream";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { sessionAccount } from "@/lib/server/account-auth";
@@ -37,7 +39,54 @@ export async function POST(request: Request): Promise<Response> {
   if (!account) return NextResponse.json({ error: "请登录。" }, { status: 401 });
   try {
     const input = assistantInputSchema.parse(await readSmallJson(request, 14000));
-    return NextResponse.json(await askExamAssistant(account.id, input, request.signal));
+    if (!request.headers.get("accept")?.includes("text/event-stream"))
+      return NextResponse.json(await askExamAssistant(account.id, input, request.signal));
+    const cancel = new AbortController();
+    const signal = AbortSignal.any([request.signal, cancel.signal]);
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        function emit(event: AssistantEvent): void {
+          signal.throwIfAborted();
+          controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
+        }
+        try {
+          emit({ type: "waiting" });
+          const answer = await askExamAssistant(account.id, input, signal, (step, running) =>
+            emit({ type: "step", step, running }),
+          );
+          // Only release answer text after source and output validation have succeeded.
+          for (const chunk of answer.answer.match(/[\s\S]{1,20}/gu) ?? []) {
+            emit({ type: "text", text: chunk });
+            if (getAiMode() === "mock") await delay(25, undefined, { signal });
+          }
+          emit({ type: "done", answer });
+        } catch (error) {
+          if (!signal.aborted)
+            emit({
+              type: "error",
+              message:
+                error instanceof ModelServiceError
+                  ? modelErrorResponse(error).error
+                  : error instanceof Error
+                    ? error.message
+                    : "回答失败，请重试。",
+            });
+        } finally {
+          if (!cancel.signal.aborted) controller.close();
+        }
+      },
+      cancel() {
+        cancel.abort();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+      },
+    });
   } catch (error) {
     if (error instanceof ModelServiceError) {
       const response = modelErrorResponse(error);

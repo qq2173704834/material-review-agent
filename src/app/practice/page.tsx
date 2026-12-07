@@ -30,6 +30,8 @@ export default async function PracticePage({
           key={goal?.id || query.resource}
           goalId={goal?.id}
           resourceId={query.resource}
+          initialTopic={(query.topic || "").slice(0, 90)}
+          initialCount={/^(?:[1-9]|10)$/.test(query.count || "") ? Number(query.count) : 5}
           initialHistory={practiceHistory(user.id, goal?.id)}
         />
       ) : (
