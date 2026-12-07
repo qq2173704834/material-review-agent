@@ -10,6 +10,7 @@ import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import { prepDate } from "@/domain/preparation";
 import { examTimeline } from "@/lib/exam-timeline";
 import { checkScheduleConflicts, scheduleDate } from "@/lib/schedule";
+import { adaptStudyItems, checkStudyChanges } from "@/lib/adaptive-plan";
 import { studyBudget } from "@/lib/study-budget";
 import { prepProgress } from "@/lib/preparation";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
@@ -56,7 +57,8 @@ export async function planWithStudyAgent(
   let noticeDrafts: CampusDraft[] = [];
   let responseText = "";
   const campus = campusState(input.userId);
-  const weakTopic = practiceHistory(input.userId, goal.id).topics.find(
+  const topicProgress = practiceHistory(input.userId, goal.id).topics;
+  const weakTopic = topicProgress.find(
     (topic) => topic.count >= 5 && topic.correct / topic.count < 0.75,
   );
   const adapt = /调整|薄弱|错题|复盘/u.test(input.question) && weakTopic;
@@ -335,9 +337,12 @@ export async function planWithStudyAgent(
         const progress = prepProgress(state.tasks);
         return {
           summary: `已完成 ${progress.completed}/${progress.total} 项学习任务`,
-          details: weakTopic
-            ? [`${weakTopic.topic} 最近 ${weakTopic.count} 题答对 ${weakTopic.correct} 题`]
-            : [],
+          details: topicProgress
+            .slice(0, 10)
+            .map(
+              (t) =>
+                `${t.topic} 最近 ${t.count} 题答对 ${t.correct} 题${t.count < 5 ? "（样本不足）" : ""}，由早至晚：${t.recent.map((v) => (v ? "对" : "错")).join("")}`,
+            ),
         };
       },
     ),
@@ -391,15 +396,18 @@ export async function planWithStudyAgent(
         if (!scheduleRead) throw new Error("请先查看个人日程。");
         const minutes = budget.minutesPerDay;
         if (!minutes) throw new Error("请补充每日可用时间。");
-        const daily = new Map<string, number>();
-        for (const task of state.tasks.filter((t) => !t.doneOn))
-          daily.set(task.date, (daily.get(task.date) || 0) + task.minutes);
-        for (const item of items) {
-          const total = (daily.get(item.date) || 0) + item.minutes;
-          if (item.date < today || item.date >= after(7) || total > minutes)
-            throw new Error("草稿超过本周范围或每日剩余时间。");
-          daily.set(item.date, total);
+        const proposals = items.map((item) => ({
+          date: item.date,
+          minutes: item.minutes,
+          title: item.activity,
+          resourceId: "",
+        }));
+        const changes = adapt ? adaptStudyItems(proposals, state.tasks, adapt.topic) : proposals;
+        if (!changes.length) {
+          clarification = "当前任务已涵盖这次练习的知识点。";
+          return { summary: clarification, details: [] };
         }
+        checkStudyChanges(state.tasks, changes, today, minutes);
         planCard = previewPlan(input.userId, {
           id: randomUUID(),
           goalId: goal.id,
@@ -413,14 +421,10 @@ export async function planWithStudyAgent(
           expires: Date.now() + 30 * 60000,
           mode,
           minutes,
-          items: items.map((item) => ({
-            date: item.date,
-            minutes: item.minutes,
-            title: adapt ? `${adapt.topic} · ${item.activity}` : item.activity,
-            resourceId: "",
-          })),
+          items: changes,
+          weekStart: today,
         });
-        return { summary: `已准备 ${items.length} 项学习任务，等待确认`, details: [] };
+        return { summary: `已准备 ${changes.length} 项学习任务，等待确认`, details: [] };
       },
     ),
   };
@@ -458,7 +462,7 @@ export async function planWithStudyAgent(
           const remaining =
             budget.minutesPerDay -
             state.tasks
-              .filter((t) => t.date === date && !t.doneOn)
+              .filter((t) => t.date === date && (!adapt || t.locked || t.doneOn))
               .reduce((sum, t) => sum + t.minutes, 0);
           if (remaining > 0 && !checkScheduleConflicts({ start: date }, schedule).length)
             items.push({

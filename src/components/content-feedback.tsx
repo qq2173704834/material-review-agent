@@ -6,7 +6,9 @@ export function ContentFeedback({
   id,
   answer,
   citations = [],
+  label = "反馈过期 / 错误内容",
 }: {
+  label?: string;
   id?: string;
   answer?: string;
   citations?: AssistantCitation[];
@@ -15,7 +17,7 @@ export function ContentFeedback({
     [busy, setBusy] = useState(false);
   return (
     <details className="mt-3 text-sm">
-      <summary>反馈过期 / 错误内容</summary>
+      <summary>{label}</summary>
       <p>
         提交后，管理员可看到本次反馈说明{answer ? "、这条回答及引用版本" : "和该资料编号"}
         ，不会查看你的其他私人会话。

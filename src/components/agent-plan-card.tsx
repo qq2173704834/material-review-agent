@@ -42,7 +42,18 @@ export function AgentPlanCard({ card }: { card: PlanCard }): ReactElement {
               );
             }}
           />
-          ＋ {item.date} · {item.title} · {item.minutes} 分钟
+          {item.change === "remove"
+            ? "－ 移除重复任务"
+            : item.change === "update"
+              ? "调整"
+              : "＋ 新增"}{" "}
+          {item.date} ·{" "}
+          {item.change === "update" && (
+            <>
+              {item.previousTitle}（{item.previousMinutes} 分钟） →{" "}
+            </>
+          )}
+          {item.title} · {item.minutes} 分钟
         </label>
       ))}
       {status === "saved" ? (

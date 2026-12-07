@@ -1,4 +1,5 @@
 import "server-only";
+import { checkStudyChanges } from "@/lib/adaptive-plan";
 import type { AgentPlan } from "@/domain/agent-plan";
 import { randomUUID } from "node:crypto";
 import { platformDb, consumeRate } from "./platform-db";
@@ -216,13 +217,66 @@ export function mutatePreparation(userId: string, raw: unknown): PrepState {
     return state;
   })();
 }
-export function adoptProposedTasks(
-  userId: string,
-  proposal: AgentPlan,
-  selected: number[],
-): void {
+export function adoptProposedTasks(userId: string, proposal: AgentPlan, selected: number[]): void {
   const state = preparationState(userId, proposal.goalId);
   if (state.revision !== proposal.revision) throw new Error("学习计划已更新，请重新生成提案。");
+  const selection = [...new Set(selected)].map((index) => {
+    const item = proposal.items[index];
+    if (!item) throw new Error("所选任务不存在。");
+    return item;
+  });
+  if (proposal.weekStart)
+    checkStudyChanges(state.tasks, selection, proposal.weekStart, proposal.minutes);
+  if (proposal.items.some((item) => item.change)) {
+    const before = structuredClone(state.tasks);
+    checkedResources(
+      userId,
+      proposal.goalId,
+      selection.filter((item) => item.change !== "remove"),
+    );
+    if (!state.stages.length)
+      state.stages = [{ id: randomUUID(), name: "我的学习计划", start: "", end: "" }];
+    for (const item of selection) {
+      const task = state.tasks.find((t) => t.id === item.taskId);
+      if (item.change) {
+        if (!task || task.doneOn || task.locked) throw new Error("任务已变化，请重新生成。");
+        if (item.change === "remove") state.tasks = state.tasks.filter((t) => t.id !== task.id);
+        else
+          Object.assign(task, {
+            title: item.title,
+            date: item.date,
+            minutes: item.minutes,
+            resourceId: item.resourceId,
+            resourceVersion: undefined,
+            updatedAt: new Date().toISOString(),
+          });
+      } else if (!state.tasks.some((t) => t.title === item.title && t.date === item.date)) {
+        state.tasks.push({
+          id: randomUUID(),
+          stageId: state.stages[0]!.id,
+          title: item.title,
+          date: item.date,
+          minutes: item.minutes,
+          resourceId: item.resourceId,
+          locked: false,
+          doneOn: "",
+          actualMinutes: null,
+        });
+      }
+    }
+    state.history = [
+      ...state.history,
+      {
+        id: randomUUID(),
+        at: new Date().toISOString(),
+        tasks: before,
+        afterTasks: structuredClone(state.tasks),
+        undone: false,
+      },
+    ].slice(-10);
+    save(userId, proposal.goalId, state);
+    return;
+  }
   const dates = [...new Set(proposal.items.map((item) => item.date))];
   validatePlan(proposal.items, dates, proposal.minutes);
   state.drafts = [

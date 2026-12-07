@@ -10,7 +10,21 @@ export const agentPlanSchema = z
     reason: z.string().max(260).optional(),
     expires: z.number().int(),
     minutes: z.number().int().min(1).max(720),
-    items: z.array(planItemSchema).min(1).max(7),
+    items: z
+      .array(
+        planItemSchema.extend({
+          change: z.enum(["update", "remove"]).optional(),
+          taskId: z.uuid().optional(),
+          previousTitle: z.string().max(200).optional(),
+          previousMinutes: z.number().int().min(0).max(720).optional(),
+        }),
+      )
+      .min(1)
+      .max(7),
+    weekStart: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/)
+      .optional(),
     mode: z.enum(["mock", "live"]),
   })
   .strict();

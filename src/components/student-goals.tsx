@@ -138,7 +138,9 @@ export function StudentGoals({
                 <Minus size={16} aria-hidden="true" />
                 归档目标
               </summary>
-              <p>归档后停止当前提醒，学习记录、材料任务与收藏继续保留。</p>
+              <p>
+                归档后停止提醒，练习、错题、材料与收藏继续保留。删除目标后，练习和错题仍可在专项练习中查看。
+              </p>
               <button
                 disabled={busy}
                 className="underline"

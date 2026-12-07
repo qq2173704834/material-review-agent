@@ -1,3 +1,5 @@
+import { TopicProgressList } from "./topic-progress";
+import { practiceHistory } from "@/lib/server/practice-store";
 import { personalSchedule } from "@/lib/server/personal-schedule";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -111,6 +113,9 @@ export default async function Page({
         <Link className="button-secondary" href={`/practice?goal=${goal.id}`}>
           练 5 题
         </Link>
+      )}
+      {(!filters.view || filters.view === "overview" || recordsOnly) && (
+        <TopicProgressList topics={practiceHistory(account.id, goal.id).topics} />
       )}
       <PreparationCenter
         key={`${account.id}-${goal.id}`}

@@ -3,6 +3,7 @@ import { useState, type ReactElement } from "react";
 import Link from "next/link";
 import { AgentPlanCard } from "./agent-plan-card";
 import type { AssistantAnswer } from "@/domain/assistant";
+import { TopicProgressList } from "./topic-progress";
 import { ContentFeedback } from "./content-feedback";
 import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/practice";
 import type { practiceHistory } from "@/lib/server/practice-store";
@@ -36,6 +37,7 @@ export function PracticeSession({
     [index, setIndex] = useState(0),
     [result, setResult] = useState<Result | null>(null),
     [history, setHistory] = useState(initialHistory),
+    [showMastered, setShowMastered] = useState(false),
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [confirmMissing, setConfirmMissing] = useState(false);
@@ -86,8 +88,14 @@ export function PracticeSession({
       setBusy(false);
     }
   }
-  async function start(focus = topic, source = resourceId): Promise<void> {
-    const next = await post<Session>("start", { goalId, resourceId: source, count, topic: focus });
+  async function start(focus = topic, source = resourceId, retryItemId?: string): Promise<void> {
+    const next = await post<Session>("start", {
+      goalId,
+      resourceId: source,
+      count,
+      topic: focus,
+      retryItemId,
+    });
     setSession(next);
     setAnswers(next.items.map(() => []));
     setResult(null);
@@ -239,54 +247,73 @@ export function PracticeSession({
               <Link className="underline" href={"/learn/" + q.resourceId + "#learning-content"}>
                 查看资料原文
               </Link>
-              <ContentFeedback id={q.resourceId} />
+              <ContentFeedback
+                id={q.resourceId}
+                label="报告此题问题"
+                answer={q.stem}
+                citations={[
+                  {
+                    id: q.resourceId,
+                    version: q.version,
+                    quote: q.quote,
+                    title: q.topic,
+                    url: "/learn/" + q.resourceId,
+                    scope: "",
+                    checkedAt: "",
+                  },
+                ]}
+              />
             </details>
           ))}
         </section>
       )}
-      {!!history.topics.length && (
-        <section className="surface">
-          <h2>知识点表现</h2>
-          {history.topics.map((t) => (
-            <p key={t.topic}>
-              {t.topic} · {t.correct}/{t.count}{" "}
-              {t.count < 5 ? "（样本不足）" : Math.round((t.correct / t.count) * 100) + "%"}
-            </p>
-          ))}
-        </section>
-      )}
+      <TopicProgressList topics={history.topics} />
       {!!history.mistakes.length && (
         <section className="surface space-y-2">
           <h2>错题本</h2>
-          {history.mistakes.map((m) => (
-            <details key={m.id}>
-              <summary className="min-h-11">
-                {m.mastered ? "已掌握" : "待复习"} · {m.stem}
-              </summary>
-              <p>
-                我的答案：{m.response.join("、") || "未答"} · 参考答案：{m.answers.join("、")}
-              </p>
-              <button
-                disabled={busy}
-                className="button-secondary"
-                onClick={() =>
-                  void run(async () => {
-                    await post("mastery", { id: m.id, mastered: !m.mastered });
-                    await refresh();
-                  })
-                }
-              >
-                {m.mastered ? "恢复复习" : "标记已掌握"}
-              </button>{" "}
-              <button
-                disabled={busy || (!!current && !result)}
-                className="button-secondary"
-                onClick={() => void run(() => start(m.topic, m.resourceId))}
-              >
-                再练一次
-              </button>
-            </details>
-          ))}
+          <label className="flex min-h-11 items-center gap-2">
+            <input
+              type="checkbox"
+              checked={showMastered}
+              onChange={(event) => setShowMastered(event.target.checked)}
+            />
+            查看已掌握
+          </label>
+          {history.mistakes
+            .filter((m) => m.mastered === showMastered)
+            .map((m) => (
+              <details key={m.id}>
+                <summary className="min-h-11">
+                  {m.mastered ? "已掌握" : "待复习"} · {m.stem}
+                </summary>
+                <p>
+                  {new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai" }).format(
+                    m.submittedAt,
+                  )}{" "}
+                  · {m.topic} · 我的答案：{m.response.join("、") || "未答"} · 参考答案：
+                  {m.answers.join("、")}
+                </p>
+                <button
+                  disabled={busy}
+                  className="button-secondary"
+                  onClick={() =>
+                    void run(async () => {
+                      await post("mastery", { id: m.id, mastered: !m.mastered });
+                      await refresh();
+                    })
+                  }
+                >
+                  {m.mastered ? "恢复复习" : "标记已掌握"}
+                </button>{" "}
+                <button
+                  disabled={busy || (!!current && !result)}
+                  className="button-secondary"
+                  onClick={() => void run(() => start(m.topic, m.resourceId, m.id))}
+                >
+                  再练一次
+                </button>
+              </details>
+            ))}
         </section>
       )}
     </div>
