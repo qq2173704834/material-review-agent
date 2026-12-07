@@ -25,6 +25,7 @@ export function proxy(request: NextRequest): NextResponse {
         path === "/register" ||
         path === "/recover" ||
         path.startsWith("/api/auth/") ||
+        path === "/api/mcp" ||
         path === "/api/health")
     )
       return NextResponse.next();
