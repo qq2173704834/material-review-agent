@@ -107,6 +107,11 @@ export default async function Page({
     : "尚未运行自查";
   return (
     <AppShell activePage="me">
+      {!recordsOnly && (
+        <Link className="button-secondary" href={`/practice?goal=${goal.id}`}>
+          练 5 题
+        </Link>
+      )}
       <PreparationCenter
         key={`${account.id}-${goal.id}`}
         goal={goal}

@@ -81,6 +81,14 @@ export default async function Detail({
             访问原站 ↗
           </a>
         )}
+        {content.kind === "resource" &&
+          content.permission !== "仅链接" &&
+          entry.status === "published" &&
+          content.disposition === "现行" && (
+            <Link className="button-primary" href={`/practice?resource=${entry.id}`}>
+              练 5 题
+            </Link>
+          )}
         <ContentFeedback id={entry.id} />
         {content.kind === "school" && entry.status !== "withdrawn" && (
           <Link

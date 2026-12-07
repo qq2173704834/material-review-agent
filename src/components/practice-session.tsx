@@ -1,0 +1,290 @@
+"use client";
+import { useState, type ReactElement } from "react";
+import Link from "next/link";
+import { AgentPlanCard } from "./agent-plan-card";
+import type { AssistantAnswer } from "@/domain/assistant";
+import { ContentFeedback } from "./content-feedback";
+import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/practice";
+import type { practiceHistory } from "@/lib/server/practice-store";
+
+interface Session {
+  id: string;
+  items: PracticeItem[];
+  mode: string;
+}
+interface Result {
+  questions: PracticeQuestion[];
+  grades: PracticeGrade[];
+}
+export function PracticeSession({
+  goalId,
+  resourceId,
+  initialHistory,
+}: {
+  goalId?: string;
+  resourceId?: string;
+  initialHistory: ReturnType<typeof practiceHistory>;
+}): ReactElement {
+  const [count, setCount] = useState(5),
+    [topic, setTopic] = useState(""),
+    [session, setSession] = useState<Session | null>(null),
+    [answers, setAnswers] = useState<string[][]>([]),
+    [index, setIndex] = useState(0),
+    [result, setResult] = useState<Result | null>(null),
+    [history, setHistory] = useState(initialHistory),
+    [busy, setBusy] = useState(false),
+    [message, setMessage] = useState(""),
+    [confirmMissing, setConfirmMissing] = useState(false);
+  const [adjustment, setAdjustment] = useState<AssistantAnswer | null>(null);
+  async function adjustPlan(): Promise<void> {
+    const response = await fetch("/api/assistant", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        goalId,
+        useContext: true,
+        learning: true,
+        planning: true,
+        question: "根据我的练习和完成记录调整学习计划",
+        requestId: crypto.randomUUID(),
+      }),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || "计划生成失败。");
+    setAdjustment(value);
+  }
+  const current = session?.items[index];
+  async function post<T>(action: string, data: unknown): Promise<T> {
+    const response = await fetch("/api/practice?action=" + action, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(data),
+    });
+    const value = await response.json();
+    if (!response.ok) throw new Error(value.error || "请重试。");
+    return value;
+  }
+  async function refresh(): Promise<void> {
+    const response = await fetch("/api/practice" + (goalId ? "?goal=" + goalId : ""), {
+      cache: "no-store",
+    });
+    if (response.ok) setHistory(await response.json());
+  }
+  async function run(operation: () => Promise<void>): Promise<void> {
+    if (busy) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      await operation();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "操作失败，请重试。");
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function start(focus = topic, source = resourceId): Promise<void> {
+    const next = await post<Session>("start", { goalId, resourceId: source, count, topic: focus });
+    setSession(next);
+    setAnswers(next.items.map(() => []));
+    setResult(null);
+    setAdjustment(null);
+    setIndex(0);
+    setConfirmMissing(false);
+    if (next.items.length < count)
+      setMessage(
+        next.items.length
+          ? "资料不足，只生成了 " + next.items.length + " 题。"
+          : "未找到可出题的原文。请更换知识点或选择其他学习资料。",
+      );
+  }
+  async function submit(): Promise<void> {
+    if (!session) return;
+    if (answers.some((a) => !a.some((value) => value.trim())) && !confirmMissing) {
+      setConfirmMissing(true);
+      setMessage("还有题目未答，可返回补充，或再次点击提交。");
+      return;
+    }
+    setResult(await post<Result>("submit", { id: session.id, responses: answers }));
+    await refresh();
+  }
+  function change(values: string[]): void {
+    setAnswers((previous) => previous.map((a, i) => (i === index ? values : a)));
+    setConfirmMissing(false);
+  }
+  return (
+    <div className="mx-auto max-w-3xl space-y-5">
+      <h1 className="text-3xl font-semibold">专项练习</h1>
+      <section className="surface space-y-4">
+        <label>
+          知识点（选填）
+          <input
+            className="block w-full rounded border p-3"
+            value={topic}
+            onChange={(e) => setTopic(e.target.value)}
+            maxLength={90}
+          />
+        </label>
+        <label>
+          题量{" "}
+          <select
+            value={count}
+            className="min-h-11 rounded border px-2"
+            onChange={(e) => setCount(Number(e.target.value))}
+          >
+            {Array.from({ length: 10 }, (_, i) => (
+              <option key={i}>{i + 1}</option>
+            ))}
+          </select>
+        </label>{" "}
+        <button
+          className="button-primary min-h-11"
+          disabled={busy || (!!current && !result)}
+          onClick={() => void run(() => start())}
+        >
+          练 {count} 题
+        </button>
+      </section>
+      {message && <p role="status">{message}</p>}
+      {current && !result && (
+        <section className="surface space-y-4">
+          <p>
+            {session?.mode === "mock" ? "模拟练习" : "AI 生成"} · 第 {index + 1} /{" "}
+            {session?.items.length} 题 · {current.kind}
+          </p>
+          <h2 className="text-lg font-semibold">{current.stem}</h2>
+          {current.options.length ? (
+            current.options.map((option) => (
+              <label key={option} className="flex min-h-11 items-center gap-2">
+                <input
+                  type={current.kind === "多选" ? "checkbox" : "radio"}
+                  checked={answers[index]?.includes(option) || false}
+                  onChange={(e) =>
+                    change(
+                      current.kind === "多选"
+                        ? e.target.checked
+                          ? [...(answers[index] || []), option]
+                          : (answers[index] || []).filter((a) => a !== option)
+                        : [option],
+                    )
+                  }
+                />
+                {option}
+              </label>
+            ))
+          ) : (
+            <textarea
+              aria-label="我的答案"
+              className="w-full rounded border p-3"
+              maxLength={1500}
+              value={answers[index]?.[0] || ""}
+              onChange={(e) => change([e.target.value])}
+            />
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button
+              className="button-secondary"
+              disabled={busy || index === 0}
+              onClick={() => setIndex((i) => i - 1)}
+            >
+              上一题
+            </button>
+            {index + 1 < (session?.items.length || 0) ? (
+              <button className="button-primary" onClick={() => setIndex((i) => i + 1)}>
+                下一题
+              </button>
+            ) : (
+              <button className="button-primary" disabled={busy} onClick={() => void run(submit)}>
+                {confirmMissing ? "确认提交" : "提交答案"}
+              </button>
+            )}
+          </div>
+        </section>
+      )}
+      {result && (
+        <section className="surface space-y-3">
+          <h2>
+            本次得分 {Number(result.grades.reduce((a, g) => a + g.points, 0).toFixed(2))} /{" "}
+            {result.questions.length}
+          </h2>
+          {goalId && (
+            <button
+              className="button-secondary min-h-11"
+              disabled={busy}
+              onClick={() => void run(adjustPlan)}
+            >
+              结合本次练习调整计划
+            </button>
+          )}
+          {adjustment?.planCard ? (
+            <AgentPlanCard key={adjustment.planCard.plan.id} card={adjustment.planCard} />
+          ) : (
+            adjustment && <p>{adjustment.answer}</p>
+          )}
+          {result.questions.map((q, i) => (
+            <details key={i}>
+              <summary className="min-h-11">
+                {result.grades[i]?.correct ? "答对" : "需复习"} · {q.stem}
+              </summary>
+              <p>参考答案：{q.answers.join("、")}</p>
+              <p>
+                {q.kind === "简答" ? "AI 评分，仅供参考 · " : ""}
+                {result.grades[i]?.reason}
+              </p>
+              {result.grades[i]?.evidence && <blockquote>{result.grades[i]?.evidence}</blockquote>}
+              <blockquote>{q.quote}</blockquote>
+              <Link className="underline" href={"/learn/" + q.resourceId + "#learning-content"}>
+                查看资料原文
+              </Link>
+              <ContentFeedback id={q.resourceId} />
+            </details>
+          ))}
+        </section>
+      )}
+      {!!history.topics.length && (
+        <section className="surface">
+          <h2>知识点表现</h2>
+          {history.topics.map((t) => (
+            <p key={t.topic}>
+              {t.topic} · {t.correct}/{t.count}{" "}
+              {t.count < 5 ? "（样本不足）" : Math.round((t.correct / t.count) * 100) + "%"}
+            </p>
+          ))}
+        </section>
+      )}
+      {!!history.mistakes.length && (
+        <section className="surface space-y-2">
+          <h2>错题本</h2>
+          {history.mistakes.map((m) => (
+            <details key={m.id}>
+              <summary className="min-h-11">
+                {m.mastered ? "已掌握" : "待复习"} · {m.stem}
+              </summary>
+              <p>
+                我的答案：{m.response.join("、") || "未答"} · 参考答案：{m.answers.join("、")}
+              </p>
+              <button
+                disabled={busy}
+                className="button-secondary"
+                onClick={() =>
+                  void run(async () => {
+                    await post("mastery", { id: m.id, mastered: !m.mastered });
+                    await refresh();
+                  })
+                }
+              >
+                {m.mastered ? "恢复复习" : "标记已掌握"}
+              </button>{" "}
+              <button
+                disabled={busy || (!!current && !result)}
+                className="button-secondary"
+                onClick={() => void run(() => start(m.topic, m.resourceId))}
+              >
+                再练一次
+              </button>
+            </details>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

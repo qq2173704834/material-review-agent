@@ -12,6 +12,7 @@ import { examTimeline } from "@/lib/exam-timeline";
 import { checkScheduleConflicts, scheduleDate } from "@/lib/schedule";
 import { prepProgress } from "@/lib/preparation";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
+import { practiceHistory } from "./practice-store";
 import { studentGoal } from "./student-goals";
 import { notice } from "./exam-store";
 import { personalSchedule } from "./personal-schedule";
@@ -44,6 +45,10 @@ export async function planWithStudyAgent(
   const steps: AgentStep[] = [];
   const citations: AssistantCitation[] = [];
   let planCard: PlanCard | undefined;
+  const weakTopic = practiceHistory(input.userId, goal.id).topics.find(
+    (topic) => topic.count >= 5 && topic.correct / topic.count < 0.75,
+  );
+  const adapt = /调整|薄弱|错题|复盘/u.test(input.question) && weakTopic;
   let calls = 0;
   let scheduleRead = false;
   let clarification = "";
@@ -161,7 +166,9 @@ export async function planWithStudyAgent(
         const progress = prepProgress(state.tasks);
         return {
           summary: `已完成 ${progress.completed}/${progress.total} 项学习任务`,
-          details: [],
+          details: weakTopic
+            ? [`${weakTopic.topic} 最近 ${weakTopic.count} 题答对 ${weakTopic.correct} 题`]
+            : [],
         };
       },
     ),
@@ -221,6 +228,11 @@ export async function planWithStudyAgent(
           id: randomUUID(),
           goalId: goal.id,
           goalUpdatedAt: goal.updatedAt,
+          ...(adapt
+            ? {
+                reason: `${adapt.topic} 最近 ${adapt.count} 题答对 ${adapt.correct} 题，增加专项复习。`,
+              }
+            : {}),
           revision: state.revision,
           expires: Date.now() + 30 * 60000,
           mode,
@@ -228,7 +240,7 @@ export async function planWithStudyAgent(
           items: items.map((item) => ({
             date: item.date,
             minutes: item.minutes,
-            title: item.activity,
+            title: adapt ? `${adapt.topic} · ${item.activity}` : item.activity,
             resourceId: "",
           })),
         });

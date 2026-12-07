@@ -28,6 +28,7 @@ export function AgentPlanCard({ card }: { card: PlanCard }): ReactElement {
   return (
     <fieldset className="mt-3 rounded-xl border bg-card p-3">
       <legend>本周学习计划</legend>
+      {plan.reason && <p>{plan.reason}</p>}
       {plan.items.map((item, index) => (
         <label key={index} className="flex min-h-11 items-center gap-2">
           <input
@@ -42,7 +43,7 @@ export function AgentPlanCard({ card }: { card: PlanCard }): ReactElement {
               )
             }
           />
-          {item.date} · {item.title} · {item.minutes} 分钟
+          ＋ {item.date} · {item.title} · {item.minutes} 分钟
         </label>
       ))}
       {status === "saved" ? (

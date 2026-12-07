@@ -7,6 +7,7 @@ export const agentPlanSchema = z
     goalId: z.uuid(),
     revision: z.number().int().nonnegative(),
     goalUpdatedAt: z.string(),
+    reason: z.string().max(260).optional(),
     expires: z.number().int(),
     minutes: z.number().int().min(1).max(720),
     items: z.array(planItemSchema).min(1).max(7),

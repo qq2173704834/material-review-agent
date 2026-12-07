@@ -1,0 +1,48 @@
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
+import Link from "next/link";
+import { AppShell } from "@/components/app-shell";
+import { PracticeSession } from "@/components/practice-session";
+import { sessionAccount } from "@/lib/server/account-auth";
+import { studentGoal, studentGoals } from "@/lib/server/student-goals";
+import { learningEntry } from "@/lib/server/learning-store";
+import { practiceHistory } from "@/lib/server/practice-store";
+import type { ReactElement } from "react";
+export const dynamic = "force-dynamic";
+export default async function PracticePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | undefined>>;
+}): Promise<ReactElement> {
+  const user = sessionAccount(new Request("http://local", { headers: await headers() }));
+  if (!user) redirect("/login?next=%2Fpractice");
+  const query = await searchParams;
+  const goal = query.goal
+    ? studentGoal(user.id, query.goal)
+    : query.resource
+      ? undefined
+      : studentGoals(user.id).find((g) => g.state === "active");
+  if ((query.goal && !goal) || (query.resource && !learningEntry(query.resource))) notFound();
+  return (
+    <AppShell activePage="learn">
+      {goal || query.resource ? (
+        <PracticeSession
+          key={goal?.id || query.resource}
+          goalId={goal?.id}
+          resourceId={query.resource}
+          initialHistory={practiceHistory(user.id, goal?.id)}
+        />
+      ) : (
+        <section className="surface">
+          <h1>专项练习</h1>
+          <Link className="button-primary" href="/learn">
+            选择一份学习资料
+          </Link>{" "}
+          <Link className="button-secondary" href="/me">
+            添加考试目标
+          </Link>
+        </section>
+      )}
+    </AppShell>
+  );
+}
