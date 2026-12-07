@@ -32,6 +32,7 @@ export const assistantInputSchema = z
     goalId: z.string().uuid().optional(),
     useContext: z.boolean().default(false),
     allowExternal: z.boolean().optional(),
+    planning: z.boolean().optional(),
     learning: z.boolean().default(false),
   })
   .strict();
@@ -390,7 +391,35 @@ export async function askExamAssistant(
           .map(([, edition]) => edition)
           .filter((edition) => edition && edition !== "待确认考期"),
       ).size > 1;
-    if (!input.learning && /学校|校园|校内|作业|期中|期末|本周|今天先做/u.test(input.question)) {
+    let planningAnswer: AssistantAnswer | undefined;
+    let planningFailed = false;
+    if (
+      input.planning &&
+      input.useContext &&
+      input.goalId &&
+      (mode === "mock" || externalEnabled)
+    ) {
+      try {
+        const { planWithStudyAgent } = await import("./study-agent");
+        const result = await planWithStudyAgent({
+          userId,
+          goalId: input.goalId,
+          question: input.question,
+          signal,
+        });
+        modelCall = result.call;
+        planningAnswer = { ...result.answer, conversationId };
+      } catch {
+        signal?.throwIfAborted();
+        planningFailed = true;
+      }
+    }
+    if (planningAnswer) {
+      answer = planningAnswer;
+    } else if (
+      !input.learning &&
+      /学校|校园|校内|作业|期中|期末|本周|今天先做/u.test(input.question)
+    ) {
       answer = {
         answer: sources.length
           ? `找到以下${input.useContext ? "本人与本校" : "本校公开"}安排：\n${sources.map((source) => `${source.title}：${source.text.slice(0, 300)}`).join("\n\n")}\n需要添加或调整日程时，请到我的日程核对预览后保存。`
@@ -574,6 +603,7 @@ export async function askExamAssistant(
         warning,
       };
     }
+    if (planningFailed) answer.warning = "本次未能完成规划，已给出普通回答。";
     answer.usage = { modelCall, cost: null };
     if (signal?.aborted) throw new Error("生成已取消；已发生的模型调用可能有耗用。");
     // 生成期间历史可能已被删除；写消息前再次核对归属，不重新创建已删除的会话。

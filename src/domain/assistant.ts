@@ -1,3 +1,4 @@
+import type { AgentStep, PlanCard } from "./agent-plan";
 import type { ModelCall } from "./model-call";
 export interface AssistantCitation {
   id: string;
@@ -10,6 +11,8 @@ export interface AssistantCitation {
   sourceType?: "官方来源" | "非官方参考" | "未分类";
 }
 export interface AssistantAnswer {
+  agentSteps?: AgentStep[];
+  planCard?: PlanCard;
   actionLink?: { href: string; label: string };
   answer: string;
   kind: "考试信息" | "学习建议" | "需补充信息";

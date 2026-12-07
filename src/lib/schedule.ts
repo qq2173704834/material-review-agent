@@ -50,6 +50,36 @@ export function scheduleTimestamp(value: string): number {
         : `${value}+08:00`,
   );
 }
+export interface ScheduleWindow {
+  start: string;
+  end?: string;
+}
+
+/** Date-only values occupy the Beijing calendar day. Timed intervals share no time at touching endpoints. */
+export function scheduleWindowBounds(window: ScheduleWindow): [number, number] | undefined {
+  const start = scheduleTimestamp(window.start);
+  const last = window.end || window.start;
+  const end = scheduleTimestamp(last);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return undefined;
+  return [start, end + (last.length === 10 ? 86400000 : end === start ? 1 : 0)];
+}
+
+export function checkScheduleConflicts(
+  proposed: ScheduleWindow,
+  entries: ScheduleNode[],
+): ScheduleNode[] {
+  const interval = scheduleWindowBounds(proposed);
+  if (!interval) return [];
+  return entries.filter((node) => {
+    if (node.done) return false;
+    const other = scheduleWindowBounds({
+      start: node.event?.start || node.value,
+      end: node.event?.end || node.endValue,
+    });
+    return other && interval[0] < other[1] && other[0] < interval[1];
+  });
+}
+
 export function scheduleDate(value: string): string {
   const timestamp = scheduleTimestamp(value);
   return Number.isFinite(timestamp)

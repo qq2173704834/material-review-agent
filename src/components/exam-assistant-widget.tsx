@@ -1,5 +1,6 @@
 "use client";
 import { ContentFeedback } from "@/components/content-feedback";
+import { AgentPlanCard } from "@/components/agent-plan-card";
 import { AssistantMascot } from "@/components/assistant-mascot";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -105,6 +106,7 @@ function AssistantPanel(): ReactElement {
       question,
       goalId: goal || undefined,
       useContext: context,
+      planning: (!!goal && context && /计划|规划|排一下|安排学习/u.test(question)) || undefined,
       learning,
       conversationId: conversation || undefined,
     };
@@ -299,6 +301,24 @@ function AssistantPanel(): ReactElement {
                     <p className="whitespace-pre-wrap">
                       {message.payload.question ?? message.payload.answer}
                     </p>
+                    {message.payload.agentSteps && (
+                      <details className="my-2">
+                        <summary>查看规划步骤（{message.payload.agentSteps.length}）</summary>
+                        <ol>
+                          {message.payload.agentSteps.map((step, i) => (
+                            <li key={i}>
+                              {step.label} · {step.summary}
+                            </li>
+                          ))}
+                        </ol>
+                      </details>
+                    )}
+                    {message.payload.planCard && (
+                      <AgentPlanCard
+                        key={message.payload.planCard.plan.id}
+                        card={message.payload.planCard}
+                      />
+                    )}
                     {message.payload.warning && (
                       <p className="mt-2 text-xs">{message.payload.warning}</p>
                     )}

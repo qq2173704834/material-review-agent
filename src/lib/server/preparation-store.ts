@@ -1,4 +1,5 @@
 import "server-only";
+import type { AgentPlan } from "@/domain/agent-plan";
 import { randomUUID } from "node:crypto";
 import { platformDb, consumeRate } from "./platform-db";
 import { studentGoal, portalPreferences } from "./student-goals";
@@ -214,6 +215,35 @@ export function mutatePreparation(userId: string, raw: unknown): PrepState {
     save(userId, input.goalId, state);
     return state;
   })();
+}
+export function adoptProposedTasks(
+  userId: string,
+  proposal: AgentPlan,
+  selected: number[],
+): void {
+  const state = preparationState(userId, proposal.goalId);
+  if (state.revision !== proposal.revision) throw new Error("学习计划已更新，请重新生成提案。");
+  const dates = [...new Set(proposal.items.map((item) => item.date))];
+  validatePlan(proposal.items, dates, proposal.minutes);
+  state.drafts = [
+    ...state.drafts,
+    {
+      id: proposal.id,
+      mode: proposal.mode,
+      minutes: proposal.minutes,
+      dates,
+      items: proposal.items,
+      createdAt: new Date().toISOString(),
+      adopted: false,
+      reason: "备考助手提案",
+    },
+  ].slice(-5);
+  save(userId, proposal.goalId, state);
+  mutatePreparation(userId, {
+    goalId: proposal.goalId,
+    expectedRevision: state.revision,
+    command: { action: "adopt", draftId: proposal.id, selected, replace: false },
+  });
 }
 function validatePlan(
   items: { date: string; minutes: number }[],
