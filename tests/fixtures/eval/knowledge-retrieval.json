@@ -1,0 +1,216 @@
+{
+  "documents": [
+    {
+      "id": "听力",
+      "title": "CET-6 音频训练",
+      "text": "播放对话，记录人物关系、重读词与转折，再核对转写。",
+      "version": 1
+    },
+    {
+      "id": "阅读",
+      "title": "英文篇章理解",
+      "text": "先阅读首尾段，圈出作者论点，再按段落寻找证据。",
+      "version": 1
+    },
+    {
+      "id": "写作",
+      "title": "议论文起草",
+      "text": "提出立场后分段举例，用连接词组织论据并检查结尾。",
+      "version": 1
+    },
+    {
+      "id": "翻译",
+      "title": "汉译英练习",
+      "text": "先确定主语和谓语，拆开长句，再按英语语序组合。",
+      "version": 1
+    },
+    {
+      "id": "口语",
+      "title": "口头表达训练",
+      "text": "复述短文并录音，回听停顿与重音，练习连贯表达。",
+      "version": 1
+    },
+    {
+      "id": "数据",
+      "title": "电子表格操作",
+      "text": "使用单元格引用编写公式，通过筛选和排序整理数值。",
+      "version": 1
+    },
+    {
+      "id": "编程",
+      "title": "程序循环结构",
+      "text": "跟踪循环变量和退出条件，用边界输入检查迭代次数。",
+      "version": 1
+    },
+    {
+      "id": "报名",
+      "title": "报考资料准备",
+      "text": "请在公告列出的材料清单中核对证件、学籍和电子照片。",
+      "version": 1
+    },
+    {
+      "id": "日程",
+      "title": "时间管理规划",
+      "text": "将任务拆成每周目标，把最后期限和预计用时填入日历。",
+      "version": 1
+    },
+    {
+      "id": "复盘",
+      "title": "学习复习记录",
+      "text": "把做错的题按知识点归类，分析错误原因并定期回顾。",
+      "version": 1
+    }
+  ],
+  "queries": [
+    {
+      "question": "英语六级听不懂录音怎么提高",
+      "relevant": ["听力"],
+      "paraphrase": true
+    },
+    {
+      "question": "听力理解对话训练",
+      "relevant": ["听力"],
+      "paraphrase": false
+    },
+    {
+      "question": "想练捕捉语音转折",
+      "relevant": ["听力"],
+      "paraphrase": false
+    },
+    {
+      "question": "长文章怎样快速找中心思想",
+      "relevant": ["阅读"],
+      "paraphrase": true
+    },
+    {
+      "question": "英文篇章阅读",
+      "relevant": ["阅读"],
+      "paraphrase": false
+    },
+    {
+      "question": "怎么定位作者观点",
+      "relevant": ["阅读"],
+      "paraphrase": false
+    },
+    {
+      "question": "作文没思路开头如何落笔",
+      "relevant": ["写作"],
+      "paraphrase": true
+    },
+    {
+      "question": "议论文举例",
+      "relevant": ["写作"],
+      "paraphrase": false
+    },
+    {
+      "question": "写作连接词如何安排",
+      "relevant": ["写作"],
+      "paraphrase": false
+    },
+    {
+      "question": "中文段落转换成外语有什么技巧",
+      "relevant": ["翻译"],
+      "paraphrase": true
+    },
+    {
+      "question": "汉译英主谓语",
+      "relevant": ["翻译"],
+      "paraphrase": false
+    },
+    {
+      "question": "翻译长句怎么拆",
+      "relevant": ["翻译"],
+      "paraphrase": false
+    },
+    {
+      "question": "开口说外语经常卡壳怎么办",
+      "relevant": ["口语"],
+      "paraphrase": true
+    },
+    {
+      "question": "口头表达录音",
+      "relevant": ["口语"],
+      "paraphrase": false
+    },
+    {
+      "question": "如何复述短文",
+      "relevant": ["口语"],
+      "paraphrase": false
+    },
+    {
+      "question": "Excel 怎么让表格里的数字自动计算",
+      "relevant": ["数据"],
+      "paraphrase": true
+    },
+    {
+      "question": "电子表格单元格",
+      "relevant": ["数据"],
+      "paraphrase": false
+    },
+    {
+      "question": "排序和筛选",
+      "relevant": ["数据"],
+      "paraphrase": false
+    },
+    {
+      "question": "代码一遍遍执行停不下来怎么查",
+      "relevant": ["编程"],
+      "paraphrase": true
+    },
+    {
+      "question": "程序循环变量",
+      "relevant": ["编程"],
+      "paraphrase": false
+    },
+    {
+      "question": "迭代退出条件",
+      "relevant": ["编程"],
+      "paraphrase": false
+    },
+    {
+      "question": "填申请时要交什么证明",
+      "relevant": ["报名"],
+      "paraphrase": true
+    },
+    {
+      "question": "报考资料准备清单",
+      "relevant": ["报名"],
+      "paraphrase": false
+    },
+    {
+      "question": "如何核对学籍证件",
+      "relevant": ["报名"],
+      "paraphrase": false
+    },
+    {
+      "question": "老忘记交作业怎么办",
+      "relevant": ["日程"],
+      "paraphrase": true
+    },
+    {
+      "question": "时间管理每周目标",
+      "relevant": ["日程"],
+      "paraphrase": false
+    },
+    {
+      "question": "日历标注最后期限",
+      "relevant": ["日程"],
+      "paraphrase": false
+    },
+    {
+      "question": "怎么整理那些没答对的问题",
+      "relevant": ["复盘"],
+      "paraphrase": true
+    },
+    {
+      "question": "学习复习错题",
+      "relevant": ["复盘"],
+      "paraphrase": false
+    },
+    {
+      "question": "错误原因归类",
+      "relevant": ["复盘"],
+      "paraphrase": false
+    }
+  ]
+}

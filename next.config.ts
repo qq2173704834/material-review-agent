@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   serverExternalPackages: [
+    "@huggingface/transformers",
     "pdfjs-dist",
     "sharp",
     "tesseract.js",

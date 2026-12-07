@@ -8,6 +8,7 @@ import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { retrievalMode } from "@/lib/server/knowledge-index";
 import { getRuntimeStatus } from "@/lib/server/runtime-status";
 import { getReviewStore } from "@/lib/server/review-store";
 import { ModelConnectionTest } from "@/components/model-connection-test";
@@ -129,6 +130,7 @@ export default async function SetupPage(): Promise<ReactElement> {
         <p className="mt-3 text-xs leading-6 text-muted-foreground">
           填写API根地址及服务商提供的模型ID。默认每个审查最多12个模型步骤，每步最多一次重试；费用可在服务商控制台查看。
         </p>
+        <p>当前知识检索模式：{retrievalMode()}</p>
         <ModelConnectionTest
           canTest={runtimeStatus.mode === "live" && runtimeStatus.hasModelConfiguration}
         />

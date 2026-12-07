@@ -1,6 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
+import { retrieveKnowledge } from "./knowledge-index";
 import { assistantPolicy } from "@/lib/assistant-policy";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
 import {
@@ -71,21 +72,24 @@ export async function startPractice(
         ? [{ ...resource, reason: "", saved: false, seen: false, dismissed: false }]
         : [];
   }
-  const passages = resources
+  const eligible = resources
     .filter(
       (r) =>
         r.content.kind === "resource" &&
         r.content.disposition === "现行" &&
         r.content.permission !== "仅链接",
     )
+    .map((r) => ({ id: r.id, version: r.version, title: r.content.title, text: r.content.text }));
+  const ranked = await retrieveKnowledge(input.topic || eligible[0]?.title || "", eligible, 45);
+  const passages = ranked
     .flatMap((r) =>
-      r.content.text
+      r.text
         .split(/[\n。！？]/u)
         .map((s) => s.trim())
         .filter((s) => s.length >= 12 && s.length <= 400 && !containsInstructionOverride(s))
-        .map((text) => ({ resourceId: r.id, version: r.version, text, title: r.content.title })),
+        .map((text) => ({ resourceId: r.id, version: r.version, text, title: r.title })),
     )
-    .filter((p) => !input.topic || (p.title + p.text).includes(input.topic))
+
     .slice(0, 45);
   const mode = getAiMode();
   let candidates: unknown[] = [];

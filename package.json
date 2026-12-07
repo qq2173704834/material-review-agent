@@ -38,6 +38,8 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.90",
+    "@huggingface/transformers": "3.8.1",
+    "@modelcontextprotocol/sdk": "1.27.1",
     "@napi-rs/canvas": "1.1.0",
     "@tesseract.js-data/chi_sim": "1.0.0",
     "@tesseract.js-data/eng": "1.0.0",

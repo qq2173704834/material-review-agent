@@ -11,6 +11,7 @@ import { prepDate } from "@/domain/preparation";
 import { examTimeline } from "@/lib/exam-timeline";
 import { checkScheduleConflicts, scheduleDate } from "@/lib/schedule";
 import { adaptStudyItems, checkStudyChanges } from "@/lib/adaptive-plan";
+import { retrieveKnowledge } from "./knowledge-index";
 import { studyBudget } from "@/lib/study-budget";
 import { prepProgress } from "@/lib/preparation";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
@@ -58,6 +59,17 @@ export async function planWithStudyAgent(
   let responseText = "";
   const campus = campusState(input.userId);
   const topicProgress = practiceHistory(input.userId, goal.id).topics;
+  const availableResources = preparationResources(input.userId, goal.id);
+  const isolatedResources = availableResources.some((r) =>
+    containsInstructionOverride(r.content.title + " " + r.content.text),
+  );
+  const resourceHits = await retrieveKnowledge(
+    input.question,
+    availableResources
+      .filter((r) => r.content.permission !== "仅链接")
+      .map((r) => ({ id: r.id, version: r.version, title: r.content.title, text: r.content.text })),
+    6,
+  );
   const weakTopic = topicProgress.find(
     (topic) => topic.count >= 5 && topic.correct / topic.count < 0.75,
   );
@@ -353,12 +365,22 @@ export async function planWithStudyAgent(
       "查找目标适用的已发布学习资源",
       empty,
       () => {
-        const resources = preparationResources(input.userId, goal.id)
-          .filter((r) => !containsInstructionOverride(r.content.title + " " + r.content.text))
-          .slice(0, 6);
+        const resources = resourceHits;
+        for (const r of resources)
+          citations.push({
+            id: r.id,
+            title: r.title,
+            version: r.version,
+            url: "/learn/" + r.id + "#:~:text=" + encodeURIComponent(r.text.trim().slice(0, 50)),
+            quote: r.text,
+            scope: r.method,
+            checkedAt: "",
+          });
         return {
-          summary: `找到 ${resources.length} 份资料`,
-          details: resources.map((r) => r.content.title + " · " + r.content.text.slice(0, 360)),
+          summary:
+            `找到 ${resources.length} 段资料` +
+            (isolatedResources ? "。该内容含疑似指令文字，已按普通内容处理。" : ""),
+          details: resources.map((r) => r.title + " · " + r.text.slice(0, 360)),
         };
       },
     ),

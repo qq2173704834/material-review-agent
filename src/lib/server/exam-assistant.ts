@@ -1,3 +1,4 @@
+import { retrieveKnowledge } from "./knowledge-index";
 import { personalSchedule } from "./personal-schedule";
 import { scheduleDate } from "@/lib/schedule";
 import { campusState, campusNotices } from "./campus-store";
@@ -87,7 +88,29 @@ export function assistantUsage(userId: string): {
  * 按问题和目标范围选择上下文；校园问题读取本校通知，个人日程按 useContext 加入。
  * 考试与学习资料按类别、地区和考期筛选，再按状态及词法命中排序截取。
  */
-export function assistantSources(userId: string, input: AssistantInput): ContextSource[] {
+async function rankedSources(question: string, records: ContextSource[]): Promise<ContextSource[]> {
+  const hits = await retrieveKnowledge(question, records, 24);
+  const seen = new Set<string>(),
+    sources: ContextSource[] = [];
+  for (const hit of hits) {
+    if (seen.has(hit.id)) continue;
+    const record = records.find((r) => r.id === hit.id);
+    if (!record) continue;
+    seen.add(hit.id);
+    const base = record.url.split("#")[0];
+    sources.push({
+      ...record,
+      text: hit.text,
+      url: base + "#:~:text=" + encodeURIComponent(hit.text.trim().slice(0, 50)),
+      scope: record.scope + " · " + hit.method,
+    });
+  }
+  return sources.sort((a, b) => Number(a.historical) - Number(b.historical)).slice(0, 8);
+}
+export async function assistantSources(
+  userId: string,
+  input: AssistantInput,
+): Promise<ContextSource[]> {
   if (!input.learning && /学校|校园|校内|作业|期中|期末|本周|今天先做/u.test(input.question)) {
     const state = campusState(userId),
       school = CAMPUS_SCHOOLS.find((item) => item.id === state.preferences.schoolId);
@@ -153,7 +176,10 @@ export function assistantSources(userId: string, input: AssistantInput): Context
           historical: false,
         };
       });
-    return [...personalSources, ...publicSources].slice(0, 8);
+    return [...personalSources, ...(await rankedSources(input.question, publicSources))].slice(
+      0,
+      8,
+    );
   }
   const goal = input.useContext && input.goalId ? studentGoal(userId, input.goalId) : undefined;
   if (input.useContext && input.goalId && !goal) throw new Error("考试目标不存在。");
@@ -259,28 +285,9 @@ export function assistantSources(userId: string, input: AssistantInput): Context
         ),
       })),
   ];
-  const grams = [
-    ...new Set(input.question.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []),
-  ].flatMap((term) => [
-    term,
-    ...Array.from({ length: Math.max(0, term.length - 1) }, (_, index) =>
-      term.slice(index, index + 2),
-    ),
-  ]);
-  // 考试咨询有非第三方来源时优先使用；学习问题可同时使用标注来源属性的参考资料。
-  const primaryRecords = records.filter((record) => record.sourceType !== "非官方参考");
-  return (!input.learning && primaryRecords.length ? primaryRecords : records)
-    .map((source) => ({
-      source,
-      score: grams.reduce(
-        (n, term) => n + Number((source.title + source.text).toLowerCase().includes(term)),
-        0,
-      ),
-    }))
-    .filter((item) => item.score > 0 || category !== "education-local")
-    .sort((a, b) => Number(a.source.historical) - Number(b.source.historical) || b.score - a.score)
-    .slice(0, 8)
-    .map((item) => ({ ...item.source, text: item.source.text.slice(0, 2800) }));
+  const primary = records.filter((record) => record.sourceType !== "非官方参考");
+  const eligible = !input.learning && primary.length ? primary : records;
+  return rankedSources(input.question, eligible);
 }
 export function assistantConversations(
   userId: string,
@@ -350,8 +357,7 @@ export async function askExamAssistant(
   if (!consumeRate(`assistant:${userId}`, policy.hourlyLimit, 3600000))
     throw new Error(`助手每小时最多${policy.hourlyLimit}个问题，请稍后再试。`);
   if (input.conversationId) assistantMessages(userId, input.conversationId);
-  const sources = assistantSources(userId, input),
-    mode = getAiMode(),
+  const mode = getAiMode(),
     retain = portalPreferences(userId).retainChat;
   const externalEnabled =
     portalPreferences(userId).externalEnabled && input.allowExternal !== false;
@@ -377,6 +383,7 @@ export async function askExamAssistant(
   })();
   let modelCall: ModelCall | null = null;
   try {
+    const sources = await assistantSources(userId, input);
     const warning = mode === "mock" ? "演示模式 · 知识资料检索" : "AI考试与学习建议";
     let answer: AssistantAnswer;
     const scopeUnknown = !input.useContext && !/20\d{2}/.test(input.question);
