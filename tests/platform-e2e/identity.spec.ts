@@ -38,11 +38,11 @@ test("BUG-025 同名昵称不混淆登录账号，目标与反馈按会话隔离
       pageB = await b.newPage();
     await pageA.goto("/me");
     await pageB.goto("/me");
-    await expect(pageA.getByLabel("当前登录身份")).toContainText(alice);
-    await expect(pageB.getByLabel("当前登录身份")).toContainText(bob);
-    await expect(pageB.getByRole("link", { name: "账号设置", exact: true })).toBeVisible();
+    await expect(pageA.getByLabel("当前账号")).toContainText(alice);
+    await expect(pageB.getByLabel("当前账号")).toContainText(bob);
+    await expect(pageB.getByRole("link", { name: `账号设置：${bob}`, exact: true })).toBeVisible();
     await expect(pageB.getByRole("link", { name: "内容管理", exact: true })).toHaveCount(0);
-    await expect(pageA.getByLabel("当前登录身份")).toContainText("昵称：test@123");
+    await expect(pageA.getByRole("link", { name: `账号设置：${alice}` })).toBeVisible();
     await expect(pageA.getByRole("heading", { name: /A账号专属考试目标/ })).toBeVisible();
     await expect(pageB.getByRole("heading", { name: /A账号专属考试目标/ })).toHaveCount(0);
     await pageA.goto("/me?view=feedback");
@@ -58,14 +58,14 @@ test("BUG-025 同名昵称不混淆登录账号，目标与反馈按会话隔离
     expect((await (await b.request.get("/api/goals")).json()).goals).toHaveLength(0);
     expect((await (await b.request.get("/api/feedback")).json()).items).toHaveLength(0);
     // Exercise the actual form and same-browser account switch, including cached /me navigation.
-    await pageA.getByRole("link", { name: "账号设置与退出登录" }).click();
+    await pageA.getByRole("link", { name: `账号设置：${alice}` }).click();
     await pageA.getByLabel("昵称", { exact: true }).fill("已更新的本人昵称");
     await pageA.getByRole("button", { name: "确认操作", exact: true }).click();
-    await expect(pageA.getByRole("status")).toContainText("已保存");
+    await expect(pageA.getByText("已保存", { exact: false }).first()).toBeVisible();
     await expect(pageA.getByText(`当前账号：${alice} · 已更新的本人昵称`)).toBeVisible();
     await pageA.goto("/me");
-    await expect(pageA.getByLabel("当前登录身份")).toContainText("已更新的本人昵称");
-    await pageA.getByRole("link", { name: "账号设置与退出登录" }).click();
+    await expect(pageA.getByLabel("当前账号")).toContainText(alice);
+    await pageA.getByRole("link", { name: `账号设置：${alice}` }).click();
     await pageA.getByRole("combobox", { name: "操作", exact: true }).selectOption("logout");
     await pageA.getByRole("button", { name: "确认操作", exact: true }).click();
     await expect(pageA).toHaveURL(/\/login$/);
@@ -73,12 +73,12 @@ test("BUG-025 同名昵称不混淆登录账号，目标与反馈按会话隔离
     await pageA.getByLabel("密码", { exact: true }).fill(password);
     await pageA.getByRole("button", { name: "登录", exact: true }).click();
     await expect(pageA).toHaveURL(/\/$/);
-    await pageA.getByRole("link", { name: "我的考试", exact: true }).click();
-    await expect(pageA.getByLabel("当前登录身份")).toContainText(bob);
-    await expect(pageA.getByLabel("当前登录身份")).not.toContainText(alice);
+    await pageA.getByRole("link", { name: "我的备考", exact: true }).click();
+    await expect(pageA.getByLabel("当前账号")).toContainText(bob);
+    await expect(pageA.getByLabel("当前账号")).not.toContainText(alice);
     await expect(pageA.getByRole("heading", { name: /A账号专属考试目标/ })).toHaveCount(0);
     await pageA.reload();
-    await expect(pageA.getByLabel("当前登录身份")).toContainText(bob);
+    await expect(pageA.getByLabel("当前账号")).toContainText(bob);
   } finally {
     await a.close();
     await b.close();

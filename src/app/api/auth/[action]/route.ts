@@ -1,3 +1,4 @@
+import { createSample, sampleKind, seedSample } from "@/lib/server/sample-account";
 import { requestOrigin } from "@/lib/public-origin";
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -91,6 +92,17 @@ export async function POST(
   let deletingUserId: string | undefined;
   try {
     const { action } = await context.params;
+    if (action === "sample" || action === "reset-sample") {
+      if (!consumeRate("sample-create", 12, 60000))
+        return json({ error: "示例请求较多，请稍后重试。" }, 429);
+      if (action === "reset-sample") {
+        const account = sessionAccount(request);
+        if (!account || !sampleKind(account.id)) return json({ error: "请选择示例账号。" }, 403);
+        await seedSample(account.id);
+        return json({ ok: true });
+      }
+      return sessionResponse({ ok: true }, createSession(await createSample()), request);
+    }
     if (action === "logout") {
       revokeSession(request);
       return sessionResponse({ ok: true }, "", request);

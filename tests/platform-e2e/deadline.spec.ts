@@ -140,9 +140,7 @@ test("ENG-047 截止提醒跨页面一致，日期精度与实时到期正确且
     await page.goto(`/exams?q=${encodeURIComponent(`合成截止精确-${suffix}`)}`);
     await expect(page.getByLabel("报名截止提醒")).toContainText("距报名截止");
     await page.goto(`/exams/${ids["成绩"]}`);
-    await expect(
-      page.getByRole("heading", { name: "原文摘录（非全文）", exact: true }),
-    ).toBeVisible();
+    await expect(page.locator("summary").filter({ hasText: "公告摘录" })).toBeVisible();
     await page.clock.install({ time: new Date(end - 60000) });
     await page.goto(`/exams/${ids["精确"]}`);
     await page.getByRole("button", { name: "取消收藏", exact: true }).click();

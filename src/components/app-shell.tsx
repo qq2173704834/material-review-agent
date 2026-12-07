@@ -61,6 +61,7 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
               <Link
                 key={page}
                 href={href}
+                prefetch={page === "campus" ? false : undefined}
                 aria-current={
                   activePage === page ||
                   (page === "me" && (activePage === "tasks" || activePage === "task-detail"))

@@ -14,8 +14,8 @@ import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import { isUpcoming, homepageOptions } from "@/lib/portal-feed";
 import { learningEntries } from "@/lib/server/learning-store";
 import { catalogLifecycle } from "@/lib/catalog-lifecycle";
-import { StudyIllustration } from "@/components/study-illustration";
-import { Sparkles, ArrowUpRight, CalendarDays } from "lucide-react";
+import { HomeProgress } from "@/components/home-progress";
+import { ArrowUpRight, CalendarDays } from "lucide-react";
 import { formatExamTime } from "@/lib/goal-schedule";
 export const dynamic = "force-dynamic";
 async function homepageTime(): Promise<number> {
@@ -32,12 +32,16 @@ export default async function Home({
     now = await homepageTime();
   const options = homepageOptions(filters);
   const knowledge = learningEntries();
-  const items = listNotices().map((item) =>
-    catalogLifecycle(knowledge, item.content.category, item.content.region).blocked &&
-    item.content.disposition === "正常"
+  const blockedCategories = new Map<string, boolean>();
+  const items = listNotices().map((item) => {
+    const { category, region } = item.content;
+    const key = JSON.stringify([category, region]);
+    if (!blockedCategories.has(key))
+      blockedCategories.set(key, catalogLifecycle(knowledge, category, region).blocked);
+    return blockedCategories.get(key) && item.content.disposition === "正常"
       ? { ...item, content: { ...item.content, disposition: "待核实" as const } }
-      : item,
-  );
+      : item;
+  });
   const recent = items.filter(
     (item) =>
       item.content.disposition === "正常" &&
@@ -125,33 +129,7 @@ export default async function Home({
   return (
     <AppShell activePage="home">
       <div className="space-y-8">
-        <header className="home-hero">
-          <div className="home-hero-copy">
-            <p className="hero-eyebrow">
-              <Sparkles size={15} /> 为下一场考试做好准备
-            </p>
-            <h1 className="my-4 font-semibold tracking-tight">
-              下一场考试，
-              <br />
-              <span>从这里出发</span>
-            </h1>
-            <p className="text-muted-foreground">关注考试动态，让每一步备考都有方向。</p>
-            <div className="mt-5 flex flex-wrap gap-4">
-              <Link href="/exams" className="button-primary">
-                找考试 <ArrowUpRight size={17} />
-              </Link>
-              <Link href="/me#goals" className="button-secondary">
-                我的考试目标
-              </Link>
-              <Link href="/learn" className="hero-learning-link">
-                开始学习
-              </Link>
-            </div>
-          </div>
-          <div className="home-hero-art">
-            <StudyIllustration />
-          </div>
-        </header>
+        <HomeProgress now={now} />
         <CampusSummary now={now} />
         {nextEvent && (
           <Link href={`/exams/${nextEvent.item.id}`} className="next-event-strip">

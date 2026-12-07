@@ -3,7 +3,8 @@
 
 :root {
   --font-sans:
-    "Study Sans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Study Sans", system-ui,
+    sans-serif;
   --background: #f7f8fb;
   --foreground: #202737;
   --card: #ffffff;
@@ -356,7 +357,8 @@
   --color-border: var(--border);
   --color-ring: var(--ring);
   --font-sans:
-    "Study Sans", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", system-ui, sans-serif;
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Study Sans", system-ui,
+    sans-serif;
 }
 
 @layer base {

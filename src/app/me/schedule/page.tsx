@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import type { ReactElement } from "react";
 import { AppShell } from "@/components/app-shell";
-import { CampusHub } from "@/components/campus-hub";
+import { CampusHub } from "@/components/campus-workspace";
 import { sessionAccount } from "@/lib/server/account-auth";
 import { campusState, campusNotices, campusLinkedNotices } from "@/lib/server/campus-store";
 import { examScheduleNodes } from "@/lib/server/personal-schedule";
