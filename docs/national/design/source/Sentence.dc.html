@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>长难句拆解动画</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700&family=Space+Grotesk:wght@500;700&family=JetBrains+Mono:wght@400&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F5FF}
+.num{font-family:"Space Grotesk","Noto Sans SC",sans-serif;font-variant-numeric:tabular-nums}
+.tok{transition:background-color .25s ease,opacity .25s ease,box-shadow .25s ease}
+@media (prefers-reduced-motion: reduce){.tok{transition:none}}
+button{font-family:inherit}
+</style>
+</helmet>
+<div style="min-height:880px;font-family:'Noto Sans SC',sans-serif;color:#1F1B3A;background:#F7F5FF">
+  <header style="display:flex;flex-wrap:wrap;align-items:center;gap:14px;padding:16px 32px;background:#FFFFFF;border-bottom:1px solid #E7E2FA">
+    <h1 style="margin:0;font-size:20px">长难句拆解</h1>
+    <span style="font-size:13px;color:#5E5878">粘贴或拍下一个句子，小鲸鱼一步步拆给你看</span>
+    <span style="margin-left:auto;font-size:12px;color:#5E5878;border:1px dashed #C9BFF2;border-radius:999px;padding:4px 10px">原创例句 · 可点击试用</span>
+  </header>
+  <div style="max-width:1376px;margin:0 auto;padding:28px 32px 40px;display:flex;flex-wrap:wrap;gap:24px">
+    <main style="flex:999 1 720px;min-width:0;display:flex;flex-direction:column;gap:18px">
+      <section style="background:#FFFFFF;border:1px solid #E7E2FA;border-radius:24px;padding:32px 36px;display:flex;flex-direction:column;gap:24px">
+        <div style="display:flex;align-items:center;gap:8px">
+          <sc-for list="{{dots}}" as="d" hint-placeholder-count="5"><button onClick="{{d.go}}" aria-label="{{d.aria}}" style="height:32px;min-width:32px;padding:0 10px;border-radius:999px;border:0;font-size:13px;background:{{d.bg}};color:{{d.fg}}">{{d.label}}</button></sc-for>
+          <span style="margin-left:auto;font-size:12px;color:#4B32A8;background:#EEE9FF;border-radius:999px;padding:3px 10px">AI 生成讲解剧本 · 程序渲染</span>
+        </div>
+        <p lang="en" style="margin:0;font-family:'Source Serif 4',serif;font-size:27px;line-height:2.1">
+          <sc-for list="{{tokens}}" as="t" hint-placeholder-count="30"><span class="tok" style="padding:3px 2px;border-radius:6px;background:{{t.bg}};opacity:{{t.op}};box-shadow:{{t.line}}">{{t.w}}</span> </sc-for>
+        </p>
+        <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:#5E5878">
+          <span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:#D9D0F7"></span>主干</span>
+          <span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:#FFE3C7"></span>让步状语从句</span>
+          <span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:#D6F1EC"></span>定语从句</span>
+          <span style="display:flex;align-items:center;gap:6px"><span style="width:14px;height:14px;border-radius:4px;background:#DCE7FB"></span>宾语从句</span>
+        </div>
+      </section>
+
+      <section style="background:#1F1B3A;color:#FFFFFF;border-radius:24px;padding:20px 24px;display:flex;gap:18px;align-items:flex-start">
+        <svg aria-hidden="true" width="64" height="64" viewBox="0 0 84 80" style="flex:none"><path d="M60 51Q69 37 76 40Q79 48 70 52Q79 59 73 65Q64 65 60 58" fill="#38b4c2" stroke="#17546e" stroke-width="2"/><path d="M12 43C12 23 27 16 40 19C55 19 65 32 65 47C66 63 53 69 36 67C19 66 9 58 12 43Z" fill="#64c9d9" stroke="#17546e" stroke-width="2"/><path d="M17 48Q37 58 61 48Q61 64 38 64Q20 63 17 48" fill="#e5fbff"/><ellipse cx="28" cy="39" rx="3" ry="4" fill="#154964"/><ellipse cx="49" cy="39" rx="3" ry="4" fill="#154964"/><path d="M34 46Q39 51 44 46" fill="none" stroke="#17546e" stroke-width="2" stroke-linecap="round"/></svg>
+        <div style="flex:1;display:flex;flex-direction:column;gap:10px">
+          <b style="font-size:15px;color:#C9BFF2">{{stepTitle}}</b>
+          <p style="margin:0;font-size:17px;line-height:1.75">{{narration}}</p>
+          <div style="display:flex;gap:10px;align-items:center">
+            <button aria-label="朗读这一步" style="height:44px;padding:0 14px;border-radius:12px;border:1px solid #5A5385;background:transparent;color:#FFFFFF;font-size:14px;display:flex;align-items:center;gap:6px"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2"><path d="M4 10v4h4l5 4V6L8 10z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>朗读</button>
+            <button onClick="{{prev}}" style="margin-left:auto;height:44px;padding:0 16px;border-radius:12px;border:1px solid #5A5385;background:transparent;color:#FFFFFF;font-size:14px">上一步</button>
+            <button onClick="{{next}}" style="height:44px;padding:0 18px;border-radius:12px;border:0;background:#FFFFFF;color:#1F1B3A;font-size:14px;font-weight:500">{{nextLabel}}</button>
+          </div>
+        </div>
+      </section>
+    </main>
+    <aside style="flex:1 1 300px;max-width:380px;display:flex;flex-direction:column;gap:16px">
+      <section style="background:#FFFFFF;border:1px solid #E7E2FA;border-radius:20px;padding:18px 20px">
+        <h2 style="margin:0 0 6px;font-size:16px">模型输出的讲解剧本</h2>
+        <p style="margin:0 0 10px;font-size:13px;color:#5E5878;line-height:1.6">模型只决定分几步、每步高亮哪些词、讲什么；动画由程序按剧本播放，词的位置经程序校验。</p>
+        <pre style="margin:0;background:#1F1B3A;color:#E7E2FA;border-radius:12px;padding:12px;font-family:'JetBrains Mono',monospace;font-size:12px;line-height:1.6;white-space:pre-wrap">{ "step": 3,
+  "role": "attributive",
+  "span": [14, 20],
+  "modifies": 13,
+  "say": "that 引导定语从句，
+          修饰 research" }</pre>
+      </section>
+      <section style="background:#FFFFFF;border:1px solid #E7E2FA;border-radius:20px;padding:18px 20px;display:flex;flex-direction:column;gap:10px;font-size:14px">
+        <h2 style="margin:0;font-size:16px">拆完之后</h2>
+        <button style="height:44px;border-radius:12px;border:1px solid #E7E2FA;background:#FFFFFF;font-size:14px;text-align:left;padding:0 14px">用这个句型出一道翻译题</button>
+        <button style="height:44px;border-radius:12px;border:1px solid #E7E2FA;background:#FFFFFF;font-size:14px;text-align:left;padding:0 14px">收进我的句子本</button>
+      </section>
+    </aside>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":880}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { step: 1 }; }
+  renderVals() {
+    const words = 'Although many students believe that cramming the night before an exam is effective, research that has followed learners over several months suggests that spacing out practice leads to longer-lasting memory.'.split(' ');
+    const role = (i) => i <= 12 ? 'concession' : i === 13 ? 'subject' : i <= 20 ? 'attributive' : i === 21 ? 'verb' : 'object';
+    const color = { concession: '#FFE3C7', subject: '#D9D0F7', verb: '#D9D0F7', attributive: '#D6F1EC', object: '#DCE7FB' };
+    const lineColor = { concession: '#E08A3C', subject: '#6D4FD8', verb: '#6D4FD8', attributive: '#0E8A78', object: '#2F6FDE' };
+    const focus = { 1: ['subject', 'verb'], 2: ['subject', 'verb', 'concession'], 3: ['subject', 'verb', 'concession', 'attributive'], 4: ['subject', 'verb', 'concession', 'attributive', 'object'], 5: ['subject', 'verb', 'concession', 'attributive', 'object'] };
+    const now = { 1: ['subject', 'verb'], 2: ['concession'], 3: ['attributive'], 4: ['object'], 5: [] };
+    const step = this.state.step;
+    const tokens = words.map((w, i) => {
+      const r = role(i);
+      const shown = focus[step].includes(r);
+      const active = now[step].includes(r);
+      return { w, bg: shown ? color[r] : 'transparent', op: shown || step === 5 ? 1 : 0.3, line: active ? 'inset 0 -3px 0 ' + lineColor[r] : 'none' };
+    });
+    const titles = { 1: '第 1 步 · 先找主干', 2: '第 2 步 · Although 开头的让步', 3: '第 3 步 · 修饰 research 的定语从句', 4: '第 4 步 · suggests 后面说了什么', 5: '第 5 步 · 合起来翻译' };
+    const says = {
+      1: '整句的骨架只有两个词：research suggests，“研究表明”。其他部分都挂在这两个词上。',
+      2: 'Although 引出让步：很多学生认为考前一晚突击复习有效。真正的观点在逗号后面。',
+      3: 'that has followed learners over several months 修饰 research，说明是“跟踪学习者数月的研究”。',
+      4: 'suggests 后面的 that 从句是研究的结论：分散练习能让记忆更持久。',
+      5: '虽然很多学生认为考前一晚突击复习有效，但一项跟踪学习者数月的研究表明，分散练习能让记忆保持得更久。'
+    };
+    const go = (s) => () => this.setState({ step: s });
+    return {
+      tokens,
+      stepTitle: titles[step],
+      narration: says[step],
+      prev: go(Math.max(1, step - 1)),
+      next: go(step === 5 ? 1 : step + 1),
+      nextLabel: step === 5 ? '从头再看' : '下一步',
+      dots: [1, 2, 3, 4, 5].map((s) => ({ label: s === 5 ? '译文' : String(s), go: go(s), aria: '跳到第 ' + s + ' 步', bg: s === step ? '#6D4FD8' : s < step ? '#D9D0F7' : '#F1EEFB', fg: s === step ? '#FFFFFF' : '#3B3558' }))
+    };
+  }
+}
+</script>
+</body>
+</html>
