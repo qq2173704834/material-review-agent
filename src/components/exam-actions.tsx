@@ -82,7 +82,7 @@ export function ExamActions({
             />
           </label>
           <button disabled={busy} className="rounded bg-primary px-4 py-2 text-primary-foreground">
-            用此公告预审材料
+            报名前检查材料
           </button>
         </form>
       )}

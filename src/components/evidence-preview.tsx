@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import { hasExactEvidence } from "@/lib/evidence-verification";
 import { z } from "zod";
 import type { ReviewCheckEvidence, MaterialVersionPreview } from "@/domain/review";
 import type { ReactElement } from "react";
@@ -79,6 +80,9 @@ export function EvidencePane({
         {preview?.originalFileName ?? "材料证据"} · v{evidence.materialVersion}
       </h4>
       <p className="mt-1 text-xs text-muted-foreground">{evidence.location} · 执行时版本</p>
+      {preview && hasExactEvidence(evidence, preview) && (
+        <span className="text-xs font-medium text-primary">引用已核验</span>
+      )}
       <blockquote className="my-3 whitespace-pre-wrap break-words border-l-2 border-amber-400 pl-3 text-sm">
         {evidence.quotedText}
       </blockquote>

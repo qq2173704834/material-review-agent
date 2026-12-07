@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import Link from "next/link";
+import { GoalMaterialAction } from "./goal-material-action";
 import { EvidencePane } from "@/components/evidence-preview";
 import { SourceEvidencePreview } from "@/components/source-evidence-preview";
 import type { ReviewCheckEvidence, SourcePosition } from "@/domain/review";
@@ -1204,9 +1205,7 @@ export function PreparationCenter({
               {!materials.length && (
                 <p className="prep-muted">尚无已执行结果，请确认要求并准备材料。</p>
               )}
-              <Link className="button-primary mt-4" href={`/me/goals/${goal.id}`}>
-                准备材料与运行自查
-              </Link>
+              <GoalMaterialAction goal={goal} />
             </section>
             <section className="surface" aria-live="polite">
               {material ? (

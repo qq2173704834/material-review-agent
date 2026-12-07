@@ -130,6 +130,7 @@ export function ReviewExecutionPanel({
   )
     ? (requestedRuleId ?? "")
     : "";
+  const [reviewStage, setReviewStage] = useState("");
   const [activeRuleCode, setActiveRuleCode] = useState("");
   const requestedVerdict = searchParams.get("verdict");
   const verdictFilter =
@@ -375,6 +376,7 @@ export function ReviewExecutionPanel({
     setIsRunning(true);
     setSelectedId("");
     setActiveRuleCode("");
+    setReviewStage("正在读取材料与要求");
     setProgress({ completed: 0, total: 0 });
     const controller = new AbortController();
     abortController.current = controller;
@@ -503,6 +505,11 @@ export function ReviewExecutionPanel({
               upsertExecution(execution);
               workflow?.reportExecution(execution);
               setProgress({ completed: 0, total: execution.unexecutedCount });
+            } else if (event.type === "prepared" && "materials" in event && "rules" in event) {
+              setReviewStage(`已读取 ${event.materials} 份材料，整理了 ${event.rules} 条要求`);
+            } else if (event.type === "summarizing") {
+              setReviewStage("正在汇总检查结果");
+              setActiveRuleCode("");
             } else if (
               event.type === "checking" &&
               "ruleCode" in event &&
@@ -655,7 +662,7 @@ export function ReviewExecutionPanel({
         >
           <p role="status" className="text-sm font-medium">
             {currentExecution.status === "running"
-              ? `已完成 ${progress?.completed ?? currentExecution.results.length} / ${progress?.total || currentExecution.results.length + currentExecution.unexecutedCount} 项${activeRuleCode ? ` · 正在核查 ${activeRuleCode}` : ""}`
+              ? `${reviewStage ? reviewStage + " · " : ""}已完成 ${progress?.completed ?? currentExecution.results.length} / ${progress?.total || currentExecution.results.length + currentExecution.unexecutedCount} 项${activeRuleCode ? ` · 正在核查 ${activeRuleCode}` : ""}`
               : currentExecution.status === "cancelled"
                 ? `已取消，${currentExecution.unexecutedCount} 项未执行`
                 : currentExecution.status === "failed"

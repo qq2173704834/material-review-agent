@@ -13,7 +13,7 @@ import { AppShell } from "@/components/app-shell";
 import { sessionAccount } from "@/lib/server/account-auth";
 import { studentGoal } from "@/lib/server/student-goals";
 import { notice, noticeVersion } from "@/lib/server/exam-store";
-import { ExamActions } from "@/components/exam-actions";
+import { GoalMaterialAction } from "@/components/goal-material-action";
 export const dynamic = "force-dynamic";
 export default async function GoalPage({
   params,
@@ -76,7 +76,7 @@ export default async function GoalPage({
             <Link className="underline" href={`/exams/${current.id}`}>
               查看公告原文、附件与历史
             </Link>
-            <ExamActions id={current.id} />
+            <GoalMaterialAction goal={goal} />
             <GoalReviewControls
               goalId={goal.id}
               enabled={goal.autoReview}

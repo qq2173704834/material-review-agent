@@ -163,11 +163,15 @@ export async function planWithStudyAgent(
           /^[^\n：:]{0,30}(?:加入日程|导入日程|通知)[：:]\s*/u,
           "",
         );
-        noticeDrafts = campusImportPreview(body)
+        const extracted = campusImportPreview(body);
+        noticeDrafts = extracted
           .filter((item) => !containsInstructionOverride(item.quote))
           .slice(0, 7);
+        const isolated = extracted.some((item) => containsInstructionOverride(item.quote));
         return {
-          summary: `识别到 ${noticeDrafts.length} 项，请核对原文`,
+          summary: isolated
+            ? `识别到 ${noticeDrafts.length} 项。该内容含疑似指令文字，已按普通内容处理。`
+            : `识别到 ${noticeDrafts.length} 项，请核对原文`,
           details: noticeDrafts.map((item) => item.quote.slice(0, 450)),
         };
       },

@@ -171,6 +171,11 @@ export async function runReviewChecks(request: Request, context: RouteContext): 
         void (async () => {
           let executionStatus: "completed" | "cancelled" | "failed" = "completed";
           send({ type: "started", execution });
+          send({
+            type: "prepared",
+            materials: execution.materialSnapshot.length,
+            rules: ruleSet.rules.length,
+          });
           for (const rule of ruleSet.rules) {
             if (signal.aborted) {
               executionStatus = streamState.cancellationRequested ? "cancelled" : "failed";
@@ -283,6 +288,8 @@ export async function runReviewChecks(request: Request, context: RouteContext): 
             executionStatus = "failed";
             metadata.limitations.push("执行达到 180 秒总时限，剩余规则未执行。");
           }
+          if (executionStatus === "completed")
+            send({ type: "summarizing", completedCount: results.length });
           if (executionStatus === "completed")
             metadata.materialConsistency = materialConsistency(
               task.materials,

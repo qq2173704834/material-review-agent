@@ -1,5 +1,6 @@
 "use client";
 
+import { containsInstructionOverride } from "@/lib/instruction-isolation";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MaterialRevisionEditor } from "./material-revision";
@@ -72,6 +73,13 @@ export function MaterialUpload({
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="break-words text-sm font-medium">{material.originalFileName}</p>
+                  {material.segments.some((segment) =>
+                    containsInstructionOverride(segment.text),
+                  ) && (
+                    <p className="mt-1 text-xs text-amber-800">
+                      该内容含疑似指令文字，已按普通内容处理。
+                    </p>
+                  )}
                 </div>
                 <span className="text-xs font-medium text-muted-foreground">
                   {statusLabels[material.parseStatus]}
