@@ -1,4 +1,6 @@
 import "server-only";
+import sharp from "sharp";
+import { campusState, mutateCampus } from "./campus-store";
 import { randomBytes, randomUUID, createHash } from "node:crypto";
 import { mkdir, writeFile, rm } from "node:fs/promises";
 import { join } from "node:path";
@@ -36,27 +38,55 @@ export async function seedSample(userId: string): Promise<void> {
     description: "示例账号的合成报名材料",
     background: { collaborationScope: "individual", projectStage: "", projectType: "" },
     name: "示例报名材料自检",
-    noticeText: "提交一份申请表。申请表中须说明学习目标和学习安排。",
+    noticeText:
+      "提交一份申请表，写明学习目标和安排；上传 300×400 像素的证件照、文字清晰的在读证明，以及缴费凭证。",
     sourceTitle: "模拟报名通知",
   });
   try {
-    const bytes = Buffer.from("项目,内容\n学习目标,练习六级听力\n学习安排,每天练习并记录易错点");
-    const parsed = await parseMaterial(bytes, "申请表.csv");
-    const directory = join(platformDirectory(), "materials", task.id),
-      fileId = randomUUID();
+    const directory = join(platformDirectory(), "materials", task.id);
     await mkdir(directory, { recursive: true });
-    await writeFile(join(directory, fileId), bytes, { flag: "wx" });
-    store.saveMaterialVersion({
-      ...parsed,
-      id: fileId,
-      version: 1,
-      taskId: task.id,
-      originalFileName: "申请表.csv",
-      fileSizeBytes: bytes.length,
-      sha256: createHash("sha256").update(bytes).digest("hex"),
-      storageKey: "materials/" + task.id + "/" + fileId,
-      createdAt: new Date().toISOString(),
-    });
+    // The sample deliberately has a wrong-sized portrait, a blurred proof and no receipt.
+    const files = [
+      {
+        name: "申请表.csv",
+        bytes: Buffer.from("项目,内容\n学习目标,练习六级听力\n学习安排,每天练习并记录易错点"),
+      },
+      {
+        name: "示例证件照.png",
+        bytes: await sharp({
+          create: { width: 160, height: 160, channels: 3, background: "#e7e2fa" },
+        })
+          .png()
+          .toBuffer(),
+      },
+      {
+        name: "在读证明.png",
+        bytes: await sharp(
+          Buffer.from(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="400" height="120"><rect width="400" height="120" fill="white"/><text x="15" y="75" font-size="28">Sample enrollment record</text></svg>',
+          ),
+        )
+          .blur(8)
+          .png()
+          .toBuffer(),
+      },
+    ];
+    for (const { name, bytes } of files) {
+      const parsed = await parseMaterial(bytes, name);
+      const fileId = randomUUID();
+      await writeFile(join(directory, fileId), bytes, { flag: "wx" });
+      store.saveMaterialVersion({
+        ...parsed,
+        id: fileId,
+        version: 1,
+        taskId: task.id,
+        originalFileName: name,
+        fileSizeBytes: bytes.length,
+        sha256: createHash("sha256").update(bytes).digest("hex"),
+        storageKey: "materials/" + task.id + "/" + fileId,
+        createdAt: new Date().toISOString(),
+      });
+    }
     db.transaction(() => {
       prior = db
         .prepare<[string], { task_id: string | null }>(
@@ -106,6 +136,40 @@ export async function seedSample(userId: string): Promise<void> {
           },
         });
       }
+      const sampleDay = scheduleDate(new Date(Date.now() + 86400000).toISOString());
+      const schedule = campusState(userId);
+      // Reset only this sample account, advancing its revision so older edits cannot overwrite the reset.
+      db.prepare("UPDATE campus_states SET payload=? WHERE user_id=?").run(
+        JSON.stringify({ ...schedule, events: [], reminderReads: [] }),
+        userId,
+      );
+      mutateCampus(userId, {
+        action: "save",
+        expectedRevision: schedule.revision,
+        events: [
+          {
+            id: randomUUID(),
+            title: "示例实验课",
+            kind: "活动",
+            start: sampleDay + "T19:00",
+            end: sampleDay + "T20:30",
+          },
+          {
+            id: randomUUID(),
+            title: "六级听力讨论",
+            kind: "活动",
+            start: sampleDay + "T19:30",
+            end: sampleDay + "T20:00",
+          },
+          {
+            id: randomUUID(),
+            title: "提交课程报告",
+            kind: "课程报告",
+            start: "",
+            end: scheduleDate(new Date(Date.now() + 3 * 86400000).toISOString()) + "T17:00",
+          },
+        ],
+      });
       seedSamplePractice(userId, g.id);
     }).immediate();
   } catch (error) {

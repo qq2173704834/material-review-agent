@@ -1,3 +1,4 @@
+import nationalLessons from "@/domain/national-lessons.json";
 import certificateKnowledge from "@/domain/certificate-knowledge.json";
 import { EXAM_PORTALS } from "@/domain/exam-portals";
 import officialKnowledge from "@/domain/official-knowledge.json";
@@ -221,6 +222,11 @@ export function seedPortalReferences(): void {
       prefix: "certificate-knowledge:",
       actor: "curated-certificate-reference",
     })),
+    ...nationalLessons.entries.map((record) => ({
+      record,
+      prefix: "national-lesson:",
+      actor: "national-original-study",
+    })),
     ...studyCollection.entries.map((record) => ({
       record,
       prefix: "study-collection:",
@@ -241,10 +247,72 @@ export function seedPortalReferences(): void {
       .update(prefix + record.key)
       .digest("hex")
       .slice(0, 32);
-    // Preserve administrator revisions and withdrawals, including a withdrawn first version.
-    if (seedDb.prepare("SELECT 1 FROM portal_content WHERE id=?").get(key)) continue;
     const content = learningContentSchema.parse(record.content);
     const now = new Date().toISOString();
+    const existing = seedDb
+      .prepare<
+        [string],
+        {
+          status: string;
+          version: number;
+          published_version: number | null;
+          actor: string;
+          payload: string;
+        }
+      >(
+        "SELECT c.status,c.version,c.published_version,v.actor,v.payload FROM portal_content c JOIN portal_content_versions v ON v.content_id=c.id AND v.version=c.published_version WHERE c.id=?",
+      )
+      .get(key);
+    if (existing) {
+      // Update only unchanged, published project seeds; administrator edits and withdrawals win.
+      if (
+        prefix === "national-lesson:" &&
+        existing.status === "published" &&
+        existing.published_version === existing.version &&
+        existing.actor === actor &&
+        JSON.stringify(learningContentSchema.parse(JSON.parse(existing.payload))) !==
+          JSON.stringify(content)
+      ) {
+        seedDb.transaction(() => {
+          const current = seedDb
+            .prepare<
+              [string],
+              {
+                status: string;
+                version: number;
+                published_version: number | null;
+                actor: string;
+                payload: string;
+              }
+            >(
+              "SELECT c.status,c.version,c.published_version,v.actor,v.payload FROM portal_content c JOIN portal_content_versions v ON v.content_id=c.id AND v.version=c.published_version WHERE c.id=?",
+            )
+            .get(key);
+          if (
+            !current ||
+            current.status !== "published" ||
+            current.version !== current.published_version ||
+            current.actor !== actor ||
+            JSON.stringify(learningContentSchema.parse(JSON.parse(current.payload))) ===
+              JSON.stringify(content)
+          )
+            return;
+          const nextVersion = current.version + 1;
+          const changed = seedDb
+            .prepare(
+              "UPDATE portal_content SET version=?,published_version=?,updated_at=? WHERE id=? AND status='published' AND version=? AND published_version=?",
+            )
+            .run(nextVersion, nextVersion, now, key, current.version, current.published_version);
+          if (!changed.changes) return;
+          seedDb
+            .prepare(
+              "INSERT INTO portal_content_versions(content_id,version,payload,actor,created_at) VALUES (?,?,?,?,?)",
+            )
+            .run(key, nextVersion, JSON.stringify(content), actor, now);
+        })();
+      }
+      continue;
+    }
     seedDb.transaction(() => {
       seedDb
         .prepare(

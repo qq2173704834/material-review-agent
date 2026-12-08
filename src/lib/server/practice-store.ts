@@ -47,53 +47,58 @@ function practiceDb(): ReturnType<typeof platformDb> {
   return db;
 }
 export function seedSamplePractice(userId: string, goalId: string): void {
-  const resource = preparationResources(userId, goalId).find(
-    (r) =>
-      r.content.kind === "resource" &&
-      r.content.permission !== "仅链接" &&
-      r.content.text.length >= 16,
+  const resources = preparationResources(userId, goalId).filter(
+    (item) =>
+      item.content.category === "cet6" &&
+      item.content.permission === "自有原创" &&
+      item.content.text.length >= 32,
   );
-  if (!resource) throw new Error("缺少六级示例练习的站内资料。");
-  const text = resource.content.text.split(/[。\n]/).find((s) => s.length >= 12);
-  if (!text) throw new Error("示例资料原文过短。");
-  const quote = text.slice(0, 100);
-  const questions = Array.from({ length: 5 }, (_, i) => {
-    const answer = quote.slice(i + 1, i + 3);
-    return {
-      ...practiceQuestionSchema.parse({
-        kind: "填空",
-        stem: "依据原文补全：" + quote.slice(0, i + 1) + "____" + quote.slice(i + 3),
-        options: [],
-        answers: [answer],
-        explanation: "原文用词为「" + answer + "」。",
-        topic: resource.content.title.slice(0, 90),
-        resourceId: resource.id,
-        version: resource.version,
-        quote,
-      }),
-      id: randomUUID(),
-    };
-  });
-  const responses = questions.map((q, i) => (i > 2 ? q.answers : ["示例错答"]));
-  const grades = questions.map((q, i) => {
-    const correct = gradeObjective(q, responses[i]!);
-    return { correct, points: Number(correct), reason: q.explanation, evidence: "" };
-  });
-  const now = Date.now();
-  practiceDb()
-    .prepare(
-      "INSERT INTO practice_sessions(id,user_id,goal_id,questions,responses,grades,mode,created_at,submitted_at) VALUES(?,?,?,?,?,?,'mock',?,?)",
-    )
-    .run(
-      randomUUID(),
-      userId,
-      goalId,
-      JSON.stringify(questions),
-      JSON.stringify(responses),
-      JSON.stringify(grades),
-      now,
-      now,
-    );
+  const chosen = ["听出转折之后的决定", "仔细阅读：从题干追到原句"].map(
+    (title, i) => resources.find((item) => item.content.title === title) ?? resources[i],
+  );
+  for (const [batch, resource] of chosen.entries()) {
+    if (!resource) throw new Error("缺少六级示例练习的站内资料。");
+    const text = resource.content.text.split(/[。\n]/).find((s) => s.length >= 12);
+    if (!text) throw new Error("示例资料原文过短。");
+    const quote = text.slice(0, 100);
+    const questions = Array.from({ length: 5 }, (_, i) => {
+      const answer = quote.slice(i + 1, i + 3);
+      return {
+        ...practiceQuestionSchema.parse({
+          kind: "填空",
+          stem: "依据原文补全：" + quote.slice(0, i + 1) + "____" + quote.slice(i + 3),
+          options: [],
+          answers: [answer],
+          explanation: "原文用词为「" + answer + "」。",
+          topic: resource.content.title.slice(0, 90),
+          resourceId: resource.id,
+          version: resource.version,
+          quote,
+        }),
+        id: randomUUID(),
+      };
+    });
+    const responses = questions.map((q, i) => (i > (batch ? 0 : 2) ? q.answers : ["示例错答"]));
+    const grades = questions.map((q, i) => {
+      const correct = gradeObjective(q, responses[i]!);
+      return { correct, points: Number(correct), reason: q.explanation, evidence: "" };
+    });
+    const now = Date.now() - (batch ? 1 : 4) * 86400000;
+    practiceDb()
+      .prepare(
+        "INSERT INTO practice_sessions(id,user_id,goal_id,questions,responses,grades,mode,created_at,submitted_at) VALUES(?,?,?,?,?,?,'mock',?,?)",
+      )
+      .run(
+        randomUUID(),
+        userId,
+        goalId,
+        JSON.stringify(questions),
+        JSON.stringify(responses),
+        JSON.stringify(grades),
+        now,
+        now,
+      );
+  }
 }
 function checkLimit(userId: string): void {
   const policy = assistantPolicy(process.env);
