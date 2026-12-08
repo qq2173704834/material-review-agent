@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gradeObjective, practiceQuestionSchema } from "../../src/domain/practice.ts";
+import {
+  extractSpeakerScript,
+  gradeObjective,
+  practiceQuestionSchema,
+} from "../../src/domain/practice.ts";
 const base = {
   stem: "选择正确表述",
   options: ["甲", "乙", "丙"],
@@ -36,4 +40,15 @@ test("拒绝重复选项、无效答案与空题干", () => {
       practiceQuestionSchema.safeParse({ ...base, kind: "单选", ...change }).success,
       false,
     );
+});
+test("听力脚本只提取带说话人标签的原文对话", () => {
+  const original =
+    "听一段原创对话。Mia: I booked the library room for our survey meeting. Leo: That would be quiet, but the room closes early. Mia: Then let's use the student café upstairs. Leo: Fine. I'll leave a sign by the door. 不看文本复述一遍：会议的时间变了吗？";
+  const script = extractSpeakerScript(original);
+  assert.match(script, /^Mia: I booked/u);
+  assert.match(script, /Leo: That would be quiet/u);
+  assert.match(script, /Mia: Then let's use/u);
+  assert.match(script, /Leo: Fine\. I'll leave a sign by the door\./u);
+  assert.doesNotMatch(script, /不看文本复述/u);
+  assert.equal(extractSpeakerScript("This sentence has no speaker label."), undefined);
 });

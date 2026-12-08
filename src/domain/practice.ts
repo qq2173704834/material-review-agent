@@ -11,6 +11,7 @@ export const practiceQuestionSchema = z
     resourceId: z.string().min(1).max(100),
     version: z.number().int().positive(),
     quote: phrase,
+    audioScript: z.string().trim().min(1).max(2000).optional(),
   })
   .superRefine((question, context) => {
     const options = question.options.map(normalizeAnswer);
@@ -31,6 +32,25 @@ export const practiceQuestionSchema = z
     } else if (options.length) invalid("文字题不提供选项。");
   });
 export type PracticeQuestion = z.infer<typeof practiceQuestionSchema>;
+export function extractSpeakerScript(text: string): string | undefined {
+  for (const line of text.split(/\n/u)) {
+    const markers = [
+      ...line.matchAll(/(?:^|[\s。！？])((?:[A-Z][A-Za-z]{1,20}|[MW])):\s*/gu),
+    ];
+    if (markers.length < 2) continue;
+    const turns = markers.flatMap((marker, index) => {
+      const start = (marker.index ?? 0) + marker[0].length;
+      const end = markers[index + 1]?.index ?? line.length;
+      let utterance = line.slice(start, end).trim();
+      const trailingChinese = utterance.search(/(?<=\.)\s+(?=[\p{Script=Han}])/u);
+      if (trailingChinese >= 0) utterance = utterance.slice(0, trailingChinese).trim();
+      return utterance ? [`${marker[1]}: ${utterance}`] : [];
+    });
+    const script = turns.join("\n").trim();
+    if (script.length >= 30 && script.length <= 2000) return script;
+  }
+  return undefined;
+}
 export function normalizeAnswer(text: string): string {
   return text.normalize("NFKC").trim();
 }
@@ -45,9 +65,17 @@ export function gradeObjective(question: PracticeQuestion, response: string[]): 
     answers.every((answer) => expected.includes(answer))
   );
 }
-export interface PracticeItem extends Omit<PracticeQuestion, "answers" | "explanation" | "quote"> {
-  id: string;
-}
+export const practiceItemSchema = z.strictObject({
+  id: z.string().uuid(),
+  kind: z.enum(["单选", "多选", "判断", "填空", "简答"]),
+  stem: phrase,
+  options: z.array(phrase).max(8),
+  topic: z.string().trim().min(1).max(90),
+  resourceId: z.string().min(1).max(100),
+  version: z.number().int().positive(),
+  audioScript: z.string().trim().min(1).max(2000).optional(),
+});
+export type PracticeItem = z.infer<typeof practiceItemSchema>;
 export interface PracticeGrade {
   correct: boolean;
   points: number;

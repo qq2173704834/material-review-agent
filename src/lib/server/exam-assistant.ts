@@ -29,6 +29,8 @@ import type { ModelCall } from "@/domain/model-call";
 import { modelCallSchema } from "@/domain/model-call";
 import { getAiMode, generateModelJson, ModelServiceError } from "./model-client";
 import type { AssistantAnswer, AssistantCitation } from "@/domain/assistant";
+import { assistantCardStates } from "./assistant-card-store";
+import { practiceCardSchema, registeredAgentCardSchema } from "@/domain/agent-result-card";
 export const assistantInputSchema = z
   .object({
     requestId: z.string().uuid(),
@@ -311,12 +313,31 @@ export function assistantMessages(
       .get(conversationId, userId)
   )
     throw new Error("会话不存在。");
-  return platformDb()
+  const messages = platformDb()
     .prepare<[string], { role: string; payload: string }>(
       "SELECT role,payload FROM (SELECT rowid,role,payload FROM assistant_messages WHERE conversation_id=? ORDER BY rowid DESC LIMIT 100) ORDER BY rowid",
     )
     .all(conversationId)
-    .map((item) => ({ ...item, payload: JSON.parse(item.payload) }));
+    .map((item) => ({ ...item, payload: JSON.parse(item.payload) as Record<string, unknown> }));
+  const states = assistantCardStates(userId, conversationId);
+  return messages.map((message) => {
+    const registeredCards = Array.isArray(message.payload.resultCards)
+      ? (message.payload.resultCards as Array<{ id?: string }>)
+      : [];
+    const fallbackCardId =
+      typeof message.payload.planCard === "object" && message.payload.planCard
+        ? (message.payload.planCard as { plan?: { id?: string } }).plan?.id
+        : typeof message.payload.scheduleCard === "object" && message.payload.scheduleCard
+          ? (message.payload.scheduleCard as { schedule?: { id?: string } }).schedule?.id
+          : undefined;
+    const cardId =
+      registeredCards.find((card) => typeof card.id === "string")?.id ?? fallbackCardId;
+    const cardState = cardId ? states[cardId]?.state : undefined;
+    return {
+      ...message,
+      payload: cardState ? { ...message.payload, cardState } : message.payload,
+    };
+  });
 }
 /**
  * 按账号与请求编号登记问题，选择检索回答或模型生成，并校验来源引用。
@@ -672,6 +693,32 @@ export async function askExamAssistant(
         conversationId,
       };
     }
+    const resultCards = [
+      answer.scheduleCard
+        ? registeredAgentCardSchema.safeParse({
+            type: "schedule",
+            id: answer.scheduleCard.schedule.id,
+            card: answer.scheduleCard,
+          })
+        : undefined,
+      answer.planCard
+        ? registeredAgentCardSchema.safeParse({
+            type: "plan",
+            id: answer.planCard.plan.id,
+            card: answer.planCard,
+          })
+        : undefined,
+      answer.practiceCard
+        ? practiceCardSchema.safeParse(answer.practiceCard).success
+          ? registeredAgentCardSchema.safeParse({
+              type: "practice",
+              id: answer.practiceCard.id,
+              card: answer.practiceCard,
+            })
+          : undefined
+        : undefined,
+    ].flatMap((result) => (result?.success ? [result.data] : []));
+    answer.resultCards = resultCards;
     answer.safetyChecks = {
       input: {
         instructionOverrideDetected,
