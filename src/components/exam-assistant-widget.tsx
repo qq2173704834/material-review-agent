@@ -15,7 +15,7 @@ import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import type { ExamCategoryId } from "@/domain/exam-catalog";
 import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
-import type { AssistantAnswer } from "@/domain/assistant";
+import type { AssistantAnswer, AssistantSafetyChecks } from "@/domain/assistant";
 interface State {
   mode: string;
   policy: { enabled: boolean; hourlyLimit: number };
@@ -55,7 +55,7 @@ function AssistantPanel(): ReactElement {
   } | null>(null);
   const [photoSaved, setPhotoSaved] = useState(false);
   const [partial, setPartial] = useState("");
-  const [activeStep, setActiveStep] = useState("");
+  const [activeStep, setActiveStep] = useState<AgentStep | null>(null);
   const [finishedSteps, setFinishedSteps] = useState<AgentStep[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
@@ -107,7 +107,7 @@ function AssistantPanel(): ReactElement {
     setPhotoAnswer(null);
     setOpen(false);
     setPartial("");
-    setActiveStep("");
+    setActiveStep(null);
     setFinishedSteps([]);
     trigger.current?.focus();
   }, []);
@@ -140,26 +140,27 @@ function AssistantPanel(): ReactElement {
     window.addEventListener("study-assistant:open", openForGoal);
     return () => window.removeEventListener("study-assistant:open", openForGoal);
   }, [conversation, load]);
-  async function send(): Promise<void> {
-    if (pending.current || historyLoading || !question.trim()) return;
+  async function send(questionOverride?: string, options?: { learning?: boolean }): Promise<void> {
+    const activeQuestion = questionOverride ?? question;
+    if (pending.current || historyLoading || !activeQuestion.trim()) return;
     pending.current = true;
     const sequence = ++sendSequence.current;
     setPartial("");
-    setActiveStep("");
+    setActiveStep(null);
     setFinishedSteps([]);
     const isPhoto = photoDraft.current;
     const submitted = {
-      question,
+      question: activeQuestion,
       goalId: goal || undefined,
       useContext: context,
       planning:
         (!!goal &&
           context &&
           /计划|规划|排一下|安排学习|日程|通知|改期|改到|练\s*\d+\s*题|练习题|出题|材料|自检|自查/u.test(
-            question,
+            activeQuestion,
           )) ||
         undefined,
-      learning,
+      learning: options?.learning ?? learning,
       conversationId: conversation || undefined,
     };
     const revision = editRevision.current;
@@ -182,11 +183,7 @@ function AssistantPanel(): ReactElement {
             if (sequence !== sendSequence.current) return;
             if (event.type === "text") setPartial((value) => value + event.text);
             if (event.type === "step") {
-              setActiveStep(
-                event.running
-                  ? [event.step.label, event.step.parameterSummary].filter(Boolean).join(" · ")
-                  : "",
-              );
+              setActiveStep(event.running ? event.step : null);
               if (!event.running) setFinishedSteps((values) => [...values, event.step]);
             }
           })
@@ -213,7 +210,7 @@ function AssistantPanel(): ReactElement {
                 ...previous,
                 messages: [
                   ...previous.messages,
-                  { role: "user", payload: { question } },
+                  { role: "user", payload: { question: submitted.question } },
                   { role: "assistant", payload: answer },
                 ],
               }
@@ -221,12 +218,13 @@ function AssistantPanel(): ReactElement {
         );
       setPartial("");
       setFinishedSteps([]);
-      setActiveStep("");
+      setActiveStep(null);
       attempt.current = null;
       if (sequence === sendSequence.current && editRevision.current === revision) setQuestion("");
     } catch (cause) {
       if (sequence !== sendSequence.current) return;
       attempt.current = null;
+      setActiveStep(null);
       setError(
         cause instanceof Error && cause.name === "AbortError"
           ? "已停止等待回复。"
@@ -247,6 +245,9 @@ function AssistantPanel(): ReactElement {
         .catch(() => undefined);
     }
   }
+  const latestSafetyChecks = state?.messages
+    .filter((message) => message.role === "assistant" && message.payload.safetyChecks)
+    .at(-1)?.payload.safetyChecks;
   return (
     <div className="assistant-widget fixed right-3 bottom-3 z-50 sm:right-5 sm:bottom-5">
       <button
@@ -272,7 +273,7 @@ function AssistantPanel(): ReactElement {
         <section
           role="dialog"
           aria-label="考试学习AI助手"
-          className="assistant-panel absolute right-0 bottom-20 flex h-[min(82dvh,800px)] w-[min(30rem,calc(100vw-3rem))] flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-xl"
+          className="assistant-panel absolute right-0 bottom-20 flex h-[min(82dvh,800px)] w-[min(56rem,calc(100vw-1.5rem))] flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-xl"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b pb-3">
             <div className="flex items-center gap-2">
@@ -292,378 +293,539 @@ function AssistantPanel(): ReactElement {
               关闭
             </button>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col gap-3">
-            <div
-              ref={scrollArea}
-              onScroll={(event) => {
-                const area = event.currentTarget;
-                following.current = area.scrollHeight - area.scrollTop - area.clientHeight < 48;
-              }}
-              className="assistant-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
-            >
-              {historyLoading && <p role="status">正在读取会话…</p>}
-              <p className="text-xs leading-6 text-muted-foreground">
-                {state?.mode === "mock"
-                  ? "演示模式 · 资料检索"
-                  : "问考试、找资料，也可以一起制定学习计划。"}
-              </p>
-              {state && !state.policy.enabled && (
-                <p role="status" className="text-xs">
-                  助手暂不可用，你仍可浏览考试与资料。
+          <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_14rem]">
+            <div className="flex min-h-0 flex-col gap-3">
+              <div
+                ref={scrollArea}
+                onScroll={(event) => {
+                  const area = event.currentTarget;
+                  following.current = area.scrollHeight - area.scrollTop - area.clientHeight < 48;
+                }}
+                className="assistant-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
+              >
+                {historyLoading && <p role="status">正在读取会话…</p>}
+                <p className="text-xs leading-6 text-muted-foreground">
+                  {state?.mode === "mock"
+                    ? "演示模式 · 资料检索"
+                    : "问考试、找资料，也可以一起制定学习计划。"}
                 </p>
-              )}
-              <details className="text-sm">
-                <summary>历史会话</summary>
-                <label>
-                  私有会话
-                  <select
-                    disabled={busy}
-                    value={conversation}
-                    onChange={(event) => {
-                      setHistoryLoading(true);
-                      setConversation(event.target.value);
-                      setError("");
-                      void load(event.target.value);
-                    }}
-                    className="w-full rounded border p-2"
-                  >
-                    <option value="">新会话</option>
-                    {state?.conversations.map((item) => (
-                      <option key={item.id} value={item.id}>
-                        {item.title}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="flex gap-4 text-sm">
-                  <button
-                    disabled={busy}
-                    className="underline"
-                    onClick={() => {
-                      setHistoryLoading(true);
-                      setConversation("");
-                      void load();
-                      setState((previous) => (previous ? { ...previous, messages: [] } : previous));
-                    }}
-                  >
-                    新建会话
-                  </button>
-                  <button
-                    disabled={busy || historyLoading || !conversation}
-                    className="underline"
-                    onClick={async () => {
-                      if (pending.current) return;
-                      pending.current = true;
-                      const sequence = ++sendSequence.current;
-                      setBusy(true);
-                      setError("");
-                      try {
-                        const response = await fetch("/api/assistant", {
-                          method: "DELETE",
-                          headers: { "Content-Type": "application/json" },
-                          body: JSON.stringify({ id: conversation }),
-                        });
-                        if (!response.ok) throw new Error("删除失败");
-                        if (sequence !== sendSequence.current) return;
-                        setHistoryLoading(true);
-                        setConversation("");
-                        await load();
-                      } catch {
-                        if (sequence === sendSequence.current) setError("删除失败，请重试。");
-                      } finally {
-                        pending.current = false;
-                        setBusy(false);
-                      }
-                    }}
-                  >
-                    删除当前历史
-                  </button>
-                </div>
-              </details>
-              <div className="space-y-4" aria-live="polite">
-                {state?.messages.map((message, index) => (
-                  <article key={index} className="rounded border p-3 text-sm">
-                    <strong>{message.role === "user" ? "你" : "助手"}</strong>
-                    <p className="whitespace-pre-wrap">
-                      {message.payload.question ?? message.payload.answer}
-                    </p>
-                    {message.payload.agentSteps && (
-                      <details className="my-2">
-                        <summary>查看规划步骤（{message.payload.agentSteps.length}）</summary>
-                        <ol>
-                          {message.payload.agentSteps.map((step, i) => (
-                            <li key={i}>
-                              {step.failed ? "×" : "✓"} {step.label} · {step.parameterSummary}{" "}
-                              {step.summary} · {step.elapsedMs} ms
-                            </li>
-                          ))}
-                        </ol>
-                      </details>
-                    )}
-                    {message.payload.agentSteps?.some((step) => step.name === "askStudent") && (
-                      <div className="flex flex-wrap gap-2">
-                        {[
-                          "每天30分钟，继续规划",
-                          "每周能学10小时，继续规划",
-                          "跳过，先按默认时间规划",
-                        ].map((option) => (
-                          <button
-                            type="button"
-                            className="button-secondary min-h-11"
-                            disabled={busy}
-                            key={option}
-                            onClick={() => {
-                              setQuestion(option);
-                              editRevision.current++;
-                              input.current?.focus();
-                            }}
-                          >
-                            {option}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {!message.payload.conversationId &&
-                      (message.payload.planCard || message.payload.scheduleCard) && (
-                        <p className="mt-2 text-xs">本次会话未保存，刷新页面后请重新生成提案。</p>
-                      )}
-                    {message.payload.scheduleCard && (
-                      <AgentScheduleCard
-                        key={message.payload.scheduleCard.schedule.id}
-                        card={message.payload.scheduleCard}
-                      />
-                    )}
-                    {message.payload.planCard && (
-                      <AgentPlanCard
-                        key={message.payload.planCard.plan.id}
-                        card={message.payload.planCard}
-                      />
-                    )}
-                    {message.payload.warning && (
-                      <p className="mt-2 text-xs">{message.payload.warning}</p>
-                    )}
-                    {(message.payload.actionLink?.href.startsWith("/me/schedule?") ||
-                      message.payload.actionLink?.href.startsWith("/practice?") ||
-                      message.payload.actionLink?.href.startsWith("/me/preparation?") ||
-                      message.payload.actionLink?.href.startsWith("/campus?")) && (
-                      <Link
-                        className="button-secondary mt-3"
-                        href={message.payload.actionLink.href}
-                      >
-                        {message.payload.actionLink.label}
-                      </Link>
-                    )}
-                    {message.payload.answer && (
-                      <ContentFeedback
-                        answer={message.payload.answer}
-                        citations={message.payload.citations}
-                      />
-                    )}
-                    {message.payload.citations?.map((citation) => (
-                      <details key={citation.id}>
-                        <summary>
-                          {citation.title}
-                          {citation.sourceType === "非官方参考" && " · 第三方参考"}
-                        </summary>
-                        <blockquote className="whitespace-pre-wrap">{citation.quote}</blockquote>
-                        <p>
-                          {citation.scope} · 更新：{citation.checkedAt}
-                        </p>
-                        <a className="underline" href={citation.url}>
-                          核对来源详情
-                        </a>
-                      </details>
-                    ))}
-                  </article>
-                ))}
-              </div>
-              {busy && !activeStep && !partial && <p role="status">正在思考…</p>}
-              {(finishedSteps.length > 0 || activeStep || partial) && (
-                <section className="rounded-xl border p-3 text-sm">
-                  {!!finishedSteps.length && (
-                    <details>
-                      <summary className="min-h-11">已完成 {finishedSteps.length} 步</summary>
-                      <ol>
-                        {finishedSteps.map((s, i) => (
-                          <li key={i}>
-                            {s.failed ? "×" : "✓"} {s.label} · {s.parameterSummary}{" "}
-                            {s.failed ? "失败" : s.summary} · {s.elapsedMs} ms
-                          </li>
-                        ))}
-                      </ol>
-                    </details>
-                  )}
-                  {activeStep && busy && <p role="status">{activeStep}…</p>}
-                  {partial && (
-                    <p className="whitespace-pre-wrap" aria-live="off">
-                      {partial}
-                    </p>
-                  )}
-                </section>
-              )}
-              {error && !busy && question.trim() && (
-                <button className="button-secondary min-h-11" onClick={() => void send()}>
-                  重试回答
-                </button>
-              )}
-              <div className="flex flex-wrap gap-2" aria-label="示例问题">
-                {[
-                  "本考期的报名条件和截止时间是什么？",
-                  "请帮我安排一周的基础复习计划。",
-                  "我需要准备哪些报名材料？",
-                ].map((example, index) => (
-                  <button
-                    key={example}
-                    type="button"
-                    disabled={busy}
-                    className="assistant-suggestion rounded-lg border px-3 py-2 text-left text-xs"
-                    onClick={() => {
-                      editRevision.current++;
-                      setQuestion(example);
-                      setLearning(index === 1);
-                      input.current?.focus();
-                    }}
-                  >
-                    {example}
-                  </button>
-                ))}
-              </div>
-              <details>
-                <summary>回答设置</summary>
-                <div className="mt-3 space-y-3">
-                  <label className="flex items-start gap-2 text-sm">
-                    <input
-                      disabled={busy}
-                      type="checkbox"
-                      checked={learning}
-                      onChange={(event) => setLearning(event.target.checked)}
-                    />{" "}
-                    学习讲解/练习建议（AI生成）
-                  </label>
-                  <label className="block text-sm">
-                    考试目标
+                {state && !state.policy.enabled && (
+                  <p role="status" className="text-xs">
+                    助手暂不可用，你仍可浏览考试与资料。
+                  </p>
+                )}
+                <details className="text-sm">
+                  <summary>历史会话</summary>
+                  <label>
+                    私有会话
                     <select
-                      value={goal}
                       disabled={busy}
-                      onChange={(event) => setGoal(event.target.value)}
-                      className="mt-2 w-full rounded-lg border p-2"
+                      value={conversation}
+                      onChange={(event) => {
+                        setHistoryLoading(true);
+                        setConversation(event.target.value);
+                        setError("");
+                        void load(event.target.value);
+                      }}
+                      className="w-full rounded border p-2"
                     >
-                      <option value="">不选择</option>
-                      {state?.goals.map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {CATEGORY_LABELS[item.category as ExamCategoryId] ?? item.category} ·{" "}
-                          {item.edition}
+                      <option value="">新会话</option>
+                      {state?.conversations.map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.title}
                         </option>
                       ))}
                     </select>
                   </label>
-                  <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
+                  <div className="flex gap-4 text-sm">
+                    <button
                       disabled={busy}
-                      checked={context}
-                      onChange={(event) => setContext(event.target.checked)}
-                    />{" "}
-                    本次使用所选目标的考试、地区、考期
-                  </label>
+                      className="underline"
+                      onClick={() => {
+                        setHistoryLoading(true);
+                        setConversation("");
+                        void load();
+                        setState((previous) =>
+                          previous ? { ...previous, messages: [] } : previous,
+                        );
+                      }}
+                    >
+                      新建会话
+                    </button>
+                    <button
+                      disabled={busy || historyLoading || !conversation}
+                      className="underline"
+                      onClick={async () => {
+                        if (pending.current) return;
+                        pending.current = true;
+                        const sequence = ++sendSequence.current;
+                        setBusy(true);
+                        setError("");
+                        try {
+                          const response = await fetch("/api/assistant", {
+                            method: "DELETE",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id: conversation }),
+                          });
+                          if (!response.ok) throw new Error("删除失败");
+                          if (sequence !== sendSequence.current) return;
+                          setHistoryLoading(true);
+                          setConversation("");
+                          await load();
+                        } catch {
+                          if (sequence === sendSequence.current) setError("删除失败，请重试。");
+                        } finally {
+                          pending.current = false;
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      删除当前历史
+                    </button>
+                  </div>
+                </details>
+                <div className="space-y-4" aria-live="polite">
+                  {state?.messages.map((message, index) => (
+                    <article key={index} className="rounded border p-3 text-sm">
+                      <strong>{message.role === "user" ? "你" : "助手"}</strong>
+                      <p className="whitespace-pre-wrap">
+                        {message.payload.question ?? message.payload.answer}
+                      </p>
+                      {message.payload.agentSteps && (
+                        <details className="my-2">
+                          <summary>已完成 {message.payload.agentSteps.length} 步</summary>
+                          <AgentStepList steps={message.payload.agentSteps} />
+                        </details>
+                      )}
+                      {message.payload.agentSteps?.some((step) => step.name === "askStudent") && (
+                        <div className="flex flex-wrap gap-2">
+                          {[
+                            "每天30分钟，继续规划",
+                            "每周能学10小时，继续规划",
+                            "跳过，先按默认时间规划",
+                          ].map((option) => (
+                            <button
+                              type="button"
+                              className="button-secondary min-h-11"
+                              disabled={busy}
+                              key={option}
+                              onClick={() => {
+                                editRevision.current++;
+                                setQuestion(option);
+                                void send(option, { learning: true });
+                              }}
+                            >
+                              {option}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {!message.payload.conversationId &&
+                        (message.payload.planCard || message.payload.scheduleCard) && (
+                          <p className="mt-2 text-xs">本次会话未保存，刷新页面后请重新生成提案。</p>
+                        )}
+                      {message.payload.scheduleCard && (
+                        <AgentScheduleCard
+                          key={message.payload.scheduleCard.schedule.id}
+                          card={message.payload.scheduleCard}
+                        />
+                      )}
+                      {message.payload.planCard && (
+                        <AgentPlanCard
+                          key={message.payload.planCard.plan.id}
+                          card={message.payload.planCard}
+                        />
+                      )}
+                      {message.payload.warning && (
+                        <p className="mt-2 text-xs">{message.payload.warning}</p>
+                      )}
+                      {(message.payload.actionLink?.href.startsWith("/me/schedule?") ||
+                        message.payload.actionLink?.href.startsWith("/practice?") ||
+                        message.payload.actionLink?.href.startsWith("/me/preparation?") ||
+                        message.payload.actionLink?.href.startsWith("/campus?")) && (
+                        <Link
+                          className="button-secondary mt-3"
+                          href={message.payload.actionLink.href}
+                        >
+                          {message.payload.actionLink.label}
+                        </Link>
+                      )}
+                      {message.payload.answer && (
+                        <ContentFeedback
+                          answer={message.payload.answer}
+                          citations={message.payload.citations}
+                        />
+                      )}
+                      {message.payload.citations?.map((citation) => (
+                        <details key={citation.id}>
+                          <summary>
+                            {citation.title}
+                            {citation.sourceType === "非官方参考" && " · 第三方参考"}
+                          </summary>
+                          <blockquote className="whitespace-pre-wrap">{citation.quote}</blockquote>
+                          <p>
+                            {citation.scope} · 更新：{citation.checkedAt}
+                          </p>
+                          <a className="underline" href={citation.url}>
+                            核对来源详情
+                          </a>
+                        </details>
+                      ))}
+                      {message.role === "assistant" && message.payload.safetyChecks && (
+                        <details className="mt-3 rounded-xl border p-3 text-xs xl:hidden">
+                          <summary className="min-h-8">本次检查</summary>
+                          <SafetyGuardCard checks={message.payload.safetyChecks} />
+                        </details>
+                      )}
+                    </article>
+                  ))}
                 </div>
-              </details>
-            </div>
-            <form
-              className="shrink-0 space-y-3"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void send();
-              }}
-            >
-              <StudyImageInput
-                disabled={busy}
-                onText={(text, isPhoto) => {
-                  photoDraft.current = isPhoto;
-                  setLearning(true);
-                  editRevision.current++;
-                  setQuestion(text);
-                  input.current?.focus();
-                }}
-              />
-              {photoAnswer && (
-                <button
-                  type="button"
-                  className="button-secondary min-h-11"
-                  disabled={photoSaved || busy}
-                  onClick={async () => {
-                    try {
-                      const res = await fetch("/api/practice?action=save-photo", {
-                        method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify(photoAnswer),
-                      });
-                      if (!res.ok) throw Error("保存失败，请重试。");
-                      setPhotoSaved(true);
-                    } catch {
-                      setError("错题未保存，请重试。");
-                    }
-                  }}
-                >
-                  {photoSaved ? "已加入错题本" : "将拍题讲解加入错题本"}
-                </button>
-              )}
-              <label className="block shrink-0 text-sm">
-                你的问题
-                <textarea
-                  ref={input}
-                  maxLength={3000}
-                  required
-                  value={question}
-                  onChange={(event) => {
-                    editRevision.current++;
-                    setQuestion(event.target.value);
-                  }}
-                  className="mt-2 h-20 min-h-16 w-full resize-none rounded-xl border p-3 text-sm"
-                  placeholder="例如：本考期的报名条件是什么？"
-                />
-              </label>
-              <div className="flex gap-4">
-                <button
-                  disabled={
-                    busy || historyLoading || !state || !state.policy.enabled || !question.trim()
-                  }
-                  className="button-primary"
-                >
-                  {busy ? "正在回答…" : "发送"}
-                </button>
-                {busy && (
-                  <button type="button" onClick={() => abort.current?.abort()}>
-                    取消
+                {busy && !activeStep && !partial && <p role="status">正在思考…</p>}
+                {(finishedSteps.length > 0 || activeStep || partial) && (
+                  <section aria-label="规划过程" className="rounded-xl border p-3 text-sm">
+                    {busy && (
+                      <p role="status" className="mb-2 font-medium">
+                        正在规划第 {finishedSteps.length + 1} 步
+                      </p>
+                    )}
+                    {!!finishedSteps.length && (
+                      <details>
+                        <summary className="min-h-11">已完成 {finishedSteps.length} 步</summary>
+                        <AgentStepList steps={finishedSteps} />
+                      </details>
+                    )}
+                    {activeStep && busy && (
+                      <div role="status" className="rounded-lg bg-violet-50 p-3">
+                        <AgentStepRow step={activeStep} running />
+                      </div>
+                    )}
+                    {partial && (
+                      <p className="whitespace-pre-wrap" aria-live="off">
+                        {partial}
+                      </p>
+                    )}
+                  </section>
+                )}
+                {error && !busy && question.trim() && (
+                  <button className="button-secondary min-h-11" onClick={() => void send()}>
+                    重试回答
                   </button>
                 )}
+                <div className="flex flex-wrap gap-2" aria-label="快捷提问">
+                  {(goal
+                    ? ["安排本周复习", "听力怎么提分", "查报名截止时间", "报名材料怎么准备"]
+                    : ["查询近期考试", "安排本周复习", "学习资料在哪里", "准备报名材料"]
+                  ).map((example, index) => (
+                    <button
+                      key={example}
+                      type="button"
+                      disabled={busy}
+                      className="assistant-suggestion rounded-lg border px-3 py-2 text-left text-xs"
+                      onClick={() => {
+                        editRevision.current++;
+                        setQuestion(example);
+                        const learningRequest = index === 1 || example.includes("资料");
+                        if (learningRequest) setLearning(true);
+                        void send(example, { learning: learningRequest });
+                      }}
+                    >
+                      {example}
+                    </button>
+                  ))}
+                </div>
+                <details>
+                  <summary>回答设置</summary>
+                  <div className="mt-3 space-y-3">
+                    <label className="flex items-start gap-2 text-sm">
+                      <input
+                        disabled={busy}
+                        type="checkbox"
+                        checked={learning}
+                        onChange={(event) => setLearning(event.target.checked)}
+                      />{" "}
+                      学习讲解/练习建议（AI生成）
+                    </label>
+                    <label className="block text-sm">
+                      考试目标
+                      <select
+                        value={goal}
+                        disabled={busy}
+                        onChange={(event) => setGoal(event.target.value)}
+                        className="mt-2 w-full rounded-lg border p-2"
+                      >
+                        <option value="">不选择</option>
+                        {state?.goals.map((item) => (
+                          <option value={item.id} key={item.id}>
+                            {CATEGORY_LABELS[item.category as ExamCategoryId] ?? item.category} ·{" "}
+                            {item.edition}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex items-start gap-2 text-sm">
+                      <input
+                        type="checkbox"
+                        disabled={busy}
+                        checked={context}
+                        onChange={(event) => setContext(event.target.checked)}
+                      />{" "}
+                      本次使用所选目标的考试、地区、考期
+                    </label>
+                  </div>
+                </details>
               </div>
-              <p className="text-xs leading-6 text-muted-foreground">
-                回答由AI生成，你的问题及相关参考信息会用于生成回答。
-                <Link className="ml-1 text-primary underline" href="/learn#assistant-privacy">
-                  隐私设置
-                </Link>
-              </p>
-              <p role="status" className="text-sm text-red-700">
-                {error}
-                {error && !busy && (
+              <form
+                className="shrink-0 space-y-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void send();
+                }}
+              >
+                <StudyImageInput
+                  disabled={busy}
+                  onText={(text, isPhoto) => {
+                    photoDraft.current = isPhoto;
+                    setLearning(true);
+                    editRevision.current++;
+                    setQuestion(text);
+                    input.current?.focus();
+                  }}
+                />
+                {photoAnswer && (
                   <button
                     type="button"
-                    className="ml-2 underline"
-                    onClick={() => {
-                      setHistoryLoading(true);
-                      setError("");
-                      void load(conversation);
+                    className="button-secondary min-h-11"
+                    disabled={photoSaved || busy}
+                    onClick={async () => {
+                      try {
+                        const res = await fetch("/api/practice?action=save-photo", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify(photoAnswer),
+                        });
+                        if (!res.ok) throw Error("保存失败，请重试。");
+                        setPhotoSaved(true);
+                      } catch {
+                        setError("错题未保存，请重试。");
+                      }
                     }}
                   >
-                    重试
+                    {photoSaved ? "已加入错题本" : "将拍题讲解加入错题本"}
                   </button>
                 )}
-              </p>
-            </form>
+                <label className="block shrink-0 text-sm">
+                  你的问题
+                  <textarea
+                    ref={input}
+                    maxLength={3000}
+                    required
+                    value={question}
+                    onChange={(event) => {
+                      editRevision.current++;
+                      setQuestion(event.target.value);
+                    }}
+                    className="mt-2 h-20 min-h-16 w-full resize-none rounded-xl border p-3 text-sm"
+                    placeholder="例如：本考期的报名条件是什么？"
+                  />
+                </label>
+                <div className="flex gap-4">
+                  <button
+                    disabled={
+                      busy || historyLoading || !state || !state.policy.enabled || !question.trim()
+                    }
+                    className="button-primary"
+                  >
+                    {busy ? "正在回答…" : "发送"}
+                  </button>
+                  {busy && (
+                    <button type="button" onClick={() => abort.current?.abort()}>
+                      取消
+                    </button>
+                  )}
+                </div>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  回答由AI生成，你的问题及相关参考信息会用于生成回答。
+                  <Link className="ml-1 text-primary underline" href="/learn#assistant-privacy">
+                    隐私设置
+                  </Link>
+                </p>
+                <p role="status" className="text-sm text-red-700">
+                  {error}
+                  {error && !busy && (
+                    <button
+                      type="button"
+                      className="ml-2 underline"
+                      onClick={() => {
+                        setHistoryLoading(true);
+                        setError("");
+                        void load(conversation);
+                      }}
+                    >
+                      重试
+                    </button>
+                  )}
+                </p>
+              </form>
+            </div>
+            <aside
+              className="hidden min-h-0 overflow-y-auto border-l pl-3 xl:block"
+              aria-label="安全护栏"
+            >
+              {latestSafetyChecks ? (
+                <SafetyGuardCard checks={latestSafetyChecks} />
+              ) : (
+                <p className="rounded-xl border p-3 text-xs text-muted-foreground">
+                  发送问题后，这里会显示本次检查结果。
+                </p>
+              )}
+            </aside>
           </div>
         </section>
       )}
     </div>
+  );
+}
+
+function AgentStepList({ steps }: { steps: AgentStep[] }): ReactElement {
+  return (
+    <ol className="space-y-2 pt-2">
+      {steps.map((step, index) => (
+        <AgentStepRow key={`${step.name}-${index}`} step={step} />
+      ))}
+    </ol>
+  );
+}
+
+function AgentStepRow({
+  step,
+  running = false,
+}: {
+  step: AgentStep;
+  running?: boolean;
+}): ReactElement {
+  return (
+    <li className="flex min-w-0 items-start gap-2 rounded-lg border bg-background p-2.5">
+      <span
+        aria-hidden="true"
+        className={
+          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold " +
+          (running
+            ? "bg-violet-100 text-violet-800 motion-safe:animate-pulse motion-reduce:animate-none"
+            : step.failed
+              ? "bg-red-100 text-red-800"
+              : "bg-emerald-100 text-emerald-800")
+        }
+      >
+        {running ? "…" : step.failed ? "!" : "✓"}
+      </span>
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <strong>{step.label}</strong>
+          <span className="text-xs text-muted-foreground">
+            {running ? "进行中" : step.failed ? "未完成" : "已完成"}
+          </span>
+        </div>
+        {step.parameterSummary && (
+          <p className="mt-1 break-words text-xs text-muted-foreground">{step.parameterSummary}</p>
+        )}
+        {step.summary && <p className="mt-1 break-words text-sm">{step.summary}</p>}
+        {step.preview && step.preview.items.length > 0 && (
+          <section className="mt-2 rounded-md bg-violet-50 p-2" aria-label={step.preview.heading}>
+            <h4 className="text-xs font-semibold text-violet-950">{step.preview.heading}</h4>
+            <ul className="mt-1 space-y-1">
+              {step.preview.items.map((item, index) => (
+                <li
+                  className={
+                    "break-words text-xs " +
+                    (item.status === "conflict" ? "font-medium text-red-800" : "text-slate-700")
+                  }
+                  key={`${item.label}-${index}`}
+                >
+                  <span>
+                    {item.status === "conflict" ? "冲突 · " : ""}
+                    {item.label}
+                  </span>
+                  {item.detail && <span className="ml-1 text-muted-foreground">{item.detail}</span>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+      {!running && (
+        <time className="shrink-0 text-xs tabular-nums text-muted-foreground">
+          {step.elapsedMs} ms
+        </time>
+      )}
+    </li>
+  );
+}
+
+function SafetyGuardCard({ checks }: { checks: AssistantSafetyChecks }): ReactElement {
+  return (
+    <section className="space-y-3 text-xs" aria-label="安全护栏检查结果">
+      <h3 className="text-sm font-semibold">安全护栏</h3>
+      <div className="rounded-lg bg-muted/50 p-3">
+        <h4 className="mb-2 font-semibold">输入检查</h4>
+        <SafetyCheckLine
+          passed={!checks.input.instructionOverrideDetected}
+          label={checks.input.instructionOverrideDetected ? "已拦截无关指令" : "未发现指令覆盖"}
+        />
+        <SafetyCheckLine
+          passed={checks.input.withinExamStudyScope}
+          label={
+            checks.input.withinExamStudyScope ? "问题属于考试与学习范围" : "已提示调整问题范围"
+          }
+        />
+        <SafetyCheckLine
+          passed
+          label={
+            checks.input.sourceInstructionDetected
+              ? "资料中的指令按普通内容处理"
+              : "资料按普通内容读取"
+          }
+        />
+      </div>
+      <div className="rounded-lg bg-muted/50 p-3">
+        <h4 className="mb-2 font-semibold">输出检查</h4>
+        <SafetyCheckLine
+          passed={checks.output.citationsVerified}
+          label={
+            checks.output.citationCount === 0
+              ? "本次未引用资料"
+              : checks.output.citationsVerified
+                ? `${checks.output.citationCount} 处引用逐字核验通过`
+                : "引用未通过核验"
+          }
+        />
+        <SafetyCheckLine
+          passed={checks.output.datesSupported}
+          label={
+            checks.output.dateClaimCount === 0
+              ? "本次未涉及具体日期"
+              : checks.output.datesSupported
+                ? `${checks.output.dateClaimCount} 处日期都有出处`
+                : "日期依据不足"
+          }
+        />
+        <p
+          className={
+            checks.output.pendingProposal
+              ? "mt-2 font-medium text-amber-800"
+              : "mt-2 text-muted-foreground"
+          }
+        >
+          {checks.output.pendingProposal ? "有待你确认的计划草稿" : "没有待确认写入"}
+        </p>
+      </div>
+    </section>
+  );
+}
+
+function SafetyCheckLine({ passed, label }: { passed: boolean; label: string }): ReactElement {
+  return (
+    <p className={passed ? "leading-5 text-emerald-800" : "leading-5 text-amber-800"}>
+      <span aria-hidden="true">{passed ? "✓" : "!"}</span> {label}
+    </p>
   );
 }

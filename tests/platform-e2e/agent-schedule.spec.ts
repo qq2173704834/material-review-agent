@@ -45,7 +45,7 @@ test("375px 助手核对通知、按项保存和撤销；旧提案与不同账�
     const card = frames.at(-1).answer.scheduleCard;
     const historySteps = panel
       .locator("details")
-      .filter({ has: page.locator("summary").filter({ hasText: "查看规划步骤" }) });
+      .filter({ has: page.locator("summary").filter({ hasText: /^已完成 \d+ 步$/ }) });
     const summary = historySteps.locator("summary");
     await summary.click();
     await expect(historySteps.locator("ol")).toContainText("预览日程变更");
