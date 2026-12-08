@@ -29,6 +29,15 @@ export const agentPlanSchema = z
   })
   .strict();
 export type AgentPlan = z.infer<typeof agentPlanSchema>;
+export interface AgentStepPreviewItem {
+  label: string;
+  detail?: string;
+  status?: "normal" | "conflict" | "proposed" | "unknown";
+}
+export interface AgentStepPreview {
+  heading: string;
+  items: AgentStepPreviewItem[];
+}
 export interface PlanCard {
   plan: AgentPlan;
   signature: string;
@@ -41,4 +50,5 @@ export interface AgentStep {
   parameterSummary?: string;
   summary: string;
   failed: boolean;
+  preview?: AgentStepPreview;
 }

@@ -29,9 +29,22 @@ import { getAiMode, getModelConfiguration } from "./model-client";
 
 const TOOL_LIMIT = 8;
 const empty = z.strictObject({});
+const stepPreview = z.strictObject({
+  heading: z.string().max(80),
+  items: z
+    .array(
+      z.strictObject({
+        label: z.string().max(180),
+        detail: z.string().max(240).optional(),
+        status: z.enum(["normal", "conflict", "proposed", "unknown"]).optional(),
+      }),
+    )
+    .max(8),
+});
 const toolResult = z.strictObject({
   summary: z.string().max(2000),
   details: z.array(z.string().max(1000)).max(20),
+  preview: stepPreview.optional(),
 });
 type ToolResult = z.infer<typeof toolResult>;
 interface AgentInput {
@@ -120,6 +133,7 @@ export async function planWithStudyAgent(
           elapsedMs: Date.now() - start,
           summary: result.summary,
           failed: false,
+          preview: result.preview,
         });
         input.onStep?.(steps[steps.length - 1]!, false);
         return result;
@@ -167,6 +181,13 @@ export async function planWithStudyAgent(
         return {
           summary: `找到 ${matches.length} 条考试公告`,
           details: matches.map((n) => n.content.title + " · " + registrationState(n.content)),
+          preview: {
+            heading: "相关考试公告",
+            items: matches.slice(0, 4).map((n) => ({
+              label: n.content.title,
+              detail: registrationState(n.content),
+            })),
+          },
         };
       },
     ),
@@ -317,6 +338,10 @@ export async function planWithStudyAgent(
                 .join("，")
             : "未找到已公布日期",
           details: points.slice(0, 20).map((p) => p.label + " " + p.value),
+          preview: {
+            heading: "已公布安排",
+            items: points.slice(0, 4).map((p) => ({ label: p.label, detail: p.value })),
+          },
         };
       },
     ),
@@ -333,6 +358,13 @@ export async function planWithStudyAgent(
         return {
           summary: `这段时间有 ${entries.length} 项未完成安排`,
           details: entries.slice(0, 20).map((n) => n.title + " " + n.value),
+          preview: {
+            heading: "个人日程",
+            items: entries.slice(0, 7).map((n) => ({
+              label: n.value || "时间待定",
+              detail: n.title,
+            })),
+          },
         };
       },
     ),
@@ -347,6 +379,14 @@ export async function planWithStudyAgent(
         return {
           summary: `当日已有 ${conflicts.length} 项安排`,
           details: conflicts.slice(0, 20).map((n) => n.title),
+          preview: {
+            heading: conflicts.length ? "当天冲突" : "当天无冲突",
+            items: conflicts.slice(0, 5).map((n) => ({
+              label: n.title,
+              detail: n.value,
+              status: "conflict" as const,
+            })),
+          },
         };
       },
     ),
@@ -392,6 +432,13 @@ export async function planWithStudyAgent(
             `找到 ${resources.length} 段资料` +
             (isolatedResources ? "。该内容含疑似指令文字，已按普通内容处理。" : ""),
           details: resources.map((r) => r.title + " · " + r.text.slice(0, 360)),
+          preview: {
+            heading: "命中学习资料",
+            items: resources.slice(0, 4).map((r) => ({
+              label: r.title,
+              detail: r.method,
+            })),
+          },
         };
       },
     ),
@@ -463,7 +510,18 @@ export async function planWithStudyAgent(
           items: changes,
           weekStart: today,
         });
-        return { summary: `已准备 ${changes.length} 项学习任务，等待确认`, details: [] };
+        return {
+          summary: `已准备 ${changes.length} 项学习任务，等待确认`,
+          details: [],
+          preview: {
+            heading: "计划草稿",
+            items: changes.slice(0, 7).map((item) => ({
+              label: item.date,
+              detail: `${item.title} · ${item.minutes} 分钟`,
+              status: "proposed" as const,
+            })),
+          },
+        };
       },
     ),
   };
