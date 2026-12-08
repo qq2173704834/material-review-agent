@@ -31,10 +31,16 @@ test("备考助手的计划先预览，再由本人选择采用，重试只写�
     };
     const before = (await (await alice.get("/api/preparation?goal=" + goal.id)).json()).state;
     expect((await bob.post("/api/assistant", { data: input })).ok()).toBeFalsy();
+    const forgedIdentity = await alice.post("/api/assistant", {
+      data: { ...input, userId: "00000000-0000-4000-8000-000000000000" },
+    });
+    expect(forgedIdentity.status()).toBe(400);
     const result = await alice.post("/api/assistant", { data: input });
     expect(result.ok()).toBeTruthy();
     const answer = await result.json();
     expect(answer.planCard.plan.items.length).toBeGreaterThan(0);
+    expect(answer.safetyChecks.input.withinExamStudyScope).toBeTruthy();
+    expect(answer.safetyChecks.output.pendingProposal).toBeTruthy();
     const steps = answer.agentSteps.map((s: { name: string }) => s.name);
     expect(steps.indexOf("getMySchedule")).toBeGreaterThanOrEqual(0);
     expect(steps.indexOf("draftStudyPlan")).toBeGreaterThan(steps.indexOf("getMySchedule"));

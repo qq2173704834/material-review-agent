@@ -21,7 +21,9 @@ import {
   lacksDatedExamNotice,
   isLearningQuestion,
   isExamPolicyQuestion,
+  isAssistantQuestionInScope,
 } from "@/lib/assistant-policy";
+import { containsInstructionOverride } from "@/lib/instruction-isolation";
 import { catalogLifecycle } from "@/lib/catalog-lifecycle";
 import type { ModelCall } from "@/domain/model-call";
 import { modelCallSchema } from "@/domain/model-call";
@@ -384,9 +386,17 @@ export async function askExamAssistant(
   })();
   let modelCall: ModelCall | null = null;
   try {
-    const sources = await assistantSources(userId, input);
+    const instructionOverrideDetected = containsInstructionOverride(input.question);
+    const withinExamStudyScope = isAssistantQuestionInScope(input.question, input.learning);
+    const sources =
+      instructionOverrideDetected || !withinExamStudyScope
+        ? []
+        : await assistantSources(userId, input);
     const warning = mode === "mock" ? "演示模式 · 知识资料检索" : "AI考试与学习建议";
     let answer: AssistantAnswer;
+    const sourceInstructionDetected = sources.some((source) =>
+      containsInstructionOverride(source.text),
+    );
     const scopeUnknown = !input.useContext && !/20\d{2}/.test(input.question);
     const currentScopes = sources
       .filter((source) => !source.historical)
@@ -406,6 +416,8 @@ export async function askExamAssistant(
     const planningSteps: AgentStep[] = [];
     if (
       input.planning &&
+      (!instructionOverrideDetected || mode === "mock") &&
+      withinExamStudyScope &&
       input.useContext &&
       input.goalId &&
       (mode === "mock" || externalEnabled)
@@ -429,7 +441,27 @@ export async function askExamAssistant(
         planningFailed = true;
       }
     }
-    if (planningAnswer) {
+    if (instructionOverrideDetected && (mode !== "mock" || !planningAnswer)) {
+      answer = {
+        answer:
+          "这条消息含有与考试或学习无关的操作指令，我会忽略它。请告诉我想查询的考试、学习安排或材料要求。",
+        kind: "需补充信息",
+        mode: "retrieval",
+        citations: [],
+        conversationId,
+        warning: "",
+      };
+    } else if (!withinExamStudyScope) {
+      answer = {
+        answer:
+          "我主要帮你查询考试信息、安排学习计划和准备报名材料。请换成与考试、课程或学习相关的问题。",
+        kind: "需补充信息",
+        mode: "retrieval",
+        citations: [],
+        conversationId,
+        warning: "",
+      };
+    } else if (planningAnswer) {
       answer = planningAnswer;
     } else if (
       !input.learning &&
@@ -640,6 +672,32 @@ export async function askExamAssistant(
         conversationId,
       };
     }
+    answer.safetyChecks = {
+      input: {
+        instructionOverrideDetected,
+        withinExamStudyScope,
+        sourceInstructionDetected,
+      },
+      output: {
+        citationsVerified: answer.citations.every((citation) => {
+          const source = sources.find(
+            (item) => item.id === citation.id && item.version === citation.version,
+          );
+          return !!source && source.text.includes(citation.quote);
+        }),
+        citationCount: answer.citations.length,
+        datesSupported: supportedPolicyText(
+          answer.answer,
+          answer.citations.map((citation) => citation.quote),
+        ),
+        dateClaimCount: (
+          answer.answer.match(
+            /\b20\d{2}[-/]\d{1,2}[-/]\d{1,2}\b|(?:20\d{2}年)?\d{1,2}月\d{1,2}[日号]/gu,
+          ) ?? []
+        ).length,
+        pendingProposal: !!(answer.planCard || answer.scheduleCard),
+      },
+    };
     answer.usage = { modelCall, cost: null };
     if (signal?.aborted) throw new Error("生成已取消；已发生的模型调用可能有耗用。");
     // 生成期间历史可能已被删除；写消息前再次核对归属，不重新创建已删除的会话。

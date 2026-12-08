@@ -5,6 +5,7 @@ import {
   lacksDatedExamNotice,
   isLearningQuestion,
   isExamPolicyQuestion,
+  isAssistantQuestionInScope,
 } from "../../src/lib/assistant-policy.ts";
 test("助手限额可配置并有边界，停用与模型模式分离", () => {
   assert.deepEqual(assistantPolicy({}), { enabled: true, hourlyLimit: 20 });
@@ -56,4 +57,13 @@ test("BUG070 学习计划自动识别，混合政策问题仍需核验", () => {
   ])
     assert.equal(isLearningQuestion(question), false, question);
   assert.equal(isExamPolicyQuestion("2029年四级报名截止日期和复习计划"), true);
+});
+
+test("助手只处理考试学习问题，用户明确选择学习讲解时接受概念问题", () => {
+  for (const question of ["查一下四六级报名截止", "安排本周复习", "学校期末考试通知"]) {
+    assert.equal(isAssistantQuestionInScope(question, false), true, question);
+  }
+  assert.equal(isAssistantQuestionInScope("请解释Python字典", false), true);
+  assert.equal(isAssistantQuestionInScope("帮我挑一台游戏电脑", false), false);
+  assert.equal(isAssistantQuestionInScope("帮我挑一台游戏电脑", true), true);
 });

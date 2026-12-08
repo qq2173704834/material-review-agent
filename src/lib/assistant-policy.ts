@@ -23,6 +23,17 @@ export function isExamPolicyQuestion(question: string): boolean {
   );
 }
 
+export function isAssistantQuestionInScope(question: string, learning: boolean): boolean {
+  return (
+    learning ||
+    isLearningQuestion(question) ||
+    isExamPolicyQuestion(question) ||
+    /考试|考研|考公|国考|省考|四六级|计算机二级|教师资格|证书|资格证|报名|报考|准考证|校园|学校|教务|课程|作业|期中|期末|学分|成绩|日程|计划|规划|安排|自检|自查|材料|奖学金|竞赛|实习|就业|解释|概念|原理|知识点/u.test(
+      question,
+    )
+  );
+}
+
 export function lacksDatedExamNotice(
   question: string,
   learning: boolean,
