@@ -7,6 +7,7 @@ import { AgentPlanCard } from "./agent-plan-card";
 import type { AssistantAnswer } from "@/domain/assistant";
 import { TopicProgressList } from "./topic-progress";
 import { ContentFeedback } from "./content-feedback";
+import { ListeningPlayer } from "./listening-player";
 import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/practice";
 import type { practiceHistory } from "@/lib/server/practice-store";
 
@@ -165,6 +166,7 @@ export function PracticeSession({
             {session?.mode === "mock" ? "模拟练习" : "AI 生成"} · 第 {index + 1} /{" "}
             {session?.items.length} 题 · {current.kind}
           </p>
+          {current.audioScript && <ListeningPlayer script={current.audioScript} />}
           <h2 className="text-lg font-semibold">{current.stem}</h2>
           {current.options.length ? (
             current.options.map((option) => (
@@ -243,6 +245,7 @@ export function PracticeSession({
                 {result.grades[i]?.correct ? "答对" : "需复习"} · {q.stem}
               </summary>
               <p>参考答案：{q.answers.join("、")}</p>
+              {q.audioScript && <ListeningPlayer script={q.audioScript} revealed />}
               <p>
                 {q.kind === "简答" ? "AI 评分，仅供参考 · " : ""}
                 {result.grades[i]?.reason}

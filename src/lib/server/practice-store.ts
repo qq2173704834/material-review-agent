@@ -8,6 +8,7 @@ import { containsInstructionOverride } from "@/lib/instruction-isolation";
 import {
   gradeObjective,
   practiceQuestionSchema,
+  extractSpeakerScript,
   type PracticeGrade,
   type PracticeItem,
   type PracticeQuestion,
@@ -26,6 +27,7 @@ const inputSchema = z
     retryItemId: z.uuid().optional(),
     count: z.number().int().min(1).max(10),
     topic: z.string().trim().max(90).default(""),
+    objectiveOnly: z.boolean().default(false),
   })
   .refine((i) => !!i.goalId || !!i.resourceId);
 type SavedQuestion = PracticeQuestion & { id: string };
@@ -169,32 +171,89 @@ export async function startPractice(
       });
       candidates = result.value.items;
     } else {
-      candidates = passages.map((p) => {
-        const normalSplit = Math.min(12, Math.floor(p.text.length / 2));
-        const previousSplit = retryItem?.stem.indexOf("____");
-        const split =
-          retryItem && previousSplit === "根据原文补全：「".length + normalSplit ? 2 : normalSplit;
-        const answer = p.text.slice(split, split + 4);
-        return {
-          kind: "填空",
-          stem:
-            "根据原文补全：「" + p.text.slice(0, split) + "____" + p.text.slice(split + 4) + "」",
-          options: [],
-          answers: [answer],
-          explanation: "原文对应词句为「" + answer + "」。",
-          topic: input.topic || p.title.slice(0, 90),
-          resourceId: p.resourceId,
-          version: p.version,
-          quote: p.text,
-        };
-      });
+      const listeningPassage = passages.find(
+        (passage) =>
+          passage.title === "听出转折之后的决定" &&
+          /Mia:\s*In that case, let's keep the time and use the student café upstairs\./u.test(
+            passage.text,
+          ),
+      );
+      const listeningQuote = listeningPassage?.text.match(
+        /Mia:\s*In that case, let's keep the time and use the student café upstairs\./u,
+      )?.[0];
+      const listeningQuestion =
+        listeningPassage && listeningQuote
+          ? [
+              {
+                kind: "单选",
+                stem: "听完对话后，会议的安排如何调整？",
+                options: [
+                  "保留原定时间，改在 student café upstairs。",
+                  "改到志愿者到达后，在 library room 集合。",
+                  "提前一小时，仍在 library room 集合。",
+                  "取消会议，等待图书馆重新开放。",
+                ],
+                answers: ["保留原定时间，改在 student café upstairs。"],
+                explanation: "Mia 说会保留原定时间，并改用 student café upstairs。",
+                topic: "听力 · 转折信号",
+                resourceId: listeningPassage.resourceId,
+                version: listeningPassage.version,
+                quote: listeningQuote,
+              },
+            ]
+          : [];
+      candidates = [
+        ...listeningQuestion,
+        ...passages.map((passage) => {
+          const normalSplit = Math.min(12, Math.floor(passage.text.length / 2));
+          const previousSplit = retryItem?.stem.indexOf("____");
+          const split =
+            retryItem && previousSplit === "根据原文补全：「".length + normalSplit
+              ? 2
+              : normalSplit;
+          const answer = passage.text.slice(split, split + 4);
+          return {
+            kind: "填空",
+            stem:
+              "根据原文补全：「" +
+              passage.text.slice(0, split) +
+              "____" +
+              passage.text.slice(split + 4) +
+              "」",
+            options: [],
+            answers: [answer],
+            explanation: "原文对应词句为「" + answer + "」。",
+            topic: input.topic || passage.title.slice(0, 90),
+            resourceId: passage.resourceId,
+            version: passage.version,
+            quote: passage.text,
+          };
+        }),
+      ];
     }
   }
   const questions: SavedQuestion[] = [];
   for (const candidate of candidates) {
     const parsed = practiceQuestionSchema.safeParse(candidate);
     if (!parsed.success) continue;
-    const q = parsed.data;
+    let q = parsed.data;
+    if (input.objectiveOnly && q.kind === "简答") continue;
+    const questionSource = passages.find(
+      (passage) =>
+        passage.resourceId === q.resourceId &&
+        passage.version === q.version &&
+        passage.text.includes(q.quote),
+    );
+    const audioScript =
+      questionSource && /听力|听出|长对话|短文|讲座/u.test(questionSource.title)
+        ? extractSpeakerScript(questionSource.text)
+        : undefined;
+    if (audioScript) q = { ...q, audioScript };
+    else if (q.audioScript) {
+      const { audioScript: discardedAudioScript, ...questionWithoutUnverifiedAudio } = q;
+      void discardedAudioScript;
+      q = questionWithoutUnverifiedAudio;
+    }
     if (
       !passages.some(
         (p) => p.resourceId === q.resourceId && p.version === q.version && p.text.includes(q.quote),
@@ -232,6 +291,7 @@ export async function startPractice(
       resourceId: q.resourceId,
       version: q.version,
       topic: q.topic,
+      ...(q.audioScript ? { audioScript: q.audioScript } : {}),
     })),
   };
 }
@@ -303,6 +363,80 @@ export async function submitPractice(
     .run(responses, JSON.stringify(grades), Date.now(), userId, row.id).changes;
   return changed ? { questions, grades } : previous(find()!);
 }
+
+const answerItemSchema = z.strictObject({
+  id: z.uuid(),
+  itemId: z.uuid(),
+  response: z.array(z.string().trim().max(1500)).max(8),
+});
+export interface PracticeItemAnswer {
+  item: SavedQuestion;
+  grade: PracticeGrade;
+  answeredCount: number;
+  completed: boolean;
+}
+export function answerPracticeItem(userId: string, raw: unknown): PracticeItemAnswer {
+  const input = answerItemSchema.parse(raw);
+  const db = practiceDb();
+  db.exec(`CREATE TABLE IF NOT EXISTS practice_item_answers (
+    user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+    session_id TEXT NOT NULL REFERENCES practice_sessions(id) ON DELETE CASCADE,
+    item_id TEXT NOT NULL,
+    response TEXT NOT NULL,
+    grade TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    PRIMARY KEY(user_id,session_id,item_id)
+  );`);
+  return db
+    .transaction(() => {
+      const row = db
+        .prepare<[string, string], PracticeRow>(
+          "SELECT * FROM practice_sessions WHERE user_id=? AND id=?",
+        )
+        .get(userId, input.id);
+      if (!row) throw new Error("练习不存在。");
+      const questions: SavedQuestion[] = JSON.parse(row.questions);
+      const item = questions.find((question) => question.id === input.itemId);
+      if (!item) throw new Error("题目不属于这组练习。");
+      if (item.kind === "简答") throw new Error("简答题请在专项练习页提交后查看批改。");
+      const response = JSON.stringify(input.response);
+      const prior = db
+        .prepare<[string, string, string], { response: string; grade: string }>(
+          "SELECT response,grade FROM practice_item_answers WHERE user_id=? AND session_id=? AND item_id=?",
+        )
+        .get(userId, row.id, item.id);
+      if (prior && prior.response !== response) throw new Error("此题已作答，不能重复提交。");
+      const grade: PracticeGrade = prior
+        ? JSON.parse(prior.grade)
+        : {
+            correct: gradeObjective(item, input.response),
+            points: Number(gradeObjective(item, input.response)),
+            reason: item.explanation,
+            evidence: item.quote,
+          };
+      if (!prior)
+        db.prepare(
+          "INSERT INTO practice_item_answers(user_id,session_id,item_id,response,grade,created_at) VALUES(?,?,?,?,?,?)",
+        ).run(userId, row.id, item.id, response, JSON.stringify(grade), Date.now());
+      const saved = db
+        .prepare<[string, string], { item_id: string; response: string; grade: string }>(
+          "SELECT item_id,response,grade FROM practice_item_answers WHERE user_id=? AND session_id=?",
+        )
+        .all(userId, row.id);
+      const completed = saved.length === questions.length;
+      if (completed && !row.grades) {
+        const byId = new Map(saved.map((answer) => [answer.item_id, answer]));
+        const responses = questions.map((question) => JSON.parse(byId.get(question.id)!.response));
+        const grades = questions.map((question) => JSON.parse(byId.get(question.id)!.grade));
+        db.prepare(
+          "UPDATE practice_sessions SET responses=?,grades=?,submitted_at=? WHERE user_id=? AND id=? AND grades IS NULL",
+        ).run(JSON.stringify(responses), JSON.stringify(grades), Date.now(), userId, row.id);
+      }
+      return { item, grade, answeredCount: saved.length, completed };
+    })
+    .immediate();
+}
+
 export function savePhotoMistake(userId: string, raw: unknown): void {
   const item = z
     .strictObject({

@@ -9,13 +9,13 @@ import type { ModelCall } from "@/domain/model-call";
 import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import { prepDate } from "@/domain/preparation";
 import { examTimeline } from "@/lib/exam-timeline";
-import { checkScheduleConflicts, scheduleDate } from "@/lib/schedule";
+import { checkScheduleConflicts, scheduleDate, scheduleTimestamp } from "@/lib/schedule";
 import { adaptStudyItems, checkStudyChanges } from "@/lib/adaptive-plan";
 import { retrieveKnowledge } from "./knowledge-index";
 import { studyBudget } from "@/lib/study-budget";
 import { prepProgress } from "@/lib/preparation";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
-import { practiceHistory } from "./practice-store";
+import { practiceHistory, startPractice } from "./practice-store";
 import { studentGoal } from "./student-goals";
 import { notice, listNotices, matchesExamCategory, registrationState } from "./exam-store";
 import { personalSchedule } from "./personal-schedule";
@@ -67,6 +67,7 @@ export async function planWithStudyAgent(
   const citations: AssistantCitation[] = [];
   let planCard: PlanCard | undefined;
   let scheduleCard: ScheduleCard | undefined;
+  let practiceCard: AssistantAnswer["practiceCard"];
   let actionLink: AssistantAnswer["actionLink"];
   let noticeDrafts: CampusDraft[] = [];
   let responseText = "";
@@ -89,7 +90,7 @@ export async function planWithStudyAgent(
   const adapt = /调整|薄弱|错题|复盘/u.test(input.question) && weakTopic;
   let calls = 0;
   const wantsScheduleChange =
-    /加入日程|导入日程|添加日程|新建日程|保存日程|改期|改到|调整到|延期至|(?:把|将|帮我).*?(?:加入|添加|安排|记入).*?日程/u.test(
+    /加入日程|导入日程|添加日程|新建日程|保存日程|挪|改期|改到|调整到|延期至|(?:把|将|帮我).*?(?:加入|添加|安排|记入).*?日程/u.test(
       input.question,
     );
   let scheduleRead = false;
@@ -105,9 +106,9 @@ export async function planWithStudyAgent(
     label: string,
     description: string,
     inputSchema: S,
-    run: (args: z.output<S>) => ToolResult,
-  ): { sdk: Tool<unknown, ToolResult>; execute: (raw: unknown) => ToolResult } {
-    const execute = (raw: unknown): ToolResult => {
+    run: (args: z.output<S>) => ToolResult | Promise<ToolResult>,
+  ): { sdk: Tool<unknown, ToolResult>; execute: (raw: unknown) => Promise<ToolResult> } {
+    const execute = async (raw: unknown): Promise<ToolResult> => {
       input.signal?.throwIfAborted();
       if (++calls > TOOL_LIMIT) throw new Error("本轮工具次数已达上限。");
       const start = Date.now();
@@ -124,7 +125,7 @@ export async function planWithStudyAgent(
           { name, label, kind, parameterSummary, summary: "", elapsedMs: 0, failed: false },
           true,
         );
-        const result = toolResult.parse(run(parameters));
+        const result = toolResult.parse(await run(parameters));
         steps.push({
           name,
           label,
@@ -223,6 +224,80 @@ export async function planWithStudyAgent(
       empty,
       () => {
         if (!wantsScheduleChange) throw new Error("请先明确需要添加或修改哪项日程。");
+        const moving = /挪|改期|改到|调整时间/u.test(input.question);
+        if (moving && !noticeDrafts.length) {
+          if (!scheduleRead) throw new Error("请先读取个人日程。");
+          const matches = campus.events.filter(
+            (event) =>
+              !event.sourceId && event.start.includes("T") && input.question.includes(event.title),
+          );
+          if (matches.length !== 1)
+            throw new Error("请写出要改期的个人事项完整名称；考试和通知事项不能移动。");
+          const event = matches[0]!;
+          const startMinutes =
+            Number(event.start.slice(11, 13)) * 60 + Number(event.start.slice(14, 16));
+          const endMinutes = event.end.includes("T")
+            ? Number(event.end.slice(11, 13)) * 60 + Number(event.end.slice(14, 16))
+            : startMinutes + 60;
+          const durationMinutes = Math.max(30, Math.min(180, endMinutes - startMinutes));
+          const weekday = new Date(today + "T00:00:00Z").getUTCDay();
+          const offsetToMonday = (weekday + 6) % 7;
+          const weekStart = after(-offsetToMonday);
+          const slots: Array<{ start: string; end: string }> = [];
+          const conflicts: Array<{ start: string; end: string; title: string }> = [];
+          const entries = personalSchedule(input.userId).filter(
+            (node) => node.event?.id !== event.id,
+          );
+          for (let day = 0; day < 7; day++) {
+            const date = after(day - offsetToMonday);
+            if (date < today) continue;
+            for (const hour of [19, 20, 21]) {
+              const start = `${date}T${String(hour).padStart(2, "0")}:00`;
+              if (start === event.start) continue;
+              const end = new Date(Date.parse(start + ":00Z") + durationMinutes * 60000)
+                .toISOString()
+                .slice(0, 16);
+              if (scheduleTimestamp(start) <= Date.now()) continue;
+              const conflicting = checkScheduleConflicts({ start, end }, entries);
+              if (conflicting.length) conflicts.push({ start, end, title: conflicting[0]!.title });
+              else slots.push({ start, end });
+            }
+          }
+          if (!slots.length) throw new Error("本周没有可用的晚间时段。");
+          scheduleCard = previewSchedule(input.userId, {
+            id: randomUUID(),
+            goalId: goal.id,
+            goalUpdatedAt: goal.updatedAt,
+            revision: campus.revision,
+            expires: Date.now() + 30 * 60000,
+            items: [
+              {
+                eventId: event.id,
+                previousTitle: event.title,
+                title: event.title,
+                kind: event.kind,
+                start: event.start,
+                end: event.end,
+                quote: `来自个人日程：${event.title}`,
+                warning: "只在你确认后移动这项个人安排。",
+              },
+            ],
+            move: { itemIndex: 0, weekStart, slots, conflicts },
+          });
+          responseText = "请在本周选择一个空闲时段，再确认改期。";
+          return {
+            summary: "已找出个人日程的可用时段",
+            details: [`${event.title} · ${slots.length} 个空闲时段`],
+            preview: {
+              heading: "本周空闲时段",
+              items: slots.slice(0, 7).map((slot) => ({
+                label: slot.start,
+                detail: event.title,
+                status: "proposed" as const,
+              })),
+            },
+          };
+        }
         if (!scheduleRead || !noticeDrafts.length) throw new Error("请先读取日程和通知原文。");
         const editing = /改到|改为|改期|延期至|调整到/u.test(input.question);
         const items = noticeDrafts.map((item) => {
@@ -265,14 +340,32 @@ export async function planWithStudyAgent(
       "准备专项练习",
       "为当前目标准备练习入口，由学生选定题量后开始",
       z.strictObject({ topic: z.string().trim().max(90), count: z.number().int().min(1).max(10) }),
-      ({ topic, count }) => {
+      async ({ topic, count }) => {
         actionLink = {
           proposalId: randomUUID(),
           href: "/practice?" + new URLSearchParams({ goal: goal.id, topic, count: String(count) }),
           label: `练 ${count} 题`,
         };
-        responseText = "已选好目标，打开练习页即可核对知识点和题量。";
-        return { summary: responseText, details: [topic] };
+        const practice = await startPractice(
+          input.userId,
+          { goalId: goal.id, count, topic, objectiveOnly: true },
+          input.signal ?? AbortSignal.timeout(60_000),
+        );
+        if (!practice.items.length) {
+          responseText =
+            "站内资料不足，暂时没有生成可核验的题目。先查看或收藏一份原创学习资料，再来练习。";
+          return { summary: responseText, details: [topic || "未匹配到相关知识点"] };
+        }
+        practiceCard = {
+          id: practice.id,
+          sessionId: practice.id,
+          goalId: goal.id,
+          mode: practice.mode === "live" ? "live" : "mock",
+          topic,
+          items: practice.items,
+        };
+        responseText = `按站内原创资料准备了 ${practice.items.length} 道题，可以直接在这张卡片作答。`;
+        return { summary: responseText, details: [topic || "按考试目标匹配资料"] };
       },
     ),
     prepareMaterialCheck: registered(
@@ -530,28 +623,32 @@ export async function planWithStudyAgent(
   }
   let modelCall: ModelCall | null = null;
   if (mode === "mock") {
-    tools.getMyGoals.execute({});
+    await tools.getMyGoals.execute({});
     if (!wantsScheduleChange && /材料|自检|自查/u.test(input.question))
-      tools.prepareMaterialCheck.execute({});
+      await tools.prepareMaterialCheck.execute({});
     else if (/出题|练\s*\d+\s*题|练习题/u.test(input.question)) {
       const count = Number(input.question.match(/(\d+)\s*题/u)?.[1] || 5);
       const topic = input.question.match(/关于(.{1,50}?)(?:的练习|出题|练\s*\d+\s*题)/u)?.[1] || "";
-      tools.createPractice.execute({ count: Math.max(1, Math.min(10, count)), topic });
+      await tools.createPractice.execute({ count: Math.max(1, Math.min(10, count)), topic });
     } else if (wantsScheduleChange) {
-      tools.getMySchedule.execute({ start: today, end: after(6) });
-      const extracted = tools.extractDatesFromNotice.execute({});
-      if (extracted.details.length) tools.proposeScheduleChanges.execute({});
-      else responseText = "请粘贴需要加入日程的通知原文。";
+      await tools.getMySchedule.execute({ start: today, end: after(6) });
+      if (/挪|改期|改到|调整时间/u.test(input.question)) {
+        await tools.proposeScheduleChanges.execute({});
+      } else {
+        const extracted = await tools.extractDatesFromNotice.execute({});
+        if (extracted.details.length) await tools.proposeScheduleChanges.execute({});
+        else responseText = "请粘贴需要加入日程的通知原文。";
+      }
     } else if (/日程/u.test(input.question) && !/规划|计划/u.test(input.question)) {
-      const entries = tools.getMySchedule.execute({ start: today, end: after(6) });
+      const entries = await tools.getMySchedule.execute({ start: today, end: after(6) });
       responseText = [entries.summary, ...entries.details].join("\n");
     } else {
-      tools.searchExams.execute({ query: "", status: "" });
-      tools.getExamTimeline.execute({});
-      tools.getMySchedule.execute({ start: today, end: after(6) });
-      tools.getStudyProgress.execute({});
-      tools.searchLearningResources.execute({});
-      if (!budget.minutesPerDay || needsEdition) tools.askStudent.execute({});
+      await tools.searchExams.execute({ query: "", status: "" });
+      await tools.getExamTimeline.execute({});
+      await tools.getMySchedule.execute({ start: today, end: after(6) });
+      await tools.getStudyProgress.execute({});
+      await tools.searchLearningResources.execute({});
+      if (!budget.minutesPerDay || needsEdition) await tools.askStudent.execute({});
       else {
         const items = [];
         for (let day = 0; day < 7 && items.length < 3; day++) {
@@ -568,7 +665,7 @@ export async function planWithStudyAgent(
               activity: input.question.includes("听力") ? "听力训练" : "专项练习",
             });
         }
-        if (items.length) tools.draftStudyPlan.execute({ items });
+        if (items.length) await tools.draftStudyPlan.execute({ items });
         else clarification = "未来七天已有安排，请先核对日程或调整可用时间。";
       }
     }
@@ -641,6 +738,7 @@ export async function planWithStudyAgent(
       agentSteps: steps,
       planCard,
       scheduleCard,
+      practiceCard,
       actionLink,
       citations: citations.filter(
         (c, index) =>
