@@ -113,6 +113,7 @@ export function AgentPlanCard({
             </>
           )}
           {item.title} · {item.minutes} 分钟
+          {item.reason && <span className="text-sm text-muted-foreground">{item.reason}</span>}
         </label>
       ))}
       {status === "saved" ? (

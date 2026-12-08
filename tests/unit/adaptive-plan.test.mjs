@@ -17,6 +17,7 @@ test("调整可编辑任务、移除重复、保留锁定与已完成事项，�
     ],
     tasks,
     "听力",
+    "听力最近10题答对4题，建议增加专项复习。",
   );
   assert.deepEqual(
     proposed.map((i) => [i.change, i.taskId]),
@@ -27,6 +28,8 @@ test("调整可编辑任务、移除重复、保留锁定与已完成事项，�
     ],
   );
   assert.doesNotThrow(() => checkStudyChanges(tasks, proposed, date, 60));
+  assert.equal(proposed[0].reason, "听力最近10题答对4题，建议增加专项复习。");
+  assert.equal(proposed[1].reason, "同一天已有相同标题和资料的任务，建议移除重复项。");
   assert.throws(() => checkStudyChanges(tasks, [proposed[0]], date, 60), /预算/);
   assert.throws(
     () => checkStudyChanges(tasks, [{ ...proposed[0], taskId: "protected" }], date, 60),

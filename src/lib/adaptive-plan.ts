@@ -2,11 +2,16 @@ import type { AgentPlan } from "@/domain/agent-plan";
 import type { PrepTask } from "@/domain/preparation";
 type Item = AgentPlan["items"][number];
 
-export function adaptStudyItems(items: Item[], tasks: PrepTask[], topic: string): Item[] {
+export function adaptStudyItems(
+  items: Item[],
+  tasks: PrepTask[],
+  topic: string,
+  evidence: string,
+): Item[] {
   const used = new Set<string>();
   const changes: Item[] = [];
   for (const item of items) {
-    const next = { ...item, title: topic + " · " + item.title };
+    const next = { ...item, title: topic + " · " + item.title, reason: evidence };
     const available = tasks.filter(
       (t) => t.date === item.date && !t.locked && !t.doneOn && !used.has(t.id),
     );
@@ -22,6 +27,7 @@ export function adaptStudyItems(items: Item[], tasks: PrepTask[], topic: string)
       taskId: original.id,
       previousTitle: original.title,
       previousMinutes: original.minutes,
+        reason: evidence,
     });
     // 只建议移除同日相同内容的重复任务，学生可逐项保留。
     const duplicate = available.find(
@@ -39,6 +45,7 @@ export function adaptStudyItems(items: Item[], tasks: PrepTask[], topic: string)
         taskId: duplicate.id,
         previousTitle: duplicate.title,
         previousMinutes: duplicate.minutes,
+        reason: "同一天已有相同标题和资料的任务，建议移除重复项。",
       });
     }
   }

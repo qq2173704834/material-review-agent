@@ -581,7 +581,14 @@ export async function planWithStudyAgent(
           title: item.activity,
           resourceId: "",
         }));
-        const changes = adapt ? adaptStudyItems(proposals, state.tasks, adapt.topic) : proposals;
+        const changes = adapt
+          ? adaptStudyItems(
+              proposals,
+              state.tasks,
+              adapt.topic,
+              `${adapt.topic}最近${adapt.count}题答对${adapt.correct}题，建议增加专项复习。`,
+            )
+          : proposals;
         if (!changes.length) {
           clarification = "当前任务已涵盖这次练习的知识点。";
           return { summary: clarification, details: [] };

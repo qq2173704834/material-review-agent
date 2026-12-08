@@ -68,6 +68,8 @@ test("目标练习反馈驱动真实差异，学生部分采用后可恢复原�
   const answer = await (await assistant("根据我的练习调整计划")).json();
   expect(answer.planCard.plan.reason).toContain("答对 0 题");
   expect(answer.planCard.plan.items[0].change).toBe("update");
+  expect(answer.planCard.plan.items[0].reason).toContain("最近");
+  expect(answer.planCard.plan.items[0].reason).toContain("答对0题");
   expect((await getState()).tasks).toEqual(before.tasks);
   await page.context().addCookies((await request.storageState()).cookies);
   await page.goto("/me/preparation?goal=" + goal.id);

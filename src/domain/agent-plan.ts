@@ -17,6 +17,7 @@ export const agentPlanSchema = z
           taskId: z.uuid().optional(),
           previousTitle: z.string().max(200).optional(),
           previousMinutes: z.number().int().min(0).max(720).optional(),
+          reason: z.string().trim().min(1).max(300).optional(),
         }),
       )
       .min(1)
