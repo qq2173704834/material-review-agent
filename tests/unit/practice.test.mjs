@@ -5,6 +5,7 @@ import {
   gradeObjective,
   practiceQuestionSchema,
 } from "../../src/domain/practice.ts";
+import { summarizeTopicProgress } from "../../src/domain/practice-progress.ts";
 const base = {
   stem: "选择正确表述",
   options: ["甲", "乙", "丙"],
@@ -51,4 +52,20 @@ test("听力脚本只提取带说话人标签的原文对话", () => {
   assert.match(script, /Leo: Fine\. I'll leave a sign by the door\./u);
   assert.doesNotMatch(script, /不看文本复述/u);
   assert.equal(extractSpeakerScript("This sentence has no speaker label."), undefined);
+});
+test("知识点统计只计算时间顺序最近20题并保留先后", () => {
+  const answers = [
+    ...Array.from({ length: 20 }, (_, index) => ({ topic: "阅读", correct: index < 15 })),
+    ...Array.from({ length: 5 }, () => ({ topic: "阅读", correct: true })),
+    ...Array.from({ length: 4 }, () => ({ topic: "听力", correct: true })),
+  ];
+  assert.deepEqual(summarizeTopicProgress(answers), [
+    {
+      topic: "阅读",
+      count: 20,
+      correct: 15,
+      recent: [...Array(10).fill(true), ...Array(5).fill(false), ...Array(5).fill(true)],
+    },
+    { topic: "听力", count: 4, correct: 4, recent: [true, true, true, true] },
+  ]);
 });

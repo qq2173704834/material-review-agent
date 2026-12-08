@@ -18,6 +18,7 @@ import { preparationResources } from "./preparation-store";
 import { learningEntry } from "./learning-store";
 import { platformDb, consumeRate } from "./platform-db";
 import { generateModelJson, getAiMode } from "./model-client";
+import { summarizeTopicProgress } from "@/domain/practice-progress";
 
 const sourceId = z.string().regex(/^[a-f0-9-]{32,36}$/);
 const inputSchema = z
@@ -494,20 +495,15 @@ export function practiceHistory(
       .map((row) => row.item_id),
   );
   const mistakes: PracticeMistake[] = [],
-    topics = new Map<string, TopicProgress>();
-  for (const row of rows) {
+    topicAnswers: { topic: string; correct: boolean }[] = [];
+  // Rows arrive newest first. Walk them oldest first before taking each topic's latest 20.
+  for (const row of [...rows].reverse()) {
     const questions: SavedQuestion[] = JSON.parse(row.questions),
       grades: PracticeGrade[] = JSON.parse(row.grades!),
       responses: string[][] = JSON.parse(row.responses!);
-    for (const [index, q] of Array.from(questions.entries()).reverse()) {
-      const grade = grades[index]!,
-        topic = topics.get(q.topic) || { topic: q.topic, count: 0, correct: 0, recent: [] };
-      if (topic.count < 20) {
-        topic.count++;
-        topic.recent.unshift(grade.correct);
-        topic.correct += Number(grade.correct);
-        topics.set(q.topic, topic);
-      }
+    for (const [index, q] of questions.entries()) {
+      const grade = grades[index]!;
+      topicAnswers.push({ topic: q.topic, correct: grade.correct });
       if (!grade.correct)
         mistakes.push({
           id: q.id,
@@ -543,12 +539,7 @@ export function practiceHistory(
   mistakes.sort((a, b) => b.submittedAt - a.submittedAt);
   return {
     mistakes,
-    topics: [...topics.values()].sort(
-      (a, b) =>
-        Number(a.count < 5) - Number(b.count < 5) ||
-        a.correct / a.count - b.correct / b.count ||
-        a.topic.localeCompare(b.topic),
-    ),
+    topics: summarizeTopicProgress(topicAnswers),
   };
 }
 export function setPracticeMastery(userId: string, input: unknown): void {
