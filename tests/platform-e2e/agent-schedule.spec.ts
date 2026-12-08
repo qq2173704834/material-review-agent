@@ -2,6 +2,12 @@ import { test, expect } from "@playwright/test";
 import type { AssistantAnswer } from "../../src/domain/assistant";
 import type { CampusState } from "../../src/domain/campus";
 import { randomUUID } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+
+const reviewDirectory = resolve("docs/national/review/B4");
+mkdirSync(reviewDirectory, { recursive: true });
+
 test("375px 助手核对通知、按项保存和撤销；旧提案与不同账号不能覆盖日程", async ({
   page,
   browser,
@@ -37,6 +43,16 @@ test("375px 助手核对通知、按项保存和撤销；旧提案与不同账�
     await panel.getByRole("button", { name: "发送", exact: true }).click();
     const wire = await streamed;
     expect(wire.headers()["content-type"]).toContain("text/event-stream");
+    const scheduleCard = panel.getByRole("group", { name: "核对个人日程" });
+    await expect(scheduleCard).toBeVisible();
+    await scheduleCard.screenshot({
+      path: resolve(reviewDirectory, "schedule-card-390.png"),
+    });
+    await page.setViewportSize({ width: 1440, height: 960 });
+    await scheduleCard.screenshot({
+      path: resolve(reviewDirectory, "schedule-card-1440.png"),
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
     const frames = (await wire.text())
       .trim()
       .split("\n\n")
@@ -86,13 +102,25 @@ test("375px 助手核对通知、按项保存和撤销；旧提案与不同账�
       ).json();
     const first = await ask(question),
       second = await ask(question);
+    const firstConfirmation = await page.request.post("/api/assistant/confirm?kind=schedule", {
+      data: {
+        ...first.scheduleCard,
+        selected: [1],
+        conversationId: first.conversationId,
+        cardType: "schedule",
+      },
+    });
+    expect(firstConfirmation.ok(), await firstConfirmation.text()).toBeTruthy();
+    const firstHistory = await (
+      await page.request.get("/api/assistant?conversation=" + first.conversationId)
+    ).json();
     expect(
-      (
-        await page.request.post("/api/assistant/confirm?kind=schedule", {
-          data: { ...first.scheduleCard, selected: [1] },
-        })
-      ).ok(),
-    ).toBeTruthy();
+      firstHistory.messages.find(
+        (message: { payload: { scheduleCard?: { schedule: { id: string } } } }) =>
+          message.payload.scheduleCard?.schedule.id === first.scheduleCard?.schedule.id,
+      )?.payload.cardState.status,
+    ).toBe("confirmed");
+    expect(firstHistory.messages.at(-1).payload.answer).toContain("已保存");
     expect(
       (
         await page.request.post("/api/assistant/confirm?kind=schedule", {
@@ -101,8 +129,77 @@ test("375px 助手核对通知、按项保存和撤销；旧提案与不同账�
       ).ok(),
     ).toBeFalsy();
     expect((await ask("查看我的日程")).scheduleCard).toBeUndefined();
+    const moveDate = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 10);
+    const campus = await current();
+    const eventId = randomUUID();
+    expect(
+      (
+        await page.request.post("/api/campus", {
+          data: {
+            action: "save",
+            expectedRevision: campus.revision,
+            events: [
+              {
+                id: eventId,
+                title: "听力精听",
+                kind: "其他",
+                start: `${moveDate}T19:00`,
+                end: `${moveDate}T20:00`,
+                sourceUrl: "",
+                sourceId: "",
+              },
+            ],
+          },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    const moveAnswer = await ask("请把听力精听挪一下");
+    expect(moveAnswer.scheduleCard?.schedule.move?.slots.length).toBeGreaterThan(0);
+    const moveTo = moveAnswer.scheduleCard!.schedule.move!.slots[0]!;
+    expect(
+      (
+        await page.request.post("/api/assistant/confirm?kind=schedule", {
+          data: {
+            ...moveAnswer.scheduleCard,
+            selected: [0],
+            moveTo,
+            conversationId: moveAnswer.conversationId,
+            cardType: "schedule",
+          },
+        })
+      ).ok(),
+    ).toBeTruthy();
+    expect((await current()).events.find((event) => event.id === eventId)?.start).toBe(
+      moveTo.start,
+    );
     const practice = await ask("关于阅读的练习题，练 3 题");
     expect(practice.actionLink?.href).toContain("count=3");
+    expect(practice.practiceCard?.items.length).toBeGreaterThan(0);
+    expect(practice.practiceCard?.items[0]).not.toHaveProperty("answers");
+    expect(practice.practiceCard?.items[0]).not.toHaveProperty("quote");
+    const practiceItem = practice.practiceCard!.items[0]!;
+    const practiceAnswer = await page.request.post("/api/practice?action=answer", {
+      data: {
+        id: practice.practiceCard!.sessionId,
+        itemId: practiceItem.id,
+        response: ["合成错答"],
+        conversationId: practice.conversationId,
+      },
+    });
+    expect(practiceAnswer.ok()).toBeTruthy();
+    expect((await practiceAnswer.json()).grade.correct).toBeFalsy();
+    const practiceHistory = await (
+      await page.request.get("/api/assistant?conversation=" + practice.conversationId)
+    ).json();
+    expect(
+      practiceHistory.messages.find(
+        (message: { payload: { resultCards?: Array<{ type: string; id: string }> } }) =>
+          message.payload.resultCards?.some(
+            (card) => card.type === "practice" && card.id === practice.practiceCard?.id,
+          ),
+      )?.payload.cardState.answers[practiceItem.id].response,
+    ).toEqual(["合成错答"]);
+    expect(practiceHistory.messages.at(-1).payload.answer).toContain("解析已显示");
     expect((await ask("报名前检查材料")).actionLink?.href).toContain("view=materials");
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),

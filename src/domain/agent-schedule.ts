@@ -22,6 +22,22 @@ export const scheduleProposalSchema = z.strictObject({
     )
     .min(1)
     .max(7),
+  move: z
+    .strictObject({
+      itemIndex: z.number().int().min(0).max(6),
+      weekStart: z.string().regex(/^\d{4}-\d{2}-\d{2}$/u),
+      slots: z.array(z.strictObject({ start: campusDateSchema, end: campusDateSchema })).max(21),
+      conflicts: z
+        .array(
+          z.strictObject({
+            start: campusDateSchema,
+            end: campusDateSchema,
+            title: z.string().max(160),
+          }),
+        )
+        .max(21),
+    })
+    .optional(),
 });
 export type ScheduleProposal = z.infer<typeof scheduleProposalSchema>;
 export interface ScheduleCard {

@@ -1,11 +1,7 @@
 "use client";
-import dynamic from "next/dynamic";
 import { StudyImageInput } from "./study-image-input";
 import { ContentFeedback } from "@/components/content-feedback";
-const AgentScheduleCard = dynamic(() =>
-  import("./agent-schedule-card").then((m) => m.AgentScheduleCard),
-);
-const AgentPlanCard = dynamic(() => import("./agent-plan-card").then((m) => m.AgentPlanCard));
+import { AgentResultCardView } from "./agent-result-card-view";
 import { AssistantMascot } from "@/components/assistant-mascot";
 import { readAssistantStream } from "@/lib/assistant-stream";
 import type { AgentStep } from "@/domain/agent-plan";
@@ -16,6 +12,7 @@ import type { ExamCategoryId } from "@/domain/exam-catalog";
 import { usePathname } from "next/navigation";
 import type { ReactElement } from "react";
 import type { AssistantAnswer, AssistantSafetyChecks } from "@/domain/assistant";
+import type { AgentCardState } from "@/domain/agent-result-card";
 interface State {
   mode: string;
   policy: { enabled: boolean; hourlyLimit: number };
@@ -29,7 +26,14 @@ interface State {
   };
   conversations: Array<{ id: string; title: string }>;
   goals: Array<{ id: string; category: string; edition: string }>;
-  messages: Array<{ role: string; payload: { question?: string } & Partial<AssistantAnswer> }>;
+  messages: Array<{
+    role: string;
+    payload: {
+      question?: string;
+      cardState?: AgentCardState;
+      cardEvent?: { text: string };
+    } & Partial<AssistantAnswer>;
+  }>;
 }
 export function ExamAssistantWidget(): ReactElement | null {
   const pathname = usePathname();
@@ -387,9 +391,17 @@ function AssistantPanel(): ReactElement {
                 <div className="space-y-4" aria-live="polite">
                   {state?.messages.map((message, index) => (
                     <article key={index} className="rounded border p-3 text-sm">
-                      <strong>{message.role === "user" ? "你" : "助手"}</strong>
+                      <strong>
+                        {message.payload.cardEvent
+                          ? "卡片操作"
+                          : message.role === "user"
+                            ? "你"
+                            : "助手"}
+                      </strong>
                       <p className="whitespace-pre-wrap">
-                        {message.payload.question ?? message.payload.answer}
+                        {message.payload.cardEvent?.text ??
+                          message.payload.question ??
+                          message.payload.answer}
                       </p>
                       {message.payload.agentSteps && (
                         <details className="my-2">
@@ -424,18 +436,39 @@ function AssistantPanel(): ReactElement {
                         (message.payload.planCard || message.payload.scheduleCard) && (
                           <p className="mt-2 text-xs">本次会话未保存，刷新页面后请重新生成提案。</p>
                         )}
-                      {message.payload.scheduleCard && (
-                        <AgentScheduleCard
-                          key={message.payload.scheduleCard.schedule.id}
-                          card={message.payload.scheduleCard}
+                      {(
+                        message.payload.resultCards ?? [
+                          ...(message.payload.scheduleCard
+                            ? [
+                                {
+                                  type: "schedule" as const,
+                                  id: message.payload.scheduleCard.schedule.id,
+                                  card: message.payload.scheduleCard,
+                                },
+                              ]
+                            : []),
+                          ...(message.payload.planCard
+                            ? [
+                                {
+                                  type: "plan" as const,
+                                  id: message.payload.planCard.plan.id,
+                                  card: message.payload.planCard,
+                                },
+                              ]
+                            : []),
+                        ]
+                      ).map((card) => (
+                        <AgentResultCardView
+                          key={card.id}
+                          card={card}
+                          cardState={message.payload.cardState}
+                          conversationId={message.payload.conversationId}
+                          onAction={() => {
+                            if (message.payload.conversationId)
+                              void load(message.payload.conversationId);
+                          }}
                         />
-                      )}
-                      {message.payload.planCard && (
-                        <AgentPlanCard
-                          key={message.payload.planCard.plan.id}
-                          card={message.payload.planCard}
-                        />
-                      )}
+                      ))}
                       {message.payload.warning && (
                         <p className="mt-2 text-xs">{message.payload.warning}</p>
                       )}

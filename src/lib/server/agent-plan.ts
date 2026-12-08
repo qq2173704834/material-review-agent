@@ -12,6 +12,8 @@ import { campusEventSchema, type CampusEvent } from "@/domain/campus";
 import { studentGoal } from "./student-goals";
 import { adoptProposedTasks } from "./preparation-store";
 import { platformDb } from "./platform-db";
+import { personalSchedule } from "./personal-schedule";
+import { checkScheduleConflicts } from "@/lib/schedule";
 
 // Process-local previews expire across restarts. The confirmation receipt and task adoption commit together.
 const keyState = globalThis as typeof globalThis & { agentPlanKey?: Buffer };
@@ -33,6 +35,7 @@ const scheduleConfirmSchema = z.strictObject({
   schedule: scheduleProposalSchema,
   signature: z.string().regex(/^[a-f0-9]{64}$/),
   selected: z.array(z.number().int().min(0).max(6)).min(1).max(7),
+  moveTo: z.strictObject({ start: z.string(), end: z.string() }).optional(),
 });
 function scheduleReceiptDb(): ReturnType<typeof platformDb> {
   const db = platformDb();
@@ -46,7 +49,7 @@ interface ScheduleChange {
   after: CampusEvent;
 }
 export function confirmAgentSchedule(userId: string, input: unknown): void {
-  const { schedule, signature, selected } = scheduleConfirmSchema.parse(input);
+  const { schedule, signature, selected, moveTo } = scheduleConfirmSchema.parse(input);
   if (!timingSafeEqual(sign(userId, schedule), Buffer.from(signature, "hex")))
     throw new Error("提案已失效，请重新生成。");
   const db = scheduleReceiptDb();
@@ -70,6 +73,27 @@ export function confirmAgentSchedule(userId: string, input: unknown): void {
       if (!item) throw new Error("请核对所选事项。");
       const before = current.events.find((e) => e.id === item.eventId) ?? null;
       if (!!before !== !!item.previousTitle) throw new Error("日程已有变化。");
+      let start = item.start;
+      let end = item.end;
+      if (schedule.move?.itemIndex === index) {
+        if (
+          !moveTo ||
+          !schedule.move.slots.some(
+            (slot) => slot.start === moveTo.start && slot.end === moveTo.end,
+          )
+        )
+          throw new Error("请选择本周显示的空闲时段。");
+        if (!before || before.sourceId) throw new Error("只能移动个人日程事项。");
+        if (
+          checkScheduleConflicts(
+            { start: moveTo.start, end: moveTo.end },
+            personalSchedule(userId).filter((node) => node.event?.id !== before.id),
+          ).length
+        )
+          throw new Error("所选时段已与其他安排冲突，请重新选择。");
+        start = moveTo.start;
+        end = moveTo.end;
+      }
       changes.push({
         before,
         after: campusEventSchema.parse({
@@ -77,8 +101,8 @@ export function confirmAgentSchedule(userId: string, input: unknown): void {
           id: item.eventId,
           title: item.title,
           kind: item.kind,
-          start: item.start,
-          end: item.end,
+          start,
+          end,
         }),
       });
     }
