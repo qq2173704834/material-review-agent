@@ -42,7 +42,9 @@ try {
       db.prepare(
         "INSERT INTO accounts(id,username,nickname,password_hash,created_at,role) VALUES(?,?,?, ?,?,'user')",
       ).run(id, username, "评审体验", hash, new Date().toISOString());
-      db.prepare("INSERT INTO national_samples VALUES(?,'reviewer')").run(id);
+      db.prepare(
+        "INSERT INTO national_samples(user_id,kind,expires_at) VALUES(?,'reviewer',NULL)",
+      ).run(id);
     } else {
       db.prepare("UPDATE accounts SET password_hash=? WHERE id=?").run(hash, id);
       db.prepare("DELETE FROM sessions WHERE user_id=?").run(id);

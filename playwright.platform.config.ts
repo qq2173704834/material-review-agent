@@ -14,7 +14,7 @@ export default defineConfig({
       AI_MODE: "mock",
       AI_API_KEY: "",
       REVIEW_AUTH_MODE: "accounts",
-      REVIEW_DATA_DIR: ".local-data/platform-e2e",
+      REVIEW_DATA_DIR: process.env.REVIEW_DATA_DIR ?? ".local-data/platform-e2e",
       RAG_MODEL_DIR: ".local-data/models/bge-small-zh-v1.5",
       EXAM_SCHEDULER: "on",
       NEXT_TELEMETRY_DISABLED: "1",

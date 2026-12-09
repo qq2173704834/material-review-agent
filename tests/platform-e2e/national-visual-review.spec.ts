@@ -3,7 +3,7 @@ import { mkdir } from "node:fs/promises";
 
 test("B7关键页面三种宽度截图与溢出检查", async ({ page }) => {
   await page.goto("/login");
-  await page.getByRole("button", { name: "一键体验六级备考示例" }).click();
+  await page.getByRole("button", { name: "直接体验（无需注册）" }).click();
   await expect(page.getByRole("heading", { name: "我的考试进度" })).toBeVisible();
   await page.addStyleTag({
     content:

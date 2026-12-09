@@ -1,4 +1,10 @@
-import { createSample, sampleKind, seedSample } from "@/lib/server/sample-account";
+import {
+  createSample,
+  expireSampleAccounts,
+  sampleKind,
+  seedSample,
+  SAMPLE_SESSION_SECONDS,
+} from "@/lib/server/sample-account";
 import { requestOrigin } from "@/lib/public-origin";
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -45,14 +51,19 @@ const password = z
 function json(body: unknown, status = 200): NextResponse {
   return NextResponse.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
-function sessionResponse(body: unknown, token: string, request: Request): NextResponse {
+function sessionResponse(
+  body: unknown,
+  token: string,
+  request: Request,
+  maxAge = SESSION_SECONDS,
+): NextResponse {
   const response = json(body);
   response.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     secure: new URL(requestOrigin(request)).protocol === "https:",
     path: "/",
-    maxAge: token ? SESSION_SECONDS : 0,
+    maxAge: token ? maxAge : 0,
   });
   return response;
 }
@@ -62,6 +73,7 @@ export async function GET(
 ): Promise<NextResponse> {
   const { action } = await context.params;
   if (!["me", "delete"].includes(action)) return json({ error: "没有此账号操作。" }, 404);
+  await expireSampleAccounts().catch(() => 0);
   const account = sessionAccount(request);
   if (!account) return json({ error: "请先登录。" }, 401);
   if (action === "delete") {
@@ -95,13 +107,20 @@ export async function POST(
     if (action === "sample" || action === "reset-sample") {
       if (!consumeRate("sample-create", 12, 60000))
         return json({ error: "示例请求较多，请稍后重试。" }, 429);
+      await expireSampleAccounts();
       if (action === "reset-sample") {
         const account = sessionAccount(request);
         if (!account || !sampleKind(account.id)) return json({ error: "请选择示例账号。" }, 403);
         await seedSample(account.id);
         return json({ ok: true });
       }
-      return sessionResponse({ ok: true }, createSession(await createSample()), request);
+      const sample = await createSample();
+      return sessionResponse(
+        { ok: true, expiresAt: sample.expiresAt },
+        createSession(sample.userId, SAMPLE_SESSION_SECONDS),
+        request,
+        SAMPLE_SESSION_SECONDS,
+      );
     }
     if (action === "logout") {
       revokeSession(request);

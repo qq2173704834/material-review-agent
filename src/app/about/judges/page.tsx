@@ -136,11 +136,8 @@ export default async function JudgesPage(): Promise<ReactElement> {
             考试与学习
           </Link>
           <span className="text-sm text-[#5E5878]">国赛评审导览</span>
-          <Link
-            href="/login"
-            className="ml-auto rounded-xl bg-[#6D4FD8] px-4 py-2.5 text-sm font-semibold text-white"
-          >
-            登录体验
+          <Link href="/login" className="ml-auto px-3 py-2 text-sm font-medium text-[#4B32A8]">
+            登录
           </Link>
         </header>
 
@@ -151,16 +148,8 @@ export default async function JudgesPage(): Promise<ReactElement> {
             导览页公开可看。登录后可使用示例账号体验，示例数据与个人账号分开保存。
           </p>
           <div className="mt-5">
-            {process.env.AI_MODE === "live" ? (
-              <Link
-                href="/login"
-                className="inline-flex min-h-11 items-center rounded-xl bg-white px-4 font-semibold text-[#4B32A8]"
-              >
-                登录体验
-              </Link>
-            ) : (
-              <SampleButton redirectTo="/" />
-            )}
+            <SampleButton redirectTo="/" label="直接体验（无需注册）" variant="primary" />
+            <p className="mt-2 text-xs text-[#D9D0F7]">示例数据独立保存，24 小时后失效</p>
           </div>
         </section>
 

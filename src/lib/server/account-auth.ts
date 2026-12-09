@@ -95,14 +95,14 @@ export async function registerAccount(
  * 返回写入客户端的随机会话令牌，数据库仅保存其摘要和过期时间。
  * 创建时清理过期会话，并将该账号保留的会话数限制为最近 20 条。
  */
-export function createSession(userId: string): string {
+export function createSession(userId: string, lifetimeSeconds = SESSION_SECONDS): string {
   const token = randomBytes(32).toString("hex");
   const db = platformDb();
   db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(Date.now());
   db.prepare("INSERT INTO sessions(digest,user_id,expires_at,created_at) VALUES (?,?,?,?)").run(
     digest(token),
     userId,
-    Date.now() + SESSION_SECONDS * 1000,
+    Date.now() + lifetimeSeconds * 1000,
     Date.now(),
   );
   db.prepare(

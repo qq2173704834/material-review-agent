@@ -4,19 +4,26 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import type { StudentGoal } from "@/domain/student-goal";
 
-export function GoalMaterialAction({ goal }: { goal: StudentGoal }): ReactElement {
+export function GoalMaterialAction({
+  goal,
+  prominent = true,
+}: {
+  goal: StudentGoal;
+  prominent?: boolean;
+}): ReactElement {
+  const buttonClass = prominent ? "button-primary" : "button-secondary";
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   if (goal.taskId)
     return (
-      <Link className="button-primary min-h-11" href={"/tasks/" + goal.taskId}>
+      <Link className={buttonClass + " min-h-11"} href={"/tasks/" + goal.taskId}>
         报名前检查材料
       </Link>
     );
   if (!goal.noticeId || goal.state !== "active")
     return (
-      <Link className="button-secondary min-h-11" href={"/me/goals/" + goal.id}>
+      <Link className={buttonClass + " min-h-11"} href={"/me/goals/" + goal.id}>
         查看目标与关联公告
       </Link>
     );
@@ -41,7 +48,7 @@ export function GoalMaterialAction({ goal }: { goal: StudentGoal }): ReactElemen
   }
   return (
     <div>
-      <button className="button-primary min-h-11" disabled={busy} onClick={() => void open()}>
+      <button className={buttonClass + " min-h-11"} disabled={busy} onClick={() => void open()}>
         {busy ? "正在打开…" : "报名前检查材料"}
       </button>
       {error && <p role="alert">{error}</p>}

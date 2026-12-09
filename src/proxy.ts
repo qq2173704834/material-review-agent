@@ -21,6 +21,7 @@ export function proxy(request: NextRequest): NextResponse {
     if (
       !legacy &&
       (path === "/welcome" ||
+        path === "/" ||
         path === "/login" ||
         path === "/about/judges" ||
         path === "/national-evaluation" ||

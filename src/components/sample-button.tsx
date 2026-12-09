@@ -4,9 +4,13 @@ import { useState, type ReactElement } from "react";
 export function SampleButton({
   reset = false,
   redirectTo = "/",
+  label = "直接体验（无需注册）",
+  variant = "secondary",
 }: {
   reset?: boolean;
   redirectTo?: string;
+  label?: string;
+  variant?: "primary" | "secondary";
 }): ReactElement {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
@@ -14,7 +18,7 @@ export function SampleButton({
   return (
     <div>
       <button
-        className="button-secondary min-h-11"
+        className={`${reset ? "button-secondary" : variant === "primary" ? "button-primary" : "button-secondary"} min-h-11`}
         disabled={busy}
         onClick={async () => {
           if (reset && !window.confirm("将此示例账号的目标和练习恢复为初始数据？")) return;
@@ -34,7 +38,7 @@ export function SampleButton({
           }
         }}
       >
-        {busy ? "正在准备…" : reset ? "重置示例数据" : "一键体验六级备考示例"}
+        {busy ? "正在准备…" : reset ? "重置示例数据" : label}
       </button>
       {error && <p role="alert">{error}</p>}
     </div>

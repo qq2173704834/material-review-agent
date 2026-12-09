@@ -11,21 +11,75 @@ import { goalInputSchema } from "@/domain/student-goal";
 import { scheduleDate } from "@/lib/schedule";
 import { mutatePreparation } from "./preparation-store";
 import { seedSamplePractice } from "./practice-store";
-import { getAiMode } from "./model-client";
 import { getReviewStore } from "./review-store";
 import { parseMaterial } from "./material-parser";
+
+export const SAMPLE_SESSION_SECONDS = 24 * 60 * 60;
 
 function sampleDb(): ReturnType<typeof platformDb> {
   const db = platformDb();
   db.exec(
-    "CREATE TABLE IF NOT EXISTS national_samples(user_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,kind TEXT NOT NULL)",
+    "CREATE TABLE IF NOT EXISTS national_samples(user_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,kind TEXT NOT NULL,expires_at INTEGER)",
   );
+  const columns = db.pragma("table_info(national_samples)") as Array<{ name: string }>;
+  if (!columns.some((column) => column.name === "expires_at"))
+    db.exec("ALTER TABLE national_samples ADD COLUMN expires_at INTEGER");
+  db.exec(
+    "CREATE INDEX IF NOT EXISTS national_samples_expiry ON national_samples(kind,expires_at)",
+  );
+  const unstamped = db
+    .prepare<[], { userId: string; created_at: string }>(
+      "SELECT s.user_id AS userId,a.created_at FROM national_samples s JOIN accounts a ON a.id=s.user_id WHERE s.kind='guest' AND s.expires_at IS NULL",
+    )
+    .all();
+  const setExpiry = db.prepare("UPDATE national_samples SET expires_at=? WHERE user_id=?");
+  for (const row of unstamped) {
+    const createdAt = Date.parse(row.created_at);
+    setExpiry.run(
+      Number.isFinite(createdAt) ? createdAt + SAMPLE_SESSION_SECONDS * 1000 : Date.now(),
+      row.userId,
+    );
+  }
   return db;
 }
 export function sampleKind(id: string): string | undefined {
   return sampleDb()
-    .prepare<[string], { kind: string }>("SELECT kind FROM national_samples WHERE user_id=?")
-    .get(id)?.kind;
+    .prepare<[string, number], { kind: string }>(
+      "SELECT kind FROM national_samples WHERE user_id=? AND (kind!='guest' OR expires_at>?)",
+    )
+    .get(id, Date.now())?.kind;
+}
+export async function expireSampleAccounts(now = Date.now(), maximum = 50): Promise<number> {
+  const db = sampleDb();
+  const expired = db
+    .prepare<[number, number], { userId: string }>(
+      "SELECT user_id AS userId FROM national_samples WHERE kind='guest' AND expires_at<=? ORDER BY expires_at LIMIT ?",
+    )
+    .all(now, maximum);
+  const store = getReviewStore();
+  let removed = 0;
+  for (const { userId } of expired) {
+    const disabled = db
+      .prepare<[string, string, number], never>(
+        "UPDATE accounts SET disabled=2 WHERE id=? AND disabled=0 AND EXISTS(SELECT 1 FROM national_samples WHERE user_id=? AND kind='guest' AND expires_at<=?)",
+      )
+      .run(userId, userId, now);
+    if (!disabled.changes) continue;
+    db.prepare("DELETE FROM sessions WHERE user_id=?").run(userId);
+    const ownedTasks = store
+      .listTasks()
+      .filter((task) => store.taskOwner(task.id) === userId)
+      .map((task) => task.id);
+    for (const taskId of ownedTasks) {
+      await rm(join(platformDirectory(), "materials", taskId), {
+        recursive: true,
+        force: true,
+      });
+      store.deleteTask(taskId);
+    }
+    removed += db.prepare("DELETE FROM accounts WHERE id=? AND disabled=2").run(userId).changes;
+  }
+  return removed;
 }
 export async function seedSample(userId: string): Promise<void> {
   // 示例内容均在本地构造，初始化评审账号无需模型调用。
@@ -186,17 +240,20 @@ export async function seedSample(userId: string): Promise<void> {
       });
     }
 }
-export async function createSample(): Promise<string> {
-  if (getAiMode() !== "mock") throw new Error("此环境的示例体验未开启。");
+export async function createSample(): Promise<{ userId: string; expiresAt: number }> {
+  await expireSampleAccounts();
+  const expiresAt = Date.now() + SAMPLE_SESSION_SECONDS * 1000;
   const { account } = await registerAccount(
     "sample_" + randomUUID().replaceAll("-", "").slice(0, 16),
     randomBytes(32).toString("hex"),
     "六级备考示例",
   );
-  sampleDb().prepare("INSERT INTO national_samples VALUES(?,'guest')").run(account.id);
+  sampleDb()
+    .prepare("INSERT INTO national_samples(user_id,kind,expires_at) VALUES(?,'guest',?)")
+    .run(account.id, expiresAt);
   try {
     await seedSample(account.id);
-    return account.id;
+    return { userId: account.id, expiresAt };
   } catch (error) {
     platformDb().prepare("DELETE FROM accounts WHERE id=?").run(account.id);
     throw error;

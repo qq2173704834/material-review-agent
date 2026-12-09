@@ -18,7 +18,20 @@ import { PreparationVoyage } from "./preparation-voyage";
 import { AssistantStartup } from "./assistant-startup";
 export async function HomeProgress({ now }: { now: number }): Promise<ReactElement | null> {
   const account = sessionAccount(new Request("http://local", { headers: await headers() }));
-  if (!account) return null;
+  if (!account)
+    return (
+      <section className="home-hero min-h-[calc(100vh-8rem)]">
+        <div className="home-hero-copy">
+          <p className="text-sm font-medium text-primary">大学生 AI 备考中心</p>
+          <h1 className="mt-2 font-semibold tracking-tight">从一条备考航线开始</h1>
+          <p className="my-4 max-w-xl text-muted-foreground">
+            设定考试目标，安排学习计划，再通过练习和长难句拆解持续调整。
+          </p>
+          <SampleButton variant="primary" />
+          <p className="mt-2 text-xs text-muted-foreground">无需注册 · 示例数据独立保存 24 小时</p>
+        </div>
+      </section>
+    );
   const goal = studentGoals(account.id).find((g) => g.state === "active");
   const today = scheduleDate(new Date(now).toISOString());
   const weekday = (new Date(today).getUTCDay() + 6) % 7;
@@ -53,8 +66,8 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
       <AssistantStartup />
       <section className="home-hero">
         <div className="home-hero-copy">
-          {sampleKind(account.id) && <SampleButton reset />}
           <h1 className="font-semibold tracking-tight">我的考试进度</h1>
+          {sampleKind(account.id) && <SampleButton reset />}
           {goal ? (
             <>
               <h2 className="my-3 text-2xl">{CATEGORY_LABELS[goal.category]}</h2>
@@ -91,7 +104,9 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
                 <Link className="button-secondary min-h-11" href={"/practice?goal=" + goal.id}>
                   练 5 题
                 </Link>
-                <GoalMaterialAction goal={goal} />
+                <Link className="button-secondary min-h-11" href="/learn/sentence">
+                  长难句拆解
+                </Link>
               </div>
               <Link
                 className="mt-3 inline-flex min-h-11 items-center underline"
@@ -99,6 +114,9 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
               >
                 查看完整备考航线 →
               </Link>
+              <div className="mt-2">
+                <GoalMaterialAction goal={goal} prominent={false} />
+              </div>
             </>
           ) : (
             <>
@@ -109,7 +127,7 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
               <Link className="button-primary min-h-11" href="/welcome">
                 完成首次设置
               </Link>
-              {process.env.AI_MODE !== "live" && <SampleButton />}
+              <SampleButton variant="primary" />
             </>
           )}
         </div>
@@ -121,7 +139,8 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
           tasks={preparation.tasks}
           topics={allTopics}
           reviewDueCount={
-            studyHistory?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now).length ?? 0
+            studyHistory?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now)
+              .length ?? 0
           }
           today={today}
           events={personalSchedule(account.id)

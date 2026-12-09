@@ -10,8 +10,11 @@ export default function Page(): ReactElement {
       <div className="whale-hero">
         <AssistantMascot />
       </div>
+      <div className="mb-6 text-center">
+        <SampleButton variant="primary" />
+        <p className="mt-2 text-xs text-muted-foreground">示例进度独立保存，24 小时后失效</p>
+      </div>
       <AccountForm mode="login" />
-      {process.env.AI_MODE !== "live" && <SampleButton />}
       <p className="mt-6 text-center text-sm text-muted-foreground">
         <Link className="underline underline-offset-4" href="/about/judges">
           国赛评审导览

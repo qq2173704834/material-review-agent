@@ -22,7 +22,7 @@ test("NAT-27 六个页面桌面与手机截图", async ({ page }) => {
       ["exams", "/exams"],
       ["learn", "/learn"],
       ["judges", "/about/judges"],
-    ]) {
+    ] as const) {
       await page.goto(route);
       await page.waitForLoadState("networkidle");
       await page.screenshot({ path: resolve(output, `${name}-${width}.png`), fullPage: true });
