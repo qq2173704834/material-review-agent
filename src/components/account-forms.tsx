@@ -63,7 +63,17 @@ export function AccountForm({
       }
       if (mode === "login") {
         // Authentication changes must discard prefetched anonymous redirects and private route caches.
-        window.location.assign(safeNext(new URLSearchParams(window.location.search).get("next")));
+        const next = safeNext(new URLSearchParams(window.location.search).get("next"));
+        if (next === "/") {
+          const response = await fetch("/api/goals", { cache: "no-store" });
+          const payload = await response.json();
+          if (response.ok && Array.isArray(payload.goals) && payload.goals.length === 0) {
+            // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- Clear authenticated route caches after the first sign-in.
+            window.location.assign("/welcome");
+            return;
+          }
+        }
+        window.location.assign(next);
         return;
       }
       if (["logout", "logout-all", "delete"].includes(action)) {

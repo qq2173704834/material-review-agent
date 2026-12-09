@@ -15,6 +15,7 @@ import { scheduleDate } from "@/lib/schedule";
 import { GoalMaterialAction } from "./goal-material-action";
 import { OpenStudyAssistant } from "./open-study-assistant";
 import { PreparationVoyage } from "./preparation-voyage";
+import { AssistantStartup } from "./assistant-startup";
 export async function HomeProgress({ now }: { now: number }): Promise<ReactElement | null> {
   const account = sessionAccount(new Request("http://local", { headers: await headers() }));
   if (!account) return null;
@@ -40,8 +41,15 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
         )
         .sort((a, b) => a.value.localeCompare(b.value))[0]
     : undefined;
+  const countdown = next ? countdownLabel(next.value, now) : "时间待公布";
+  const remainingDays = next
+    ? Math.max(0, Math.ceil((Date.parse(scheduleDate(next.value)) - Date.parse(today)) / 86400000))
+    : null;
+  const ringOffset =
+    remainingDays === null ? 188 : 188 - (Math.max(0, 30 - remainingDays) / 30) * 188;
   return (
     <>
+      <AssistantStartup />
       <section className="home-hero">
         <div className="home-hero-copy">
           {sampleKind(account.id) && <SampleButton reset />}
@@ -49,11 +57,30 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
           {goal ? (
             <>
               <h2 className="my-3 text-2xl">{CATEGORY_LABELS[goal.category]}</h2>
-              <p>
-                {next
-                  ? next.label + " · " + countdownLabel(next.value, now)
-                  : "尚无已公布的下一项截止时间"}
-              </p>
+              <div className="home-deadline">
+                <div
+                  className="home-deadline-ring"
+                  aria-label={`${next?.label ?? "下一个截止"}：${countdown}`}
+                >
+                  <svg viewBox="0 0 72 72" aria-hidden="true">
+                    <circle className="home-deadline-track" cx="36" cy="36" r="30" />
+                    <circle
+                      className="home-deadline-progress"
+                      cx="36"
+                      cy="36"
+                      r="30"
+                      strokeDasharray="188"
+                      strokeDashoffset={ringOffset}
+                    />
+                  </svg>
+                  <span>{remainingDays === null ? "—" : remainingDays}</span>
+                  <small>{remainingDays === null ? "待定" : "天"}</small>
+                </div>
+                <div>
+                  <p className="text-sm text-muted-foreground">{next?.label ?? "下一项截止"}</p>
+                  <p className="mt-1 text-xl font-semibold">{countdown}</p>
+                </div>
+              </div>
               <p className="my-3">
                 本周完成 {tasks.filter((t) => t.doneOn).length} / {tasks.length} 项 ·{" "}
                 {weak ? "优先复习 " + weak.topic : "暂无足够的薄弱项记录"}
@@ -78,8 +105,8 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
                 <AssistantMascot />
               </div>
               <p className="my-4">选择你想参加的考试，就可以查看日程、练习和报名材料。</p>
-              <Link className="button-primary min-h-11" href="/me#goals">
-                建立第一个考试目标
+              <Link className="button-primary min-h-11" href="/welcome">
+                完成首次设置
               </Link>
               {process.env.AI_MODE !== "live" && <SampleButton />}
             </>

@@ -72,6 +72,8 @@ test("BUG-025 同名昵称不混淆登录账号，目标与反馈按会话隔离
     await pageA.getByRole("textbox", { name: /^用户名/ }).fill(bob);
     await pageA.getByLabel("密码", { exact: true }).fill(password);
     await pageA.getByRole("button", { name: "登录", exact: true }).click();
+    await expect(pageA).toHaveURL(/\/welcome$/);
+    await pageA.getByRole("button", { name: "先跳过" }).click();
     await expect(pageA).toHaveURL(/\/$/);
     await pageA.getByRole("link", { name: "我的备考", exact: true }).click();
     await expect(pageA.getByLabel("当前账号")).toContainText(bob);

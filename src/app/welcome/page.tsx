@@ -1,21 +1,15 @@
+import { WelcomeFlow } from "@/components/welcome-flow";
+import { sessionAccount } from "@/lib/server/account-auth";
+import { studentGoals } from "@/lib/server/student-goals";
+import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import type { ReactElement } from "react";
-import Link from "next/link";
-export default function Page(): ReactElement {
-  return (
-    <main className="mx-auto max-w-3xl space-y-6 px-6 py-20">
-      <h1 className="text-3xl font-semibold">找到考试，准备好每一份材料</h1>
-      <p>
-        为在校学生整理升学、语言、计算机与职业资格等考试信息，追踪官方公告，并在需要时预审报名材料。
-      </p>
-      <p>查找考试、安排学习，并在提交前检查材料缺项、格式与信息一致性。</p>
-      <nav className="flex gap-6">
-        <Link href="/register" className="text-primary underline">
-          注册账号
-        </Link>
-        <Link href="/login" className="text-primary underline">
-          登录
-        </Link>
-      </nav>
-    </main>
-  );
+
+export const dynamic = "force-dynamic";
+
+export default async function Page(): Promise<ReactElement> {
+  const account = sessionAccount(new Request("http://local", { headers: await headers() }));
+  if (!account) redirect("/login?next=%2Fwelcome");
+  if (studentGoals(account.id).some((goal) => goal.state === "active")) redirect("/");
+  return <WelcomeFlow />;
 }
