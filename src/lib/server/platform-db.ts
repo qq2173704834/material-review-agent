@@ -17,7 +17,7 @@ export function platformDb(): Database.Database {
     const existing = state.__examPlatform;
     if (
       existing.directory === directory &&
-      Number(existing.database.pragma("user_version", { simple: true })) === 6
+      Number(existing.database.pragma("user_version", { simple: true })) === 7
     )
       return existing.database;
     existing.database.close();
@@ -28,7 +28,7 @@ export function platformDb(): Database.Database {
   db.pragma("journal_mode = WAL");
   db.pragma("foreign_keys = ON");
   db.pragma("busy_timeout = 5000");
-  if (Number(db.pragma("user_version", { simple: true })) > 6) {
+  if (Number(db.pragma("user_version", { simple: true })) > 7) {
     db.close();
     throw new Error("平台数据库版本高于当前程序，请使用对应程序版本。");
   }
@@ -136,6 +136,11 @@ export function platformDb(): Database.Database {
         response TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL, updated_at TEXT NOT NULL
       );
       CREATE TABLE IF NOT EXISTS portal_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS model_daily_budget (
+      day TEXT PRIMARY KEY, reserved_tokens INTEGER NOT NULL DEFAULT 0,
+      actual_tokens INTEGER NOT NULL DEFAULT 0, call_count INTEGER NOT NULL DEFAULT 0,
+      alerted INTEGER NOT NULL DEFAULT 0, blocked INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS portal_jobs (
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
       goal_id TEXT NOT NULL REFERENCES student_goals(id) ON DELETE CASCADE, task_id TEXT NOT NULL,
@@ -153,7 +158,7 @@ export function platformDb(): Database.Database {
       user_id TEXT PRIMARY KEY REFERENCES accounts(id) ON DELETE CASCADE,
       external_enabled INTEGER NOT NULL DEFAULT 1
     );
-    PRAGMA user_version = 6;
+    PRAGMA user_version = 7;
   `),
   )();
   state.__examPlatform = { directory, database: db };

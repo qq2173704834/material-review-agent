@@ -2,5 +2,7 @@
 APP_PUBLIC_ORIGIN=https://exams.example.com
 REVIEW_AUTH_MODE=accounts
 AI_MODE=mock
+AI_DAILY_TOKEN_BUDGET=100000
+AI_GLOBAL_RPM_LIMIT=60
 # For live mode, add provider/base URL/model/key here locally; never commit them.
 # Docker supplies REVIEW_DATA_DIR, FFMPEG_PATH and FFPROBE_PATH.

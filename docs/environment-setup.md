@@ -53,6 +53,7 @@ OCR语言数据随依赖安装，包括中文简体和英文。Windows x64默认
 | AI_API_KEY                                    | 服务端密钥，保存在忽略的环境文件中；不添加NEXT_PUBLIC_前缀 |
 | AI_TIMEOUT_MS                                 | 单步超时，模板为60000毫秒                                  |
 | AI_MAX_CALLS_PER_REVIEW / AI_MAX_ATTEMPTS     | 审查模型步骤上限与单步尝试上限；模板为12与2                |
+| AI_DAILY_TOKEN_BUDGET / AI_GLOBAL_RPM_LIMIT   | 全站北京时间日 Token 预算（默认100000）与每分钟请求上限（默认60）；达80%写入巡检告警，额度耗尽后自动使用演示模式 |
 | ASSISTANT_ENABLED / ASSISTANT_HOURLY_LIMIT    | 助手开关与每账号每小时提问上限                             |
 | EXAM_SCHEDULER                                | 来源采集调度开关                                           |
 | AUTO_REVIEW_ENABLED / AUTO_REVIEW_DAILY_LIMIT | 自动材料审查开关及每日任务上限，可关闭自动执行             |

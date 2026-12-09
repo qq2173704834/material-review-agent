@@ -27,6 +27,7 @@ import type { ScheduleCard } from "@/domain/agent-schedule";
 import { registeredAgentCardSchema } from "@/domain/agent-result-card";
 import { previewPlan, previewSchedule } from "./agent-plan";
 import { getAiMode, getModelConfiguration } from "./model-client";
+import { finishModelBudget, reserveModelBudget } from "./model-budget";
 
 const TOOL_LIMIT = 8;
 const empty = z.strictObject({});
@@ -712,6 +713,7 @@ export async function planWithStudyAgent(
   } else {
     const config = getModelConfiguration();
     const startedAt = new Date().toISOString();
+    const reservation = reserveModelBudget(input.question, 1200);
     const signal = AbortSignal.timeout(Math.min(60000, config.timeoutMs));
     let requests = 0;
     const provider = createOpenAICompatible({
@@ -738,7 +740,18 @@ export async function planWithStudyAgent(
       maxRetries: 0,
       maxOutputTokens: 1200,
       abortSignal: input.signal ? AbortSignal.any([input.signal, signal]) : signal,
+    }).catch((error: unknown) => {
+      const budget = finishModelBudget(reservation, null);
+      if (budget.alert) console.warn("model_daily_budget_80_percent");
+      throw error;
     });
+    const budgetStatus = finishModelBudget(
+      reservation,
+      result.totalUsage.inputTokens === undefined || result.totalUsage.outputTokens === undefined
+        ? null
+        : result.totalUsage.inputTokens + result.totalUsage.outputTokens,
+    );
+    if (budgetStatus.alert) console.warn("model_daily_budget_80_percent");
     modelCall = {
       operation: "exam_assistant",
       provider: config.provider,

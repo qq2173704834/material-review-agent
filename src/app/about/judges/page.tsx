@@ -251,6 +251,16 @@ export default async function JudgesPage(): Promise<ReactElement> {
                   <dt className="text-[#5E5878]">最近评测</dt>
                   <dd className="text-right">{evaluatedAt}</dd>
                 </div>
+                {status.budget.limit > 0 && (
+                  <div className="flex justify-between gap-3">
+                    <dt className="text-[#5E5878]">今日模型额度</dt>
+                    <dd className="text-right">
+                      {status.budget.exhausted
+                        ? "今日真实模型额度已用完，当前为演示结果"
+                        : `${status.budget.usedTokens.toLocaleString()} / ${status.budget.limit.toLocaleString()} Token`}
+                    </dd>
+                  </div>
+                )}
               </dl>
             </section>
             <section className="rounded-2xl border border-[#E7E2FA] bg-white p-5">

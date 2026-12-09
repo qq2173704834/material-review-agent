@@ -186,6 +186,31 @@ export async function inspectOperations({
     if (summary.modelFailures24Hours >= 3) alerts.push("model_repeated_failure");
     if (summary.modelTokens24Hours > maximumTokens) alerts.push("model_token_budget_exceeded");
     if (summary.modelUsageUnknown24Hours) alerts.push("model_usage_incomplete");
+    const shanghaiDay = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const dailyBudget = platform
+      .prepare(
+        "SELECT reserved_tokens,actual_tokens,call_count,blocked FROM model_daily_budget WHERE day=?",
+      )
+      .get(shanghaiDay);
+    const dailyLimit = Number(process.env.AI_DAILY_TOKEN_BUDGET) || 100000;
+    if (dailyBudget && dailyLimit > 0) {
+      const tokens = dailyBudget.reserved_tokens + dailyBudget.actual_tokens;
+      summary.modelBudget = {
+        day: shanghaiDay,
+        usedTokens: tokens,
+        limit: dailyLimit,
+        percent: Math.min(100, Math.round((tokens / dailyLimit) * 100)),
+        exhausted: Boolean(dailyBudget.blocked) || tokens >= dailyLimit,
+        calls: dailyBudget.call_count,
+      };
+      if (tokens >= dailyLimit * 0.8) alerts.push("model_daily_budget_80_percent");
+      if (summary.modelBudget.exhausted) alerts.push("model_daily_budget_exhausted");
+    }
   } finally {
     platform.close();
     reviews.close();

@@ -17,7 +17,7 @@ function fixture() {
   mkdirSync(source);
   const platform = new Database(resolve(source, "platform.sqlite"));
   platform.exec(
-    "CREATE TABLE accounts(id TEXT PRIMARY KEY); INSERT INTO accounts VALUES('student');CREATE TABLE exam_sources(enabled INTEGER,failures INTEGER);PRAGMA user_version=3;",
+    "CREATE TABLE accounts(id TEXT PRIMARY KEY); INSERT INTO accounts VALUES('student');CREATE TABLE exam_sources(enabled INTEGER,failures INTEGER);CREATE TABLE model_daily_budget(day TEXT PRIMARY KEY,reserved_tokens INTEGER,actual_tokens INTEGER,call_count INTEGER,blocked INTEGER);PRAGMA user_version=7;",
   );
   platform.close();
   const reviews = new Database(resolve(source, "reviews.sqlite"));
@@ -149,6 +149,7 @@ test("BUG-065 HTTPS部署巡检保留Host且拒绝重定向和过大响应", asy
 
 test("REL02 巡检实际生成服务/磁盘/备份/模型/采集告警且不输出正文", async () => {
   const f = fixture(),
+    previousBudget = process.env.AI_DAILY_TOKEN_BUDGET,
     server = createServer((_request, response) => {
       response.writeHead(200, { "Content-Type": "application/json" });
       response.end('{"status":"ok"}');
@@ -158,7 +159,13 @@ test("REL02 巡检实际生成服务/磁盘/备份/模型/采集告警且不输�
   try {
     const platform = new Database(resolve(f.source, "platform.sqlite"));
     platform.exec("INSERT INTO exam_sources VALUES(1,3)");
+    platform
+      .prepare(
+        "INSERT INTO model_daily_budget(day,reserved_tokens,actual_tokens,call_count,blocked) VALUES(?,0,850,4,0)",
+      )
+      .run(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date()));
     platform.close();
+    process.env.AI_DAILY_TOKEN_BUDGET = "1000";
     const ledgerDirectory = resolve(f.source, "operations");
     mkdirSync(ledgerDirectory);
     const calls = Array.from({ length: 3 }, (_, index) => ({
@@ -193,8 +200,10 @@ test("REL02 巡检实际生成服务/磁盘/备份/模型/采集告警且不输�
       "model_repeated_failure",
       "model_token_budget_exceeded",
       "model_usage_incomplete",
+      "model_daily_budget_80_percent",
     ])
       assert.ok(report.alerts.includes(code));
+    assert.equal(report.summary.modelBudget.percent, 85);
     assert.equal(JSON.stringify(report).includes("SECRET_TEST_BODY"), false);
     assert.ok(
       (
@@ -204,6 +213,8 @@ test("REL02 巡检实际生成服务/磁盘/备份/模型/采集告警且不输�
     writeFileSync(resolve(backup.directory, "materials/task/file.txt"), "broken");
     assert.ok((await inspectOperations(options)).alerts.includes("backup_integrity_failed"));
   } finally {
+    if (previousBudget === undefined) delete process.env.AI_DAILY_TOKEN_BUDGET;
+    else process.env.AI_DAILY_TOKEN_BUDGET = previousBudget;
     await new Promise((done) => server.close(done));
     rmSync(f.root, { recursive: true });
   }

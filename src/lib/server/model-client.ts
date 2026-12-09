@@ -4,6 +4,13 @@ import "server-only";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { generateText, Output } from "ai";
 import { z } from "zod";
+import {
+  finishModelBudget,
+  ModelBudgetError,
+  ModelRateLimitError,
+  modelBudgetStatus,
+  reserveModelBudget,
+} from "@/lib/server/model-budget";
 
 import type { ModelCall } from "@/domain/model-call";
 
@@ -44,6 +51,7 @@ export function getAiMode(): "mock" | "live" {
   const mode = process.env.AI_MODE?.trim() || "mock";
   if (mode !== "mock" && mode !== "live")
     throw new ModelServiceError("configuration", "AI_MODE 只能填写 mock 或 live。", 503);
+  if (mode === "live" && modelBudgetStatus().exhausted) return "mock";
   return mode;
 }
 
@@ -67,6 +75,8 @@ export function modelErrorResponse(error: unknown): {
   code: string;
   status: number;
 } {
+  if (error instanceof ModelBudgetError || error instanceof ModelRateLimitError)
+    return { error: error.message, code: error.code, status: error.statusCode };
   if (error instanceof ModelServiceError)
     return { error: error.message, code: error.code, status: error.statusCode };
   return { error: "模型请求失败，请稍后重试。", code: "model_error", status: 502 };
@@ -87,6 +97,8 @@ export async function generateModelJson<T>(options: {
   if (getAiMode() !== "live")
     throw new ModelServiceError("mock_mode", "当前为模拟模式，不会调用外部模型。", 409);
   const configuration = getModelConfiguration();
+  const maxOutputTokens = options.maxOutputTokens ?? 6000;
+  const reservation = reserveModelBudget(options.prompt, maxOutputTokens);
   const startedAt = new Date().toISOString();
   let requestCount = 0;
   let inputTokens: number | null = null;
@@ -128,7 +140,7 @@ export async function generateModelJson<T>(options: {
               ? "\n上次响应无法使用。只生成一个业务 JSON 对象，禁止复述 JSON Schema，禁止代码围栏、第二个对象或解释性前后缀。"
               : ""),
           output: Output.json(),
-          maxOutputTokens: options.maxOutputTokens ?? 6000,
+          maxOutputTokens,
           // 重试由外层循环统一控制，避免 SDK 重试与业务重试叠加。
           maxRetries: 0,
           abortSignal: signal,
@@ -150,6 +162,11 @@ export async function generateModelJson<T>(options: {
         const parsed = options.schema.safeParse(generated.output);
         if (!parsed.success)
           throw new ModelServiceError("invalid_response", "模型输出结构无效，未采用该结果。", 502);
+        const budget = finishModelBudget(
+          reservation,
+          inputTokens === null || outputTokens === null ? null : inputTokens + outputTokens,
+        );
+        if (budget.alert) console.warn("model_daily_budget_80_percent");
         const call = makeCall("completed", "");
         recordModelOperation(call);
         return { value: parsed.data, call };
@@ -217,6 +234,11 @@ export async function generateModelJson<T>(options: {
       message = "模型没有返回有效 JSON，未采用该结果。";
     }
     const call = makeCall("failed", code);
+    const budget = finishModelBudget(
+      reservation,
+      inputTokens === null || outputTokens === null ? null : inputTokens + outputTokens,
+    );
+    if (budget.alert) console.warn("model_daily_budget_80_percent");
     recordModelOperation(call);
     throw new ModelServiceError(code, message, statusCode, call);
   }
