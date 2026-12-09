@@ -18,7 +18,7 @@
 - git status 返回“not a git repository”；当前未执行 git init。
 - 完整读取 Downloads 中 handoff-prompt.md；压缩包包含 handoff-prompt.md、handoff-readme.md、requirements.md、project-rules.md、stage-summary.md 五份 Markdown，没有应用、凭据或测试产物。
 - 独立 handoff-prompt.md 与压缩包内同名文件按完整文本比较一致。归档以指定文件名读取，未直接批量解压未知路径。
-- docs/handoff/ 保存五份交接文档原文；docs/requirements.md 保留独立需求正文并增加当前接手状态说明。
+- 历史交接文档已归档到 `docs/internal/handoff/`；原始路径 `docs/handoff/README.md` 提供迁移指引。`docs/requirements.md` 保留独立需求正文并增加当前接手状态说明。
 
 ## 实际可用工具
 
