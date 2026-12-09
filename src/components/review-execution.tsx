@@ -170,7 +170,6 @@ export function ReviewExecutionPanel({
   }
   const setSelectedId = (value: string): void => updateView({ execution: value, rule: "" });
   const setSelectedRuleId = (value: string): void => updateView({ rule: value });
-  const setVerdictFilter = (value: string): void => updateView({ verdict: value });
   const setStrengthFilter = (value: string): void => updateView({ strength: value });
   const setMaterialFilter = (value: string): void => updateView({ material: value });
   const [resolutionDrafts, setResolutionDrafts] = useState<
@@ -217,6 +216,15 @@ export function ReviewExecutionPanel({
               : 3;
       return score(left) - score(right);
     });
+  const verdictCounts = verdictOrder.reduce(
+    (counts, verdict) => ({
+      ...counts,
+      [verdict]: (currentExecution?.results ?? []).filter((result) => result.verdict === verdict)
+        .length,
+    }),
+    {} as Record<ReviewVerdict, number>,
+  );
+  const attentionCount = (currentExecution?.results ?? []).filter(needsAttention).length;
 
   function upsertExecution(execution: ReviewExecution): void {
     setExecutions((current) => {
@@ -729,18 +737,54 @@ export function ReviewExecutionPanel({
             task={taskForConfirmation}
           />
           <div className="mb-5 rounded-2xl bg-primary/5 p-5" aria-label="自查结论">
-            <h3 className="text-lg font-semibold">{reviewSummary(currentExecution).title}</h3>
+            <h3 className="text-xl font-semibold">
+              {attentionCount} 项需要处理{" "}
+              <span className="text-sm font-normal text-muted-foreground">
+                · 共 {currentExecution.results.length} 项
+              </span>
+            </h3>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
               {reviewSummary(currentExecution).description}
             </p>
-            <div className="mt-3 flex flex-wrap gap-3 text-sm">
-              <span className="text-red-800">需修改 {reviewSummary(currentExecution).failed}</span>
-              <span className="text-amber-900">
-                待确认 / 未完成 {reviewSummary(currentExecution).pending}
-              </span>
-              <span className="text-emerald-800">
-                已通过 {reviewSummary(currentExecution).passed}
-              </span>
+            <div
+              className="review-verdict-bar mt-4"
+              role="img"
+              aria-label={verdictOrder
+                .map((verdict) => `${verdictLabels[verdict]} ${verdictCounts[verdict]} 项`)
+                .join("，")}
+            >
+              {verdictOrder.map((verdict) =>
+                verdictCounts[verdict] ? (
+                  <span
+                    key={verdict}
+                    className={`review-verdict-segment review-verdict-${verdict}`}
+                    style={{ flexGrow: verdictCounts[verdict] }}
+                  />
+                ) : null,
+              )}
+            </div>
+            <div className="mt-3 flex flex-wrap gap-2" aria-label="按判定筛选">
+              <button
+                type="button"
+                aria-pressed={verdictFilter === "all"}
+                className="review-verdict-filter"
+                onClick={() => updateView({ verdict: "all" })}
+              >
+                全部 {currentExecution.results.length}
+              </button>
+              {verdictOrder.map((verdict) => (
+                <button
+                  key={verdict}
+                  type="button"
+                  aria-pressed={verdictFilter === verdict}
+                  className="review-verdict-filter"
+                  onClick={() =>
+                    updateView({ verdict: verdictFilter === verdict ? "all" : verdict })
+                  }
+                >
+                  {verdictLabels[verdict]} {verdictCounts[verdict]}
+                </button>
+              ))}
             </div>
             {currentExecution.metadata?.mode === "mock" && <p className="mt-2 text-xs">演示模式</p>}
           </div>
@@ -776,23 +820,6 @@ export function ReviewExecutionPanel({
             </p>
           ) : null}
           <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <label className="text-xs font-medium text-muted-foreground">
-              按判定筛选
-              <select
-                aria-label="按判定筛选"
-                value={verdictFilter}
-                onChange={(event) => setVerdictFilter(event.target.value as "all" | ReviewVerdict)}
-                className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
-              >
-                <option value="attention">需处理的问题</option>
-                <option value="all">全部判定</option>
-                {verdictOrder.map((verdict) => (
-                  <option key={verdict} value={verdict}>
-                    {verdictLabels[verdict]}
-                  </option>
-                ))}
-              </select>
-            </label>
             <details>
               <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
                 更多筛选
@@ -924,7 +951,9 @@ export function ReviewExecutionPanel({
                         {result.requirement}
                       </button>
                     </h3>
-                    <span className={`text-xs font-semibold ${verdictStyles[result.verdict]}`}>
+                    <span
+                      className={`review-stamp review-stamp-${result.verdict} ${verdictStyles[result.verdict]}`}
+                    >
                       {verdictLabels[result.verdict]}
                       {result.strength === "recommended"
                         ? " · 建议项"
@@ -988,11 +1017,6 @@ export function ReviewExecutionPanel({
                       建议：{result.recommendation}
                     </p>
                   ) : null}
-                  {result.evidence[0] && (
-                    <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">
-                      材料依据：{result.evidence[0].quotedText}
-                    </p>
-                  )}
                   {result.coverage && !result.coverage.isComplete && (
                     <p className="mt-2 text-xs text-amber-900">部分内容未能完整检查，请核对。</p>
                   )}
@@ -1019,42 +1043,57 @@ export function ReviewExecutionPanel({
                         </p>
                       ) : null}
                     </details>
-                    <blockquote className="mt-3 border-l-2 border-primary/40 pl-3 text-xs leading-5 text-muted-foreground">
-                      {sourceSegmentId ? (
-                        <a
-                          href={`#${sourceSegmentId}`}
-                          onClick={() => {
-                            const target = document.getElementById(sourceSegmentId);
-                            const details = target?.closest("details");
-                            if (details) details.open = true;
-                          }}
-                          className="text-primary underline underline-offset-4"
-                        >
-                          {sourceLabel}
-                        </a>
-                      ) : (
-                        <span>{sourceLabel} · 原文当前不可定位</span>
-                      )}
-                      ：{result.source.quotedText}
-                      <SourceEvidencePreview
-                        taskId={taskId}
-                        executionId={currentExecution.id}
-                        source={result.source}
-                        sourceVersion={currentExecution.sourceVersion}
-                      />
-                    </blockquote>
-                    {result.coverage ? (
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        核查片段 {result.coverage.examinedSegments}/{result.coverage.totalSegments}{" "}
-                        ·{" "}
-                        {result.coverage.isComplete
-                          ? "已解析文本完整纳入本项上下文"
-                          : "片段覆盖或解析存在限制，请人工复核"}
-                      </p>
-                    ) : null}
-                    {result.evidence.length ? (
-                      <EvidencePreview taskId={taskId} evidence={result.evidence} />
-                    ) : null}
+                    <div className="review-evidence-grid mt-3">
+                      <blockquote className="border-l-2 border-primary/40 pl-3 text-xs leading-5 text-muted-foreground">
+                        <strong className="mb-1 block text-foreground">通知要求原句</strong>
+                        {sourceSegmentId ? (
+                          <a
+                            href={`#${sourceSegmentId}`}
+                            onClick={() => {
+                              const target = document.getElementById(sourceSegmentId);
+                              const details = target?.closest("details");
+                              if (details) details.open = true;
+                            }}
+                            className="text-primary underline underline-offset-4"
+                          >
+                            {sourceLabel}
+                          </a>
+                        ) : (
+                          <span>{sourceLabel} · 原文当前不可定位</span>
+                        )}
+                        ：{result.source.quotedText}
+                        <SourceEvidencePreview
+                          taskId={taskId}
+                          executionId={currentExecution.id}
+                          source={result.source}
+                          sourceVersion={currentExecution.sourceVersion}
+                        />
+                      </blockquote>
+                      {result.evidence[0] ? (
+                        <blockquote className="border-l-2 border-emerald-600/50 pl-3 text-xs leading-5 text-muted-foreground">
+                          <strong className="mb-1 block text-foreground">材料证据原句</strong>
+                          <span>{result.evidence[0].quotedText}</span>
+                          <EvidencePreview
+                            taskId={taskId}
+                            evidence={result.evidence}
+                            triggerLabel="查看材料原文"
+                            compact
+                          />
+                        </blockquote>
+                      ) : null}
+                      {result.coverage ? (
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          核查片段 {result.coverage.examinedSegments}/
+                          {result.coverage.totalSegments} ·{" "}
+                          {result.coverage.isComplete
+                            ? "已解析文本完整纳入本项上下文"
+                            : "片段覆盖或解析存在限制，请人工复核"}
+                        </p>
+                      ) : null}
+                      {result.evidence.length ? (
+                        <EvidencePreview taskId={taskId} evidence={result.evidence} />
+                      ) : null}
+                    </div>
                     {result.evidence.length ? (
                       <ul className="mt-3 space-y-2 text-xs leading-5">
                         {result.evidence.map((evidence, index) => (
