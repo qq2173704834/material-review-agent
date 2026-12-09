@@ -1,4 +1,5 @@
 import { SampleButton } from "@/components/sample-button";
+import { MistakeSearchStatus } from "@/components/mistake-search-status";
 import { getRuntimeStatus } from "@/lib/server/runtime-status";
 import Link from "next/link";
 import { readFile } from "node:fs/promises";
@@ -266,8 +267,9 @@ export default async function JudgesPage(): Promise<ReactElement> {
             <section className="rounded-2xl border border-[#E7E2FA] bg-white p-5">
               <h2 className="text-base font-bold">端云检索</h2>
               <p className="mt-2 text-sm leading-6 text-[#3B3558]">
-                公共资料在服务端检索，个人错题可在浏览器端本机检索。登录后进入练习页，主动启用本机语义搜索。
+                公共资料在服务端检索，个人错题只在当前浏览器检索。
               </p>
+              <MistakeSearchStatus />
             </section>
             <Link
               href="/national-evaluation"

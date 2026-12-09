@@ -24,13 +24,25 @@ function openIndex(accountId: string): Promise<IDBDatabase> {
   });
 }
 
+function isSearchEnabledForAccount(accountId: string): boolean {
+  try {
+    return localStorage.getItem(`mistake-semantic-search:${accountId}`) === "enabled";
+  } catch {
+    return false;
+  }
+}
+
 async function readVectors(accountId: string): Promise<MistakeVectorRecord[]> {
   const db = await openIndex(accountId);
   return new Promise((resolve, reject) => {
     const request = db.transaction("vectors").objectStore("vectors").getAll();
     request.onsuccess = () => {
       db.close();
-      resolve((request.result as MistakeVectorRecord[]).filter((record) => record.accountId === accountId));
+      resolve(
+        (request.result as MistakeVectorRecord[]).filter(
+          (record) => record.accountId === accountId,
+        ),
+      );
     };
     request.onerror = () => {
       db.close();
@@ -122,13 +134,34 @@ export function MistakeSemanticSearch({
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("关键词搜索");
   const [enabled, setEnabled] = useState(false);
-  const current = useMemo(
-    () => new Map(mistakes.map((item) => [item.id, item])),
-    [mistakes],
-  );
+  const current = useMemo(() => new Map(mistakes.map((item) => [item.id, item])), [mistakes]);
 
   useEffect(() => {
     let active = true;
+    if (isSearchEnabledForAccount(accountId)) {
+      void Promise.resolve()
+        .then(() => {
+          if (active) setBusy(true);
+          return loadExtractor();
+        })
+        .then((pipe) => {
+          if (!active) return;
+          setExtractor(() => pipe);
+          setEnabled(true);
+          setStatus("本机语义搜索已启用");
+        })
+        .catch(() => {
+          try {
+            localStorage.removeItem(`mistake-semantic-search:${accountId}`);
+          } catch {
+            // The preference is optional when browser storage is unavailable.
+          }
+          if (active) setStatus("模型未就绪，继续使用关键词搜索");
+        })
+        .finally(() => {
+          if (active) setBusy(false);
+        });
+    }
     void readVectors(accountId)
       .then((saved) => {
         if (!active) return;
@@ -166,9 +199,17 @@ export function MistakeSemanticSearch({
       try {
         setStatus("正在本机检索…");
         const fresh = mistakes.filter(
-          (item) => !records.some((record) => record.id === item.id && record.fingerprint === mistakeFingerprint(item)),
+          (item) =>
+            !records.some(
+              (record) => record.id === item.id && record.fingerprint === mistakeFingerprint(item),
+            ),
         );
-        const vectors = fresh.length ? await embed(extractor, fresh.map((item) => item.stem + " " + item.topic)) : [];
+        const vectors = fresh.length
+          ? await embed(
+              extractor,
+              fresh.map((item) => item.stem + " " + item.topic),
+            )
+          : [];
         const added = fresh.map((item, index) => ({
           id: item.id,
           accountId,
@@ -178,7 +219,10 @@ export function MistakeSemanticSearch({
         if (added.length) {
           await writeVectors(added);
           if (!active) return;
-          setRecords((previous) => [...previous.filter((record) => !added.some((item) => item.id === record.id)), ...added]);
+          setRecords((previous) => [
+            ...previous.filter((record) => !added.some((item) => item.id === record.id)),
+            ...added,
+          ]);
         }
         const [queryVector] = await embed(extractor, [queryPrefix + text]);
         if (!active || !queryVector) return;
@@ -203,10 +247,20 @@ export function MistakeSemanticSearch({
       const pipe = await loadExtractor();
       setExtractor(() => pipe);
       setEnabled(true);
+      try {
+        localStorage.setItem(`mistake-semantic-search:${accountId}`, "enabled");
+      } catch {
+        // Search remains available for this page even when preference storage is blocked.
+      }
       setStatus("模型已准备，本机语义搜索已启用");
     } catch (error) {
       console.error("本机语义模型加载失败", error);
       extractorPromise = undefined;
+      try {
+        localStorage.removeItem(`mistake-semantic-search:${accountId}`);
+      } catch {
+        // The preference is optional when browser storage is unavailable.
+      }
       setStatus("模型无法加载，继续使用关键词搜索");
     } finally {
       setBusy(false);
@@ -227,14 +281,27 @@ export function MistakeSemanticSearch({
         placeholder="输入知识点或题目内容"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground" role="status">{status}</p>
+        <p className="text-xs text-muted-foreground" role="status">
+          {status}
+        </p>
         {!enabled && (
-          <button type="button" className="button-secondary min-h-11" disabled={busy} onClick={() => void enable()}>
-            {busy ? "准备中…" : `启用本机语义搜索（约 ${Math.ceil(EMBEDDING_MODEL_BYTES / 1_000_000)} MB）`}
+          <button
+            type="button"
+            className="button-secondary min-h-11"
+            disabled={busy}
+            onClick={() => void enable()}
+          >
+            {busy
+              ? "准备中…"
+              : `启用本机语义搜索（约 ${Math.ceil(EMBEDDING_MODEL_BYTES / 1_000_000)} MB）`}
           </button>
         )}
       </div>
-      {!enabled && <p className="text-xs text-muted-foreground">启用后模型会保存在此浏览器，搜索内容仅在本机处理。</p>}
+      {!enabled && (
+        <p className="text-xs text-muted-foreground">
+          启用后模型会保存在此浏览器，搜索内容仅在本机处理。
+        </p>
+      )}
     </div>
   );
 }

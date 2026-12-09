@@ -9,6 +9,10 @@ test("评审导览公开可读，示例账号可打开全部评分入口与三�
   await expect(page.getByRole("heading", { name: "体验路线" })).toBeVisible();
   await expect(page.getByText("当前运行状态")).toBeVisible();
   await expect(page.getByRole("heading", { name: "端云检索" })).toBeVisible();
+  const sample = await page.request.post("/api/auth/sample");
+  expect(sample.ok()).toBeTruthy();
+  await page.reload();
+  await expect(page.getByText("本机语义搜索：未启用", { exact: true })).toBeVisible();
   await mkdir("docs/national/review/B9", { recursive: true });
   await page.screenshot({ path: "docs/national/review/B9/judges-1440.png", fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -16,9 +20,31 @@ test("评审导览公开可读，示例账号可打开全部评分入口与三�
   const mobileWidth = await page.evaluate(() => document.documentElement.scrollWidth);
   expect(mobileWidth).toBeLessThanOrEqual(390);
   await page.screenshot({ path: "docs/national/review/B9/judges-390.png", fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const sampleSession = await page.request.get("/api/practice/search-status");
+  const { accountId } = (await sampleSession.json()) as { accountId: string };
+  await page.evaluate(
+    (id) => localStorage.setItem(`mistake-semantic-search:${id}`, "enabled"),
+    accountId,
+  );
+  await page.reload();
+  await expect(page.getByText("本机语义搜索：已启用", { exact: true })).toBeVisible();
 
-  const sample = await page.request.post("/api/auth/sample");
-  expect(sample.ok()).toBeTruthy();
+  const otherUser = {
+    username: `status_${Math.random().toString(36).slice(2, 10)}`,
+    password: `Pass-${Math.random().toString(36).slice(2)}-2026`,
+  };
+  const registered = await page.request.post("/api/auth/register", {
+    data: {
+      ...otherUser,
+    },
+  });
+  expect(registered.status()).toBe(201);
+  await page.request.post("/api/auth/logout");
+  const login = await page.request.post("/api/auth/login", { data: otherUser });
+  expect(login.status()).toBe(200);
+  await page.reload();
+  await expect(page.getByText("本机语义搜索：未启用", { exact: true })).toBeVisible();
 
   const links = await page
     .locator('a[href^="/"]')
