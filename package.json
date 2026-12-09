@@ -32,6 +32,7 @@
     "platform:admin": "node scripts/platform-admin.mjs",
     "backup:full": "node scripts/full-backup.mjs",
     "ops:check": "node scripts/operations.mjs",
+    "ops:reset-reviewer-sample": "node scripts/reviewer-sample-reset.mjs",
     "evaluate:national": "node scripts/evaluate-national-suite.mjs",
     "evaluate:knowledge": "node scripts/evaluate-knowledge.mjs",
     "model:fetch:knowledge": "node scripts/fetch-embedding-model.mjs",

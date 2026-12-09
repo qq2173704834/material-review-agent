@@ -107,6 +107,8 @@ test("REL02 备份目的地不能位于源目录内", () => {
 import { addConsecutiveFailureAlerts, inspectOperations } from "../../scripts/lib/operations.mjs";
 import { createServer } from "node:http";
 import { once } from "node:events";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 
 test("REL03 连续三次服务异常生成独立告警，恢复一次即清零", () => {
   const failed = [{ alerts: ["service_unavailable"] }, { alerts: ["service_unavailable"] }];
@@ -116,6 +118,30 @@ test("REL03 连续三次服务异常生成独立告警，恢复一次即清零",
   const recovered = { alerts: ["service_unavailable"] };
   addConsecutiveFailureAlerts(recovered, [{ alerts: [] }, failed[1]]);
   assert.ok(!recovered.alerts.includes("consecutive_service_unavailable"));
+});
+
+test("REL04 评审示例每日重置默认关闭，且必须配置独立备份目录", () => {
+  const script = fileURLToPath(new URL("../../scripts/reviewer-sample-reset.mjs", import.meta.url));
+  const disabled = spawnSync(process.execPath, [script], {
+    encoding: "utf8",
+    env: { ...process.env, REVIEWER_SAMPLE_RESET_ENABLED: "false" },
+  });
+  assert.notEqual(disabled.status, 0);
+  assert.match(disabled.stderr, /默认关闭/);
+
+  const missingBackup = spawnSync(process.execPath, [script], {
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      REVIEWER_SAMPLE_RESET_ENABLED: "true",
+      REVIEWER_USERNAME: "reviewer",
+      REVIEWER_PASSWORD: "test-only-password",
+      REVIEW_DATA_DIR: "unused-test-data",
+      REVIEWER_SAMPLE_BACKUP_DIR: "",
+    },
+  });
+  assert.notEqual(missingBackup.status, 0);
+  assert.match(missingBackup.stderr, /数据目录之外.*BACKUP_DIR/);
 });
 
 test("BUG-065 HTTPS部署巡检保留Host且拒绝重定向和过大响应", async () => {
