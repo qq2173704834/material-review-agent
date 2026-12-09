@@ -1,0 +1,28 @@
+# 需求与规划归档索引
+
+本目录归档 24 份历史文档。原始文件内容保留；项目根 `docs/` 下的同名入口只用于兼容旧链接。
+
+- [account-entry-requirements](account-entry-requirements.md)
+- [campus-hub-requirements](campus-hub-requirements.md)
+- [capability-follow-up-requirements](capability-follow-up-requirements.md)
+- [content-expansion-follow-up-requirements](content-expansion-follow-up-requirements.md)
+- [development-plan](development-plan.md)
+- [exam-center-follow-up-requirements](exam-center-follow-up-requirements.md)
+- [exam-expansion-requirements](exam-expansion-requirements.md)
+- [exam-import-copy-requirements](exam-import-copy-requirements.md)
+- [exam-learning-portal-requirements](exam-learning-portal-requirements.md)
+- [exam-platform-requirements](exam-platform-requirements.md)
+- [goal-schedule-follow-up-requirements](goal-schedule-follow-up-requirements.md)
+- [information-architecture-requirements](information-architecture-requirements.md)
+- [interaction-design](interaction-design.md)
+- [interaction-requirements](interaction-requirements.md)
+- [national-final-requirements](national-final-requirements.md)
+- [notice-display-follow-up-requirements](notice-display-follow-up-requirements.md)
+- [optimization-requirements](optimization-requirements.md)
+- [prep-center-requirements](prep-center-requirements.md)
+- [project-audit-requirements](project-audit-requirements.md)
+- [requirements-status](requirements-status.md)
+- [requirements](requirements.md)
+- [resource-reading-status-requirements](resource-reading-status-requirements.md)
+- [user-facing-copy-requirements](user-facing-copy-requirements.md)
+- [user-feedback-requirements](user-feedback-requirements.md)
