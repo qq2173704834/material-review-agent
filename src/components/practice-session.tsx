@@ -1,7 +1,7 @@
 "use client";
 import { WhaleEmptyState } from "./whale-empty-state";
 import { AssistantMascot } from "./assistant-mascot";
-import { useState, type ReactElement } from "react";
+import { useCallback, useMemo, useState, type ReactElement } from "react";
 import Link from "next/link";
 import { AgentPlanCard } from "./agent-plan-card";
 import type { AssistantAnswer } from "@/domain/assistant";
@@ -12,6 +12,7 @@ import { PreparationVoyage } from "./preparation-voyage";
 import type { PrepStage, PrepTask } from "@/domain/preparation";
 import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/practice";
 import type { practiceHistory } from "@/lib/server/practice-store";
+import { MistakeSemanticSearch } from "./mistake-semantic-search";
 
 interface Session {
   id: string;
@@ -23,19 +24,25 @@ interface Result {
   grades: PracticeGrade[];
 }
 export function PracticeSession({
+  accountId,
   goalId,
   resourceId,
   initialHistory,
+  initialDueOnly = false,
+  initialNow,
   initialCount = 5,
   initialTopic = "",
   initialStages,
   initialTasks,
 }: {
+  accountId: string;
   goalId?: string;
   resourceId?: string;
   initialCount?: number;
   initialTopic?: string;
   initialHistory: ReturnType<typeof practiceHistory>;
+  initialDueOnly?: boolean;
+  initialNow: number;
   initialStages: PrepStage[];
   initialTasks: PrepTask[];
 }): ReactElement {
@@ -50,6 +57,16 @@ export function PracticeSession({
     [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [confirmMissing, setConfirmMissing] = useState(false);
+  const [dueOnly, setDueOnly] = useState(initialDueOnly);
+  const [searchIds, setSearchIds] = useState<string[] | null>(null);
+  const onSearchResults = useCallback((ids: string[] | null) => setSearchIds(ids), []);
+  const searchableMistakes = useMemo(
+    () =>
+      history.mistakes
+        .filter((mistake) => !mistake.mastered)
+        .map(({ id, stem, topic, answers, response }) => ({ id, stem, topic, answers, response })),
+    [history.mistakes],
+  );
   const [adjustment, setAdjustment] = useState<AssistantAnswer | null>(null);
   async function adjustPlan(): Promise<void> {
     const response = await fetch("/api/assistant", {
@@ -308,6 +325,11 @@ export function PracticeSession({
       {!!history.mistakes.length && (
         <section className="surface space-y-2">
           <h2>错题本</h2>
+          <MistakeSemanticSearch
+            accountId={accountId}
+            mistakes={searchableMistakes}
+            onVisibleChange={onSearchResults}
+          />
           <label className="flex min-h-11 items-center gap-2">
             <input
               type="checkbox"
@@ -316,8 +338,14 @@ export function PracticeSession({
             />
             查看已掌握
           </label>
+          <label className="flex min-h-11 items-center gap-2">
+            <input type="checkbox" checked={dueOnly} onChange={(event) => setDueOnly(event.target.checked)} />
+            只看今天到期
+          </label>
           {history.mistakes
             .filter((m) => m.mastered === showMastered)
+            .filter((m) => !searchIds || searchIds.includes(m.id))
+            .filter((m) => !dueOnly || (m.nextReviewAt <= initialNow && !m.mastered))
             .map((m) => (
               <details key={m.id}>
                 <summary className="min-h-11">
@@ -330,6 +358,37 @@ export function PracticeSession({
                   · {m.topic} · 我的答案：{m.response.join("、") || "未答"} · 参考答案：
                   {m.answers.join("、")}
                 </p>
+                <p className="text-sm text-muted-foreground">
+                  {m.mastered
+                    ? "已掌握"
+                    : m.nextReviewAt <= initialNow
+                      ? `复习浮标 · 已到期 · 当前间隔 ${m.intervalDays} 天`
+                      : `下次复习：${new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium" }).format(m.nextReviewAt)}`}
+                </p>
+                {!m.mastered && (
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      disabled={busy}
+                      className="button-secondary min-h-11"
+                      onClick={() => void run(async () => {
+                        await post("review", { id: m.id, correct: true });
+                        await refresh();
+                      })}
+                    >
+                      记住了 · 延后复习
+                    </button>
+                    <button
+                      disabled={busy}
+                      className="button-secondary min-h-11"
+                      onClick={() => void run(async () => {
+                        await post("review", { id: m.id, correct: false });
+                        await refresh();
+                      })}
+                    >
+                      还不熟 · 明天再复习
+                    </button>
+                  </div>
+                )}
                 <button
                   disabled={busy}
                   className="button-secondary"
