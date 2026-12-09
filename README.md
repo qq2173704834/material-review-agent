@@ -102,6 +102,37 @@ flowchart TB
 | AI 接入    | Vercel AI SDK、OpenAI 兼容适配器、Zod；组织模型请求并校验结构化输出                 |
 | 测试与部署 | Node.js test runner、Playwright、axe；Docker 运行应用，Caddy 提供 HTTPS 代理        |
 
+### 页面、组件与数据接口
+
+```mermaid
+flowchart LR
+    Home[首页 / 我的备考] --> PrepUI[备考概览与航线组件]
+    PrepUI --> PrepAPI[目标 / 计划 / 日程 API]
+    Exams[考试中心] --> ExamUI[考试卡片与筛选]
+    ExamUI --> ExamAPI[公告 API]
+    Campus[校园通知] --> CampusUI[学校选择与通知列表]
+    CampusUI --> CampusAPI[校园 API]
+    Learn[学习资源与练习] --> LearnUI[资源列表 / 练习组件]
+    LearnUI --> LearnAPI[学习 / 练习 API]
+    Assistant[AI 助手] --> AgentUI[对话、步骤与操作卡片]
+    AgentUI --> AssistantAPI[助手 / 确认 API]
+    Material[材料自检] --> ReviewUI[任务、材料与检查结果组件]
+    ReviewUI --> ReviewAPI[任务 / 规则 / 材料 / 检查 API]
+```
+
+### AI 请求与安全检查流程
+
+```mermaid
+flowchart LR
+    Question[用户问题或检查任务] --> Session[服务端会话与归属校验]
+    Session --> Retrieval[检索适用资料与原文片段]
+    Retrieval --> Model[模型选择已注册工具或生成结构化结果]
+    Model --> Program[程序校验参数、规格、结构与引用]
+    Program --> Proposal[写操作形成待确认提案]
+    Proposal --> Confirm[用户确认后由服务端执行]
+    Program --> Evidence[结论附来源或材料证据]
+```
+
 ### AI 技术方案
 
 - **自然语言理解与结构化抽取**：将通知中的材料要求整理为带适用条件、检查参数和原文出处的规则。
