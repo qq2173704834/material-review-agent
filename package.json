@@ -33,6 +33,8 @@
     "backup:full": "node scripts/full-backup.mjs",
     "ops:check": "node scripts/operations.mjs",
     "evaluate:national": "node scripts/evaluate-national-suite.mjs",
+    "evaluate:knowledge": "node scripts/evaluate-knowledge.mjs",
+    "model:fetch:knowledge": "node scripts/fetch-embedding-model.mjs",
     "evaluate:ocr": "node scripts/evaluate-ocr.mjs",
     "start:deploy": "node scripts/start-production.mjs"
   },
