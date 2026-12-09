@@ -16,6 +16,9 @@ const AgentPlanCard = dynamic(() =>
 const AgentPracticeCard = dynamic(() =>
   import("./agent-practice-card").then((module) => module.AgentPracticeCard),
 );
+const AgentSentenceCard = dynamic(() =>
+  import("./agent-sentence-card").then((module) => module.AgentSentenceCard),
+);
 
 interface CardProps {
   card: RegisteredAgentCard;
@@ -25,6 +28,7 @@ interface CardProps {
 }
 
 const resultCardRenderers = {
+  sentence: ({ card }: CardProps): ReactElement => <AgentSentenceCard card={card} />,
   schedule: ({ card, ...props }: CardProps): ReactElement => {
     if (card.type !== "schedule") return <></>;
     return <AgentScheduleCard card={card.card} {...props} />;

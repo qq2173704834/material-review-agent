@@ -38,6 +38,15 @@ export type PracticeCard = z.infer<typeof practiceCardSchema>;
 
 export const registeredAgentCardSchema = z.discriminatedUnion("type", [
   z.strictObject({
+    type: z.literal("sentence"),
+    id: z.uuid(),
+    card: z.strictObject({
+      href: z.literal("/learn/sentence"),
+      title: z.string().max(80),
+      description: z.string().max(240),
+    }),
+  }),
+  z.strictObject({
     type: z.literal("schedule"),
     id: z.uuid(),
     card: z.strictObject({ schedule: scheduleProposalSchema, signature }),
@@ -51,5 +60,5 @@ export const registeredAgentCardSchema = z.discriminatedUnion("type", [
 ]);
 export type RegisteredAgentCard = z.infer<typeof registeredAgentCardSchema>;
 
-export const AGENT_RESULT_CARD_TYPES = ["schedule", "plan", "practice"] as const;
+export const AGENT_RESULT_CARD_TYPES = ["sentence", "schedule", "plan", "practice"] as const;
 export type AgentResultCardType = (typeof AGENT_RESULT_CARD_TYPES)[number];

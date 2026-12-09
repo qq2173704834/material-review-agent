@@ -24,6 +24,7 @@ import { campusImportPreview, type CampusDraft } from "@/lib/campus";
 import { campusState } from "./campus-store";
 import { campusDateSchema } from "@/domain/campus";
 import type { ScheduleCard } from "@/domain/agent-schedule";
+import { registeredAgentCardSchema } from "@/domain/agent-result-card";
 import { previewPlan, previewSchedule } from "./agent-plan";
 import { getAiMode, getModelConfiguration } from "./model-client";
 
@@ -68,6 +69,7 @@ export async function planWithStudyAgent(
   let planCard: PlanCard | undefined;
   let scheduleCard: ScheduleCard | undefined;
   let practiceCard: AssistantAnswer["practiceCard"];
+  let resultCards: AssistantAnswer["resultCards"] = [];
   let actionLink: AssistantAnswer["actionLink"];
   let noticeDrafts: CampusDraft[] = [];
   let responseText = "";
@@ -535,6 +537,34 @@ export async function planWithStudyAgent(
         };
       },
     ),
+    explainSentence: registered(
+      "explainSentence",
+      "read",
+      "拆解英文长难句",
+      "为学生打开长难句拆解页，学生可输入或编辑句子并逐步查看讲解",
+      empty,
+      () => {
+        resultCards = [
+          registeredAgentCardSchema.parse({
+            type: "sentence",
+            id: randomUUID(),
+            card: {
+              href: "/learn/sentence",
+              title: "长难句拆解",
+              description: "粘贴 8—80 个词的英文单句，按步骤查看句子结构、讲解和译文。",
+            },
+          }),
+        ];
+        return {
+          summary: "已准备长难句拆解入口",
+          details: ["打开后可粘贴 8—80 个词的英文单句，再查看结构拆分、逐步讲解和译文。"],
+          preview: {
+            heading: "长难句拆解",
+            items: [{ label: "输入英文单句", detail: "逐步高亮、朗读与查看译文" }],
+          },
+        };
+      },
+    ),
     askStudent: registered(
       "askStudent",
       "interaction",
@@ -631,7 +661,10 @@ export async function planWithStudyAgent(
   let modelCall: ModelCall | null = null;
   if (mode === "mock") {
     await tools.getMyGoals.execute({});
-    if (!wantsScheduleChange && /材料|自检|自查/u.test(input.question))
+    if (/长难句|拆解句子|分析句子/u.test(input.question)) {
+      await tools.explainSentence.execute({});
+      responseText = "可以打开长难句拆解页，粘贴 8—80 个词的英文单句后逐步查看结构与讲解。";
+    } else if (!wantsScheduleChange && /材料|自检|自查/u.test(input.question))
       await tools.prepareMaterialCheck.execute({});
     else if (/出题|练\s*\d+\s*题|练习题/u.test(input.question)) {
       const count = Number(input.question.match(/(\d+)\s*题/u)?.[1] || 5);
@@ -747,6 +780,7 @@ export async function planWithStudyAgent(
       scheduleCard,
       practiceCard,
       actionLink,
+      resultCards,
       citations: citations.filter(
         (c, index) =>
           citations.findIndex((other) => other.id === c.id) === index &&

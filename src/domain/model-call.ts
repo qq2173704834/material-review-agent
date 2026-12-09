@@ -1,7 +1,13 @@
 import { z } from "zod";
 
 export const modelCallSchema = z.object({
-  operation: z.enum(["connection_test", "rule_extraction", "material_review", "exam_assistant"]),
+  operation: z.enum([
+    "connection_test",
+    "rule_extraction",
+    "material_review",
+    "exam_assistant",
+    "sentence_explanation",
+  ]),
   provider: z.string().max(120),
   model: z.string().max(120),
   startedAt: z.string(),

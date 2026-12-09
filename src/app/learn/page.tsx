@@ -88,6 +88,9 @@ export default async function Learn({
           <Link className="button-secondary" href="/learn?format=练习">
             原创练习
           </Link>
+          <Link className="button-secondary" href="/learn/sentence">
+            长难句拆解
+          </Link>
         </nav>
         <BrowsePosition identity={account.id} />
         <SearchFilters

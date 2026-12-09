@@ -694,6 +694,7 @@ export async function askExamAssistant(
       };
     }
     const resultCards = [
+      ...(answer.resultCards ?? []).map((card) => registeredAgentCardSchema.safeParse(card)),
       answer.scheduleCard
         ? registeredAgentCardSchema.safeParse({
             type: "schedule",

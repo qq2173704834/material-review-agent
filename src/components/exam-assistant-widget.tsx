@@ -160,7 +160,7 @@ function AssistantPanel(): ReactElement {
       planning:
         (!!goal &&
           context &&
-          /计划|规划|排一下|安排学习|日程|通知|改期|改到|练\s*\d+\s*题|练习题|出题|材料|自检|自查/u.test(
+          /计划|规划|排一下|安排学习|日程|通知|改期|改到|练\s*\d+\s*题|练习题|出题|材料|自检|自查|长难句|拆解句子|分析句子/u.test(
             activeQuestion,
           )) ||
         undefined,
@@ -475,7 +475,8 @@ function AssistantPanel(): ReactElement {
                       {(message.payload.actionLink?.href.startsWith("/me/schedule?") ||
                         message.payload.actionLink?.href.startsWith("/practice?") ||
                         message.payload.actionLink?.href.startsWith("/me/preparation?") ||
-                        message.payload.actionLink?.href.startsWith("/campus?")) && (
+                        message.payload.actionLink?.href.startsWith("/campus?") ||
+                        message.payload.actionLink?.href === "/learn/sentence") && (
                         <Link
                           className="button-secondary mt-3"
                           href={message.payload.actionLink.href}
