@@ -93,7 +93,10 @@ export function StudyImageInput({
     api.lang = "zh-CN";
     api.onresult = (e) => {
       const text = e.results[0]?.[0]?.transcript;
-      if (text) onText(text.slice(0, 3000), false);
+      if (text) {
+        onText(text.slice(0, 3000), false);
+        setMessage("识别完成，请核对文字后发送。");
+      }
     };
     api.onerror = () => {
       setVoice(false);

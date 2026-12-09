@@ -2,6 +2,11 @@ import { expect, test } from "@playwright/test";
 
 for (const capability of ["unsupported", "success", "failure"] as const) {
   test("语音输入 " + capability, async ({ page }) => {
+    let assistantRequests = 0;
+    await page.route("**/api/assistant", async (route) => {
+      if (route.request().method() === "POST") assistantRequests++;
+      await route.continue();
+    });
     await page.addInitScript((mode) => {
       Reflect.deleteProperty(window, "webkitSpeechRecognition");
       Reflect.deleteProperty(window, "SpeechRecognition");
@@ -34,8 +39,11 @@ for (const capability of ["unsupported", "success", "failure"] as const) {
       return;
     }
     await button.click();
-    if (capability === "success")
+    if (capability === "success") {
       await expect(dialog.locator("textarea")).toHaveValue("六级听力怎么练");
-    else await expect(dialog.getByText(/未能识别声音/)).toBeVisible();
+      await expect(dialog.getByText("识别完成，请核对文字后发送。")).toBeVisible();
+      await expect(dialog.getByRole("button", { name: "发送" })).toBeEnabled();
+      expect(assistantRequests).toBe(0);
+    } else await expect(dialog.getByText(/未能识别声音/)).toBeVisible();
   });
 }
