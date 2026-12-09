@@ -78,6 +78,21 @@ test("匿名访客从登录页和评审导览均可一键进入示例", async ({
   await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
   await page.goto("/about/judges");
   await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
+  const stats = page.locator("[data-public-content-stats]");
+  await expect(stats.getByRole("heading", { name: "已收录的公开与原创内容" })).toBeVisible();
+  await expect(stats).toContainText("统计时间：");
+  await expect(stats).toContainText("合成评测样本");
+  const counts = JSON.parse((await stats.getAttribute("data-public-content-stats")) ?? "null");
+  expect(counts).toMatchObject({
+    exams: expect.any(Number),
+    schools: expect.any(Number),
+    campusNotices: expect.any(Number),
+    learning: expect.any(Number),
+    evaluation: { materials: 30, practice: 30, retrievalQuestions: 30 },
+  });
+  expect(counts.exams).toBeGreaterThanOrEqual(0);
+  expect(counts.schools).toBeGreaterThanOrEqual(0);
+  expect(counts.campusNotices).toBeGreaterThanOrEqual(counts.schools);
 });
 
 test("原创首屏插画追随光标，密码输入触发闭眼游动且支持减少动效", async ({ page }) => {

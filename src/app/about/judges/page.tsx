@@ -1,6 +1,7 @@
 import { SampleButton } from "@/components/sample-button";
 import { MistakeSearchStatus } from "@/components/mistake-search-status";
 import { getRuntimeStatus } from "@/lib/server/runtime-status";
+import { publicContentStats } from "@/lib/server/public-content-stats";
 import Link from "next/link";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -120,6 +121,7 @@ async function latestEvaluation(): Promise<string> {
 
 export default async function JudgesPage(): Promise<ReactElement> {
   const status = getRuntimeStatus(true);
+  const stats = publicContentStats();
   const evaluatedAt = await latestEvaluation();
   const model =
     status.mode === "live" && status.hasModelConfiguration
@@ -150,6 +152,55 @@ export default async function JudgesPage(): Promise<ReactElement> {
           <div className="mt-5">
             <SampleButton redirectTo="/" label="直接体验（无需注册）" variant="primary" />
             <p className="mt-2 text-xs text-[#D9D0F7]">示例数据独立保存，24 小时后失效</p>
+          </div>
+        </section>
+
+        <section
+          className="rounded-2xl border border-[#E7E2FA] bg-white p-5 sm:p-6"
+          aria-labelledby="public-content-heading"
+          data-public-content-stats={JSON.stringify(stats)}
+        >
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <p className="text-xs font-medium text-[#6D4FD8]">实时内容统计</p>
+              <h2 id="public-content-heading" className="mt-1 text-lg font-bold">
+                已收录的公开与原创内容
+              </h2>
+            </div>
+            <p className="text-xs text-[#5E5878]">统计时间：{stats.countedAt}</p>
+          </div>
+          <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[
+              ["已发布考试公告", stats.exams],
+              ["有通知的学校", stats.schools],
+              ["校园通知", stats.campusNotices],
+              ["学习条目", stats.learning],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-xl bg-[#F7F5FF] p-3">
+                <dt className="text-xs text-[#5E5878]">{label}</dt>
+                <dd className="mt-1 text-2xl font-bold tabular-nums text-[#33275D]">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="mt-4 grid gap-4 border-t border-[#F1EEFB] pt-4 text-sm sm:grid-cols-2">
+            <div>
+              <h3 className="font-semibold">公开来源数据</h3>
+              <p className="mt-1 leading-6 text-[#5E5878]">
+                学习条目中，官方来源 {stats.officialLearning} 条，非官方参考{" "}
+                {stats.secondaryLearning}{" "}
+                条；与原创属性可能重叠。校园学校数按当前有未撤回通知的学校统计。
+              </p>
+            </div>
+            <div>
+              <h3 className="font-semibold">原创内容与评测样本</h3>
+              <p className="mt-1 leading-6 text-[#5E5878]">
+                原创学习条目 {stats.originalLearning} 条；另有合成评测样本：材料{" "}
+                {stats.evaluation.materials} 份、 练习 {stats.evaluation.practice} 道、检索问题{" "}
+                {stats.evaluation.retrievalQuestions} 条。
+                {stats.unclassifiedLearning > 0 &&
+                  ` 未分类学习条目 ${stats.unclassifiedLearning} 条。`}
+              </p>
+            </div>
           </div>
         </section>
 

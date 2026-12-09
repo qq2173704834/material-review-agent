@@ -56,6 +56,15 @@ export function campusNotices(schoolId: string): CampusNotice[] {
     .sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
     .slice(0, 200);
 }
+export function campusPublicStats(): { schools: number; notices: number } {
+  const rows = campusDb()
+    .prepare<[], { school_id: string; payload: string }>(
+      "SELECT school_id,payload FROM campus_notices",
+    )
+    .all()
+    .filter((row) => !(JSON.parse(row.payload) as CampusNotice).withdrawn);
+  return { schools: new Set(rows.map((row) => row.school_id)).size, notices: rows.length };
+}
 export function mutateCampus(userId: string, raw: unknown): CampusState {
   const input = campusMutationSchema.parse(raw),
     db = campusDb();
