@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
 import { randomUUID } from "node:crypto";
 import { uploadNationalMaterial } from "../helpers/national-material";
 import { practiceQuestionSchema } from "../../src/domain/practice";
@@ -126,6 +127,10 @@ test("固定三十份材料与三十道练习实际走通生产接口并输出�
   const lines = [
     "# 材料与练习质量评测",
     "",
+    `评测时间：${new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "short", timeStyle: "medium" }).format(new Date())} (Asia/Shanghai)`,
+    "模型：模拟模式；真实模型：未运行（DECISIONS.md 当前未授权）",
+    `样本数：材料 ${details.length} 份（10项要求×3种变体），练习 ${practice.length} 道；外部模型调用 0 次，token 0，费用 0 元，接口失败 0 次。`,
+    "",
     "模拟模式运行实际上传、解析、规则和检查接口。每条要求有符合要求、埋错和变体三份合成材料。数量与文件属性用等价边界样例，文本要求用改写句。",
     "",
     "|要求|符合要求|埋错|变体|",
@@ -144,7 +149,8 @@ test("固定三十份材料与三十道练习实际走通生产接口并输出�
     "",
     `共 ${details.length} 份。埋错却通过 ${missed}/10，合格却判失败 ${falsePositives}/20，待核对 ${details.filter((d) => d.verdict === "pending").length}/30。可定位段落引文 ${details.reduce((n, d) => n + d.quotes, 0)} 条，其中未逐字命中 ${details.reduce((n, d) => n + d.unsupported, 0)} 条。合计接口时间 ${details.reduce((n, d) => n + d.elapsedMs, 0)} ms。`,
     "",
-    `实际生成的不同题干 ${practice.length} 道，结构通过 ${practice.filter((q) => q.structure).length} 道，引文逐字命中 ${practice.filter((q) => q.exact).length} 道。外部模型调用 0 次，token 0，API 费用 0。真实模型与直接输入基线尚待获授权后运行。`,
+    `实际生成的不同题干 ${practice.length} 道，结构通过 ${practice.filter((q) => q.structure).length} 道，引文逐字命中 ${practice.filter((q) => q.exact).length} 道。`,
+    "直接输入模型基线与真实模型效果未测；未将模拟结果代替真实模型结果。",
     "",
     "## 请人工抽检的十道题",
     "",
@@ -155,7 +161,9 @@ test("固定三十份材料与三十道练习实际走通生产接口并输出�
       .map((q, i) => `${i + 1}. ${q.stem} 参考答案：${q.answer.join("、")}。原文：${q.quote}`),
     "",
   ];
-  await writeFile("docs/national-quality-evaluation.md", lines.join("\n"));
+  const reportPath = process.env.NATIONAL_EVAL_REPORT_PATH || "docs/national-quality-evaluation.md";
+  await mkdir(dirname(reportPath), { recursive: true });
+  await writeFile(reportPath, lines.join("\n"));
   expect(practice).toHaveLength(30);
   expect(practice.every((p) => p.exact && p.structure)).toBeTruthy();
   expect(details).toHaveLength(30);

@@ -90,7 +90,7 @@ const server = createServer(async (request, response) => {
           },
         ],
       };
-    } else {
+    } else if (context.rule && Array.isArray(context.snippets)) {
       if (context.rule.description.includes("SLOW_MODEL"))
         await new Promise((resolve) => setTimeout(resolve, 5000));
       const snippet = context.snippets[0];
@@ -112,6 +112,27 @@ const server = createServer(async (request, response) => {
           },
         ],
       };
+    } else if (Array.isArray(context.passages) && Number.isInteger(context.count)) {
+      result = {
+        items: context.passages.slice(0, context.count).map((passage, index) => {
+          const sentence = passage.text.trim();
+          const split = Math.min(12, Math.floor(sentence.length / 2));
+          const answer = sentence.slice(split, split + 4);
+          return {
+            kind: "填空",
+            stem: `根据原文补全：「${sentence.slice(0, split)}____${sentence.slice(split + 4)}」`,
+            options: [],
+            answers: [answer],
+            explanation: `原文对应词句为「${answer}」。`,
+            topic: context.topic || `受控练习 ${index + 1}`,
+            resourceId: passage.resourceId,
+            version: passage.version,
+            quote: sentence,
+          };
+        }),
+      };
+    } else {
+      throw new Error("受控模型 mock 收到未识别的业务上下文");
     }
   }
   response.writeHead(200, { "Content-Type": "application/json" });

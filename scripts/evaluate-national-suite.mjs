@@ -13,6 +13,7 @@ env.REVIEW_NEXT_DIST_DIR ||= ".next/national-eval";
 env.NATIONAL_EVAL_MODE = "controlled";
 env.REVIEW_DATA_DIR = resolve(".local-data/national-eval-build");
 env.RAG_MODEL_DIR ||= resolve(".local-data/models/bge-small-zh-v1.5");
+env.NATIONAL_EVAL_REPORT_PATH = "docs/national/review/B9/质量评测报告.md";
 function run(args) {
   const child = spawnSync(process.execPath, args, { stdio: "inherit", env });
   if (child.error) throw child.error;
@@ -28,6 +29,7 @@ run([
   "--config=playwright.platform.config.ts",
   "agent-evaluation.spec.ts",
   "national-quality.spec.ts",
+  "judges.spec.ts",
 ]);
 run([
   "node_modules/@playwright/test/cli.js",
