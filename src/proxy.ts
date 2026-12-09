@@ -22,6 +22,8 @@ export function proxy(request: NextRequest): NextResponse {
       !legacy &&
       (path === "/welcome" ||
         path === "/login" ||
+        path === "/about/judges" ||
+        path === "/national-evaluation" ||
         path === "/register" ||
         path === "/recover" ||
         path.startsWith("/api/auth/") ||

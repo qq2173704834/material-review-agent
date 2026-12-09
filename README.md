@@ -4,6 +4,8 @@
 
 [演示视频](https://www.bilibili.com/video/BV1Cssg6AEPu/) · [在线网站](https://43-135-50-146.sslip.io) · [安装运行](#安装运行指南) · [技术文档](docs/submission/technical-document.md) · [团队信息](#团队信息)
 
+[国赛评审导览](src/app/about/judges/page.tsx) · [本地评测报告](docs/national/review/B9/质量评测报告.md)
+
 ![考试与学习首页：考试入口、本校通知与本人近期事项](docs/assets/readme/home.png)
 
 ## 项目介绍
@@ -30,6 +32,23 @@
 | 学习资源 | 按考试目标查找资料、收藏资源、标记已看，并衔接学习计划                     |
 | AI 助手  | 咨询考试与学习问题，结合所选目标和站内资料组织回答，查看对应来源           |
 | 材料自检 | 导入通知要求、上传文件、查看结论与依据，更新材料后复检并导出报告           |
+
+## 评分项对照
+
+| 评分项         | 权重 | 项目落点                                   | 可验证入口                                | 主要代码                                                                |
+| -------------- | ---: | ------------------------------------------ | ----------------------------------------- | ----------------------------------------------------------------------- |
+| 大模型集成质量 |   8% | 兼容模型接口、结构化输出及结果校验         | [AI 助手](src/app/page.tsx)               | `src/lib/server/model-client.ts`                                        |
+| Agent / 工作流 |   8% | 读取目标、进度和日程，提出需确认的计划     | [首页与 Agent](src/app/page.tsx)          | `src/lib/server/study-agent.ts`                                         |
+| RAG 技术应用   |   6% | 检索学习内容并随回答提供出处               | [学习资源](src/app/learn/page.tsx)        | `src/lib/server/knowledge-index.ts`                                     |
+| 多模态能力     |   5% | 语音输入、听力朗读、OCR 与长难句拆解       | [学习资源](src/app/learn/page.tsx)        | `src/app/learn/sentence/page.tsx`、`src/lib/server/material-parser.ts`  |
+| AI 安全与可控  |   4% | 引用校验、指令隔离、证据不足时不确认结论   | [材料自检](src/app/tasks/new/page.tsx)    | `src/lib/server/review-runner.ts`                                       |
+| 工具调用       |   4% | Agent 从已登记工具中选择，由程序校验与执行 | [Agent 入口](src/app/page.tsx)            | `src/lib/server/study-agent.ts`                                         |
+| 创新性         |  25% | 备考航线、可操作卡片、长难句动画           | [备考航线](src/app/me/voyage/page.tsx)    | `src/components/preparation-voyage.tsx`                                 |
+| 前端工程质量   |  10% | 响应式页面、组件和性能核对                 | [评审导览](src/app/about/judges/page.tsx) | `src/components/`、`tests/`                                             |
+| 实用性         |  10% | 串联考试、目标、日程、学习与材料准备       | [考试中心](src/app/exams/page.tsx)        | `src/app/exams/`、`src/lib/server/`                                     |
+| 用户体验       |  10% | 进度概览、移动端导航与练习反馈             | [练习](src/app/practice/page.tsx)         | `src/components/app-shell.tsx`、`src/components/preparation-voyage.tsx` |
+
+> 评测数据与当前模型、检索和浏览器能力状态见[评审导览](src/app/about/judges/page.tsx)及[本地评测报告](docs/national/review/B9/质量评测报告.md)。未实际测量的指标保持待补充。
 
 ### 考试材料自检
 

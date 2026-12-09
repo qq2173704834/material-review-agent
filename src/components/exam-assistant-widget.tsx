@@ -37,7 +37,10 @@ interface State {
 }
 export function ExamAssistantWidget(): ReactElement | null {
   const pathname = usePathname();
-  if (/^\/(login|register|recover|welcome)(?:\/|$)/.test(pathname)) return null;
+  if (
+    /^\/(login|register|recover|welcome|about\/judges|national-evaluation)(?:\/|$)/.test(pathname)
+  )
+    return null;
   return <AssistantPanel />;
 }
 function AssistantPanel(): ReactElement {

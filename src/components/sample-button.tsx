@@ -1,7 +1,13 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState, type ReactElement } from "react";
-export function SampleButton({ reset = false }: { reset?: boolean }): ReactElement {
+export function SampleButton({
+  reset = false,
+  redirectTo = "/",
+}: {
+  reset?: boolean;
+  redirectTo?: string;
+}): ReactElement {
   const router = useRouter();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
@@ -19,7 +25,7 @@ export function SampleButton({ reset = false }: { reset?: boolean }): ReactEleme
               method: "POST",
             });
             if (!response.ok) throw Error((await response.json()).error || "请稍后重试。");
-            router.replace("/");
+            router.replace(redirectTo);
             router.refresh();
             setBusy(false);
           } catch (reason) {
