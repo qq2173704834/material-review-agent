@@ -1,5 +1,11 @@
 # 可跟踪任务记录
 
+## ENG-169 完成 B10 仓库和文档首轮检查（2026-12-09）
+
+范围：NAT-20.A1—A5。本批 README 页面/API与AI流程图及代码导读完成；新增 `.env.example` 设置和 Git 历史安全扫描记录；迁移早期 handoff 快照。其他内部资料归档与链接检查继续进行。
+
+验证：README 和导读本地链接无断链；相关 Markdown Prettier 通过；未改动前端组件。详细限制见 `docs/national/review/B10/检查记录.md`。
+
 ## ENG-168 归档早期交接资料（2026-12-09）
 
 范围：NAT-20.A1。将五份早期交接文档迁移至 `docs/internal/handoff/`，新增内部资料索引，并在原 `docs/handoff/` 保留迁移说明。国赛执行入口和 ENG 任务主记录仍在原路径，避免中断当前运行手册引用。
