@@ -139,7 +139,7 @@ ENG-074已实现UXR-01—08共8组32条，完成本地工程、权限/流程和�
 - [考试扩充需求](exam-expansion-requirements.md)：候选目录、来源覆盖、资格提示与高校参考。
 - [调研依据](exam-expansion-research.md)：1份已读高校细则、18个可读官方入口及失败范围。
 - [考试信息与学习服务需求](exam-learning-portal-requirements.md)：本轮产品结构与56条验收条件。
-- [任务记录](tasks.md)、[当前决策](decisions.md)：需求授权、范围和实际交付。
+- [任务记录](tasks.md)、[历史决策快照](internal/decisions-history-2026-11-15.md)：需求授权、范围和实际交付；当前执行授权见 [国赛决定表](national/DECISIONS.md)。
 
 当前逐条状态及证据以[88条验收台账](product-acceptance.md)为准。统计中的通过仅指本地工程范围，部分完成项仍是待办。
 
