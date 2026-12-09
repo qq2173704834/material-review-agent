@@ -151,6 +151,7 @@ export default async function Page({
             taskId: task.id,
           })) ?? []
         }
+        topics={practiceHistory(account.id, goal.id).topics}
         materialStatus={`${execution?.metadata?.mode === "mock" ? "模拟自查 · " : ""}${status} · 当前已上传${task?.materials.length ?? 0}份材料`}
         initialNow={await requestTime()}
       />

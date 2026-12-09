@@ -8,6 +8,8 @@ import type { AssistantAnswer } from "@/domain/assistant";
 import { TopicProgressList } from "./topic-progress";
 import { ContentFeedback } from "./content-feedback";
 import { ListeningPlayer } from "./listening-player";
+import { PreparationVoyage } from "./preparation-voyage";
+import type { PrepStage, PrepTask } from "@/domain/preparation";
 import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/practice";
 import type { practiceHistory } from "@/lib/server/practice-store";
 
@@ -26,12 +28,16 @@ export function PracticeSession({
   initialHistory,
   initialCount = 5,
   initialTopic = "",
+  initialStages,
+  initialTasks,
 }: {
   goalId?: string;
   resourceId?: string;
   initialCount?: number;
   initialTopic?: string;
   initialHistory: ReturnType<typeof practiceHistory>;
+  initialStages: PrepStage[];
+  initialTasks: PrepTask[];
 }): ReactElement {
   const [count, setCount] = useState(initialCount),
     [topic, setTopic] = useState(initialTopic),
@@ -234,6 +240,18 @@ export function PracticeSession({
               结合本次练习调整计划
             </button>
           )}
+          {adjustment?.planCard ? (
+            <PreparationVoyage
+              stages={initialStages}
+              tasks={initialTasks}
+              topics={history.topics}
+              today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(
+                new Date(),
+              )}
+              proposal={adjustment.planCard.plan}
+              title="航线调整预览"
+            />
+          ) : null}
           {adjustment?.planCard ? (
             <AgentPlanCard key={adjustment.planCard.plan.id} card={adjustment.planCard} />
           ) : (

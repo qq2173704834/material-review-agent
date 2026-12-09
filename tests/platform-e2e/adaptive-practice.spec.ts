@@ -1,6 +1,8 @@
 import type { APIResponse } from "@playwright/test";
 import type { PrepState } from "../../src/domain/preparation";
 import type { PracticeItem } from "../../src/domain/practice";
+import { mkdir } from "node:fs/promises";
+import { resolve } from "node:path";
 import { test, expect } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 
@@ -72,13 +74,34 @@ test("目标练习反馈驱动真实差异，学生部分采用后可恢复原�
   expect(answer.planCard.plan.items[0].reason).toContain("答对0题");
   expect((await getState()).tasks).toEqual(before.tasks);
   await page.context().addCookies((await request.storageState()).cookies);
+  await page.goto("/");
+  await expect(page.getByRole("region", { name: "我的备考航线" })).toBeVisible();
+  await page.goto("/me/voyage?goal=" + goal.id);
+  await expect(page.getByRole("region", { name: "备考航线" })).toBeVisible();
   await page.goto("/me/preparation?goal=" + goal.id);
   await expect(page.getByRole("heading", { name: "知识点表现" })).toBeVisible();
+  const screenshots = resolve("docs/national/review/B5");
+  await mkdir(screenshots, { recursive: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto(`/me/preparation?goal=${goal.id}&view=roadmap`);
+  const voyage = page.getByRole("region", { name: "备考航线" });
+  await expect(voyage).toBeVisible();
+  await voyage.getByRole("button", { name: /项任务/ }).click();
+  await expect(voyage.getByRole("heading", { name: /项任务/ })).toBeVisible();
+  await page.screenshot({ path: resolve(screenshots, "voyage-1440-before.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: resolve(screenshots, "voyage-390-before.png"), fullPage: true });
+  await page.setViewportSize({ width: 1440, height: 1000 });
   expect(
     (
       await request.post("/api/assistant/confirm", { data: { ...answer.planCard, selected: [0] } })
     ).ok(),
   ).toBeTruthy();
+  await page.reload();
+  await page.screenshot({ path: resolve(screenshots, "voyage-1440-after.png"), fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({ path: resolve(screenshots, "voyage-390-after.png"), fullPage: true });
   const saved = await getState();
   expect(saved.tasks[0]!.id).toBe(before.tasks[0]!.id);
   expect(saved.tasks[0]!.title).not.toBe(before.tasks[0]!.title);

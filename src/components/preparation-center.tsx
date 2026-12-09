@@ -29,6 +29,8 @@ import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { BrowsePosition } from "@/components/browse-back";
 import { countdownLabel, formatExamTime } from "@/lib/goal-schedule";
 import { learningDays, learningSummary, prepProgress, comparableScores } from "@/lib/preparation";
+import { PreparationVoyage } from "./preparation-voyage";
+import type { TopicProgress } from "@/lib/server/practice-store";
 
 export interface PrepResource {
   id: string;
@@ -85,6 +87,7 @@ export function PreparationCenter({
   materials,
   materialStatus,
   files,
+  topics,
   initialNow,
   initialView,
   initialStage,
@@ -99,6 +102,7 @@ export function PreparationCenter({
   materials: PrepMaterial[];
   materialStatus: string;
   files: { id: string; name: string; version: number; parseStatus: string; taskId: string }[];
+  topics: TopicProgress[];
   initialNow: number;
   initialView: string;
   initialStage: string;
@@ -561,6 +565,17 @@ export function PreparationCenter({
       )}
       {view === "roadmap" && (
         <>
+          <PreparationVoyage
+            stages={state.stages}
+            tasks={state.tasks}
+            topics={topics}
+            today={today}
+            events={events.map((event) => ({
+              date: event.date,
+              label: event.label,
+              href: event.href,
+            }))}
+          />
           <section className="surface">
             <div className="prep-panel-title">
               <h2>把一个目标，拆成每一步</h2>

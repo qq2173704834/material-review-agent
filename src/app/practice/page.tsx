@@ -7,6 +7,7 @@ import { sessionAccount } from "@/lib/server/account-auth";
 import { studentGoal, studentGoals } from "@/lib/server/student-goals";
 import { learningEntry } from "@/lib/server/learning-store";
 import { practiceHistory } from "@/lib/server/practice-store";
+import { preparationState } from "@/lib/server/preparation-store";
 import type { ReactElement } from "react";
 export const dynamic = "force-dynamic";
 export default async function PracticePage({
@@ -33,6 +34,8 @@ export default async function PracticePage({
           initialTopic={(query.topic || "").slice(0, 90)}
           initialCount={/^(?:[1-9]|10)$/.test(query.count || "") ? Number(query.count) : 5}
           initialHistory={practiceHistory(user.id, goal?.id)}
+          initialStages={goal ? preparationState(user.id, goal.id).stages : []}
+          initialTasks={goal ? preparationState(user.id, goal.id).tasks : []}
         />
       ) : (
         <section className="surface">
