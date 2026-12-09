@@ -243,7 +243,9 @@ export function PracticeSession({
       {result && (
         <section className="surface space-y-3">
           <div className="whale-hero">
-            <AssistantMascot mood="complete" />
+            <AssistantMascot
+              mood={result.grades.some((grade) => grade.points > 0) ? "complete" : "idle"}
+            />
           </div>
           <h2>
             本次得分 {Number(result.grades.reduce((a, g) => a + g.points, 0).toFixed(2))} /{" "}

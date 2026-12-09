@@ -48,6 +48,10 @@ test("三种首屏尺寸与六级示例的三分钟体验路线", async ({ page,
     await expect(page.getByText("错题本", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: "结合本次练习调整计划" }).click();
     await expect(page.getByText("本周学习计划", { exact: true })).toBeVisible();
+    await expect(page.locator('.assistant-mascot[data-mood="adjusted"] .mascot-body')).toHaveCSS(
+      "animation-duration",
+      "0.56s",
+    );
     await page.goto("/");
     await page.getByRole("link", { name: "报名前检查材料" }).click();
     await expect(page).toHaveURL(/\/tasks\/[a-f0-9-]+/);
@@ -74,6 +78,73 @@ test("匿名访客从登录页和评审导览均可一键进入示例", async ({
   await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
   await page.goto("/about/judges");
   await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
+});
+
+test("原创首屏插画追随光标，密码输入触发闭眼游动且支持减少动效", async ({ page }) => {
+  await mkdir("docs/national/review/B10", { recursive: true });
+  await page.goto("/");
+  const whale = page.locator(".study-hero-whale .assistant-mascot");
+  await expect(whale).toBeVisible();
+  await mkdir("test-results/national-screens", { recursive: true });
+  const bounds = await whale.boundingBox();
+  expect(bounds).not.toBeNull();
+  if (!bounds) throw new Error("首屏小鲸鱼没有可见区域。");
+  for (const width of [375, 768, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    if (width === 375) {
+      const copyBounds = await page.locator(".home-hero-copy").boundingBox();
+      const sceneBounds = await page.locator(".home-hero-art").boundingBox();
+      expect(copyBounds).not.toBeNull();
+      expect(sceneBounds).not.toBeNull();
+      if (!copyBounds || !sceneBounds) throw new Error("手机首屏布局未完整显示。");
+      expect(sceneBounds.y).toBeGreaterThanOrEqual(copyBounds.y + copyBounds.height - 1);
+    }
+    await page.screenshot({
+      path: `docs/national/review/B10/nat14-home-guest-${width}.png`,
+      animations: "disabled",
+    });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "test-results/national-screens/nat14-motion-01.png" });
+  const desktopBounds = await whale.boundingBox();
+  if (!desktopBounds) throw new Error("桌面首屏小鲸鱼没有可见区域。");
+  await page.mouse.move(
+    desktopBounds.x + desktopBounds.width * 0.9,
+    desktopBounds.y + desktopBounds.height * 0.2,
+  );
+  await expect
+    .poll(() => whale.evaluate((element) => element.style.getPropertyValue("--gaze-x")))
+    .not.toBe("0px");
+  await page.screenshot({ path: "test-results/national-screens/nat14-motion-02.png" });
+
+  await page.goto("/login");
+  await page.screenshot({
+    path: "docs/national/review/B10/nat14-login-1440.png",
+    animations: "disabled",
+  });
+  const password = page.locator('input[name="password"]');
+  await password.fill("synthetic-password");
+  await expect(page.locator(".study-hero-whale .assistant-mascot")).toHaveClass(
+    /is-password-active/,
+  );
+  await page.screenshot({ path: "test-results/national-screens/nat14-motion-03.png" });
+  await expect(page.locator(".study-hero-whale .assistant-mascot")).toHaveCSS(
+    "animation-duration",
+    "0.5s",
+  );
+  await page.waitForTimeout(560);
+  await page.screenshot({ path: "test-results/national-screens/nat14-motion-04.png" });
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.locator('input[name="password"]').fill("synthetic-password");
+  await expect(page.locator(".study-hero-whale .assistant-mascot")).not.toHaveClass(
+    /is-password-active/,
+  );
+  await expect(page.locator(".study-hero-whale .assistant-mascot")).toHaveCSS(
+    "animation-name",
+    "none",
+  );
 });
 
 test("示例访客超过24小时后会话失效并清理专属任务", async ({ page }) => {

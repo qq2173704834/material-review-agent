@@ -1,12 +1,33 @@
-import type { ReactElement } from "react";
+"use client";
+import {
+  useEffect,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type ReactElement,
+} from "react";
 
 /** Original project artwork, shared by the launcher and conversation header. */
 type Mood = "idle" | "thinking" | "complete" | "adjusted" | "error";
 const faces: Record<Mood, ReactElement> = {
   idle: (
     <g>
-      <ellipse cx="28" cy="39" rx="3" ry="4" fill="#154964" />
-      <ellipse cx="49" cy="39" rx="3" ry="4" fill="#154964" />
+      <ellipse
+        className="mascot-eye mascot-eye-left"
+        cx="28"
+        cy="39"
+        rx="3"
+        ry="4"
+        fill="#154964"
+      />
+      <ellipse
+        className="mascot-eye mascot-eye-right"
+        cx="49"
+        cy="39"
+        rx="3"
+        ry="4"
+        fill="#154964"
+      />
       <path
         d="M34 46Q39 51 44 46"
         fill="none"
@@ -87,11 +108,38 @@ const faces: Record<Mood, ReactElement> = {
 export function AssistantMascot({
   thinking = false,
   mood = "idle",
+  interactive = false,
 }: {
   thinking?: boolean;
   mood?: Mood;
+  interactive?: boolean;
 }): ReactElement {
   const state = thinking ? "thinking" : mood;
+  const [gaze, setGaze] = useState({ x: 0, y: 0 });
+  const [passwordActive, setPasswordActive] = useState(false);
+  useEffect(() => {
+    if (!interactive) return;
+    let timeout: number | undefined;
+    function respondToPasswordInput(): void {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      setPasswordActive(true);
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => setPasswordActive(false), 520);
+    }
+    window.addEventListener("study-password-input", respondToPasswordInput);
+    return () => {
+      window.removeEventListener("study-password-input", respondToPasswordInput);
+      window.clearTimeout(timeout);
+    };
+  }, [interactive]);
+  function followPointer(event: PointerEvent<SVGSVGElement>): void {
+    if (!interactive || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    setGaze({
+      x: Math.max(-1.3, Math.min(1.3, ((event.clientX - bounds.left) / bounds.width - 0.5) * 2.6)),
+      y: Math.max(-1, Math.min(1, ((event.clientY - bounds.top) / bounds.height - 0.5) * 2)),
+    });
+  }
   return (
     <svg
       aria-hidden="true"
@@ -99,7 +147,14 @@ export function AssistantMascot({
       height="48"
       viewBox="0 0 84 80"
       data-mood={state}
-      className={`assistant-mascot shrink-0 ${state === "thinking" ? "is-thinking" : ""}`}
+      className={`assistant-mascot shrink-0 ${state === "thinking" ? "is-thinking" : ""} ${interactive ? "is-interactive" : ""} ${passwordActive ? "is-password-active" : ""}`}
+      onPointerMove={interactive ? followPointer : undefined}
+      onPointerLeave={interactive ? () => setGaze({ x: 0, y: 0 }) : undefined}
+      style={
+        interactive
+          ? ({ "--gaze-x": `${gaze.x}px`, "--gaze-y": `${gaze.y}px` } as CSSProperties)
+          : undefined
+      }
     >
       <ellipse cx="39" cy="73" rx="24" ry="3" fill="#0f766e" opacity=".12" />
       <g className="mascot-body">
@@ -126,7 +181,13 @@ export function AssistantMascot({
         <path d="M28 23Q40 19 51 24" fill="none" stroke="#17546e" strokeWidth="3" />
         <circle cx="22" cy="46" r="4" fill="#f9a8bf" opacity=".65" />
         <circle cx="55" cy="46" r="4" fill="#f9a8bf" opacity=".65" />
-        {faces[state]}
+        <g className="mascot-eyes">{faces[state]}</g>
+        {interactive && (
+          <>
+            <path className="mascot-closed-eye mascot-closed-eye-left" d="M25 40Q28 37 31 40" />
+            <path className="mascot-closed-eye mascot-closed-eye-right" d="M46 40Q49 37 52 40" />
+          </>
+        )}
         <path
           d="M20 52Q13 48 10 54Q13 60 23 58"
           fill="#38b4c2"

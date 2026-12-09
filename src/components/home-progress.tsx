@@ -1,4 +1,5 @@
 import { AssistantMascot } from "./assistant-mascot";
+import { StudyHeroScene } from "./study-hero-scene";
 import { SampleButton } from "./sample-button";
 import { sampleKind } from "@/lib/server/sample-account";
 import { headers } from "next/headers";
@@ -20,7 +21,7 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
   const account = sessionAccount(new Request("http://local", { headers: await headers() }));
   if (!account)
     return (
-      <section className="home-hero min-h-[calc(100vh-8rem)]">
+      <section className="home-hero home-hero-guest">
         <div className="home-hero-copy">
           <p className="text-sm font-medium text-primary">大学生 AI 备考中心</p>
           <h1 className="mt-2 font-semibold tracking-tight">从一条备考航线开始</h1>
@@ -29,6 +30,9 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
           </p>
           <SampleButton variant="primary" />
           <p className="mt-2 text-xs text-muted-foreground">无需注册 · 示例数据独立保存 24 小时</p>
+        </div>
+        <div className="home-hero-art">
+          <StudyHeroScene />
         </div>
       </section>
     );

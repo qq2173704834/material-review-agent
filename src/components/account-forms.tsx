@@ -221,6 +221,9 @@ export function AccountForm({
                 }
                 minLength={mode === "login" || action === "delete" ? 1 : 12}
                 maxLength={128}
+                onInput={() => {
+                  if (mode === "login") window.dispatchEvent(new Event("study-password-input"));
+                }}
               />
             </label>
             {mode !== "login" && action !== "delete" && (
