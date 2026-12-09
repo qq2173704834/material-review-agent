@@ -5,6 +5,27 @@ import { resolve } from "node:path";
 import { get as httpGet } from "node:http";
 import { get as httpsGet } from "node:https";
 
+export function addConsecutiveFailureAlerts(record, previousRecords, threshold = 3) {
+  const monitored = new Set([
+    "service_unavailable",
+    "backup_missing_or_stale",
+    "backup_integrity_failed",
+    "collector_repeated_failure",
+    "model_repeated_failure",
+    "operations_inspection_failed",
+  ]);
+  for (const alert of record.alerts) {
+    if (!monitored.has(alert)) continue;
+    let count = 1;
+    for (const previous of previousRecords.slice().reverse()) {
+      if (previous.alerts.includes(alert)) count++;
+      else break;
+    }
+    if (count >= threshold) record.alerts.push(`consecutive_${alert}`);
+  }
+  return record;
+}
+
 function healthAvailable(url, configuredOrigin) {
   return new Promise((done) => {
     // Node's fetch may discard Host; the deployment validates its configured origin.

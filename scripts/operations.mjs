@@ -6,11 +6,12 @@ import {
   realpathSync,
   lstatSync,
   rmSync,
+  readFileSync,
 } from "node:fs";
 import { resolve, sep } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { createFullBackup, verifyFullBackup } from "./lib/full-backup.mjs";
-import { inspectOperations } from "./lib/operations.mjs";
+import { addConsecutiveFailureAlerts, inspectOperations } from "./lib/operations.mjs";
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
   const index = args.indexOf(`--${name}`);
@@ -55,6 +56,34 @@ function prune() {
   }
 }
 async function tick() {
+  const history = readdirSync(logDirectory, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() && !entry.isSymbolicLink() && /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(entry.name),
+    )
+    .sort((left, right) => left.name.localeCompare(right.name))
+    .slice(-7)
+    .flatMap((entry) => {
+      try {
+        const path = resolve(logDirectory, entry.name);
+        if (!path.startsWith(logDirectory + sep) || lstatSync(path).size > 2 * 1024 ** 2) return [];
+        return readFileSync(path, "utf8")
+          .split("\n")
+          .filter(Boolean)
+          .slice(-100)
+          .flatMap((line) => {
+            try {
+              const parsed = JSON.parse(line);
+              return Array.isArray(parsed.alerts) ? [{ alerts: parsed.alerts }] : [];
+            } catch {
+              return [];
+            }
+          });
+      } catch {
+        return [];
+      }
+    })
+    .slice(-2);
   const events = [];
   if (args.includes("--with-backup") && Date.now() - lastBackup >= backupMinutes * 60000) {
     if (!backupDirectory) throw new Error("自动备份必须指定独立--backup-dir。");
@@ -88,6 +117,7 @@ async function tick() {
     };
   }
   if (events.some((event) => event.type === "backup_failed")) record.alerts.push("backup_failed");
+  addConsecutiveFailureAlerts(record, history);
   record.events = events;
   // Daily restricted local alert channel. No URLs, identities, exception bodies, keys or material text.
   const line = JSON.stringify(record);

@@ -104,9 +104,19 @@ test("REL02 备份目的地不能位于源目录内", () => {
   }
 });
 
-import { inspectOperations } from "../../scripts/lib/operations.mjs";
+import { addConsecutiveFailureAlerts, inspectOperations } from "../../scripts/lib/operations.mjs";
 import { createServer } from "node:http";
 import { once } from "node:events";
+
+test("REL03 连续三次服务异常生成独立告警，恢复一次即清零", () => {
+  const failed = [{ alerts: ["service_unavailable"] }, { alerts: ["service_unavailable"] }];
+  const current = { alerts: ["service_unavailable"] };
+  addConsecutiveFailureAlerts(current, failed);
+  assert.ok(current.alerts.includes("consecutive_service_unavailable"));
+  const recovered = { alerts: ["service_unavailable"] };
+  addConsecutiveFailureAlerts(recovered, [{ alerts: [] }, failed[1]]);
+  assert.ok(!recovered.alerts.includes("consecutive_service_unavailable"));
+});
 
 test("BUG-065 HTTPS部署巡检保留Host且拒绝重定向和过大响应", async () => {
   const f = fixture();
