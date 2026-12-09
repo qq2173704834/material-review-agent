@@ -1,4 +1,5 @@
 import { BookOpen, ClipboardCheck, LayoutDashboard, Compass, GraduationCap } from "lucide-react";
+import { AssistantNavButton } from "@/components/assistant-nav-button";
 import Link from "next/link";
 import {
   AccountMenu,
@@ -55,7 +56,7 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
 
           <nav
             aria-label="主导航"
-            className="grid w-full grid-cols-3 items-center gap-1 sm:flex sm:flex-wrap px-3 pb-3 lg:mt-3 lg:block lg:space-y-2 lg:px-4"
+            className="hidden w-full grid-cols-3 items-center gap-1 px-3 pb-3 md:flex md:flex-wrap lg:mt-3 lg:block lg:space-y-2 lg:px-4"
           >
             {navigationItems.map(({ page, href, title, icon: Icon }) => (
               <Link
@@ -116,6 +117,32 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
             {children}
           </main>
         </div>
+        <nav className="mobile-bottom-nav" aria-label="手机主导航">
+          <Link href="/" aria-current={activePage === "home" ? "page" : undefined}>
+            <LayoutDashboard size={18} aria-hidden="true" />
+            <span>首页</span>
+          </Link>
+          <Link href="/exams" aria-current={activePage === "exams" ? "page" : undefined}>
+            <Compass size={18} aria-hidden="true" />
+            <span>考试</span>
+          </Link>
+          <AssistantNavButton />
+          <Link href="/learn" aria-current={activePage === "learn" ? "page" : undefined}>
+            <BookOpen size={18} aria-hidden="true" />
+            <span>学习</span>
+          </Link>
+          <Link
+            href="/me"
+            aria-current={
+              activePage === "me" || activePage === "tasks" || activePage === "task-detail"
+                ? "page"
+                : undefined
+            }
+          >
+            <ClipboardCheck size={18} aria-hidden="true" />
+            <span>我的</span>
+          </Link>
+        </nav>
       </div>
     </AccountSessionProvider>
   );

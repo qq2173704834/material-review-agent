@@ -101,6 +101,17 @@ function AssistantPanel(): ReactElement {
         setHistoryLoading(false);
     }
   }, []);
+  useEffect(() => {
+    const openAssistant = (): void => {
+      setState(null);
+      setHistoryLoading(true);
+      setError("");
+      void load(conversation);
+      setOpen(true);
+    };
+    window.addEventListener("exam-assistant:open", openAssistant);
+    return () => window.removeEventListener("exam-assistant:open", openAssistant);
+  }, [conversation, load]);
   const close = useCallback((): void => {
     sendSequence.current++;
     abort.current?.abort();
@@ -144,111 +155,134 @@ function AssistantPanel(): ReactElement {
     window.addEventListener("study-assistant:open", openForGoal);
     return () => window.removeEventListener("study-assistant:open", openForGoal);
   }, [conversation, load]);
-  async function send(questionOverride?: string, options?: { learning?: boolean }): Promise<void> {
-    const activeQuestion = questionOverride ?? question;
-    if (pending.current || historyLoading || !activeQuestion.trim()) return;
-    pending.current = true;
-    const sequence = ++sendSequence.current;
-    setPartial("");
-    setActiveStep(null);
-    setFinishedSteps([]);
-    const isPhoto = photoDraft.current;
-    const submitted = {
-      question: activeQuestion,
-      goalId: goal || undefined,
-      useContext: context,
-      planning:
-        (!!goal &&
-          context &&
-          /计划|规划|排一下|安排学习|日程|通知|改期|改到|练\s*\d+\s*题|练习题|出题|材料|自检|自查|长难句|拆解句子|分析句子/u.test(
-            activeQuestion,
-          )) ||
-        undefined,
-      learning: options?.learning ?? learning,
-      conversationId: conversation || undefined,
-    };
-    const revision = editRevision.current;
-    const fingerprint = JSON.stringify(submitted);
-    if (attempt.current?.fingerprint !== fingerprint)
-      attempt.current = { fingerprint, requestId: crypto.randomUUID() };
-    setBusy(true);
-    setError("");
-    abort.current = new AbortController();
-    try {
-      const response = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        signal: abort.current.signal,
-        body: JSON.stringify({ requestId: attempt.current.requestId, ...submitted }),
-      });
-      if (!response.ok) throw new Error((await response.json()).error ?? "回答失败");
-      const answer = response.headers.get("Content-Type")?.includes("text/event-stream")
-        ? await readAssistantStream(response, (event) => {
-            if (sequence !== sendSequence.current) return;
-            if (event.type === "text") setPartial((value) => value + event.text);
-            if (event.type === "step") {
-              setActiveStep(event.running ? event.step : null);
-              if (!event.running) setFinishedSteps((values) => [...values, event.step]);
-            }
-          })
-        : ((await response.json()) as AssistantAnswer);
-      if (sequence !== sendSequence.current) return;
-      if (isPhoto) {
-        setPhotoAnswer({
-          question: submitted.question,
-          answer: answer.answer,
-          id: attempt.current!.requestId,
-          goalId: submitted.goalId,
-        });
-        setPhotoSaved(false);
-        photoDraft.current = false;
-      }
-      if (answer.conversationId) {
-        setHistoryLoading(true);
-        setConversation(answer.conversationId);
-        await load(answer.conversationId);
-      } else
-        setState((previous) =>
-          previous
-            ? {
-                ...previous,
-                messages: [
-                  ...previous.messages,
-                  { role: "user", payload: { question: submitted.question } },
-                  { role: "assistant", payload: answer },
-                ],
-              }
-            : previous,
-        );
+  const send = useCallback(
+    async (
+      questionOverride?: string,
+      options?: { learning?: boolean; goalId?: string },
+    ): Promise<void> => {
+      const activeQuestion = questionOverride ?? question;
+      if (pending.current || historyLoading || !activeQuestion.trim()) return;
+      pending.current = true;
+      const sequence = ++sendSequence.current;
       setPartial("");
+      setActiveStep(null);
       setFinishedSteps([]);
-      setActiveStep(null);
-      attempt.current = null;
-      if (sequence === sendSequence.current && editRevision.current === revision) setQuestion("");
-    } catch (cause) {
-      if (sequence !== sendSequence.current) return;
-      attempt.current = null;
-      setActiveStep(null);
-      setError(
-        cause instanceof Error && cause.name === "AbortError"
-          ? "已停止等待回复。"
-          : cause instanceof Error
-            ? cause.message
-            : "请求失败，可重试。",
-      );
-    } finally {
-      pending.current = false;
-      setBusy(false);
-      abort.current = null;
-      void fetch("/api/assistant")
-        .then(async (response) => {
-          if (!response.ok) return;
-          const latest = await response.json();
-          setState((previous) => (previous ? { ...previous, usage: latest.usage } : previous));
-        })
-        .catch(() => undefined);
-    }
-  }
+      const isPhoto = photoDraft.current;
+      const submitted = {
+        question: activeQuestion,
+        goalId: (options?.goalId ?? goal) || undefined,
+        useContext: options?.goalId ? true : context,
+        planning:
+          (!!(options?.goalId ?? goal) &&
+            (options?.goalId ? true : context) &&
+            /计划|规划|排一下|安排学习|日程|通知|改期|改到|练\s*\d+\s*题|练习题|出题|材料|自检|自查|长难句|拆解句子|分析句子/u.test(
+              activeQuestion,
+            )) ||
+          undefined,
+        learning: options?.learning ?? learning,
+        conversationId: conversation || undefined,
+      };
+      const revision = editRevision.current;
+      const fingerprint = JSON.stringify(submitted);
+      if (attempt.current?.fingerprint !== fingerprint)
+        attempt.current = { fingerprint, requestId: crypto.randomUUID() };
+      setBusy(true);
+      setError("");
+      abort.current = new AbortController();
+      try {
+        const response = await fetch("/api/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+          signal: abort.current.signal,
+          body: JSON.stringify({ requestId: attempt.current.requestId, ...submitted }),
+        });
+        if (!response.ok) throw new Error((await response.json()).error ?? "回答失败");
+        const answer = response.headers.get("Content-Type")?.includes("text/event-stream")
+          ? await readAssistantStream(response, (event) => {
+              if (sequence !== sendSequence.current) return;
+              if (event.type === "text") setPartial((value) => value + event.text);
+              if (event.type === "step") {
+                setActiveStep(event.running ? event.step : null);
+                if (!event.running) setFinishedSteps((values) => [...values, event.step]);
+              }
+            })
+          : ((await response.json()) as AssistantAnswer);
+        if (sequence !== sendSequence.current) return;
+        if (isPhoto) {
+          setPhotoAnswer({
+            question: submitted.question,
+            answer: answer.answer,
+            id: attempt.current!.requestId,
+            goalId: submitted.goalId,
+          });
+          setPhotoSaved(false);
+          photoDraft.current = false;
+        }
+        if (answer.conversationId) {
+          setHistoryLoading(true);
+          setConversation(answer.conversationId);
+          await load(answer.conversationId);
+        } else
+          setState((previous) =>
+            previous
+              ? {
+                  ...previous,
+                  messages: [
+                    ...previous.messages,
+                    { role: "user", payload: { question: submitted.question } },
+                    { role: "assistant", payload: answer },
+                  ],
+                }
+              : previous,
+          );
+        setPartial("");
+        setFinishedSteps([]);
+        setActiveStep(null);
+        attempt.current = null;
+        if (sequence === sendSequence.current && editRevision.current === revision) setQuestion("");
+      } catch (cause) {
+        if (sequence !== sendSequence.current) return;
+        attempt.current = null;
+        setActiveStep(null);
+        setError(
+          cause instanceof Error && cause.name === "AbortError"
+            ? "已停止等待回复。"
+            : cause instanceof Error
+              ? cause.message
+              : "请求失败，可重试。",
+        );
+      } finally {
+        pending.current = false;
+        setBusy(false);
+        abort.current = null;
+        void fetch("/api/assistant")
+          .then(async (response) => {
+            if (!response.ok) return;
+            const latest = await response.json();
+            setState((previous) => (previous ? { ...previous, usage: latest.usage } : previous));
+          })
+          .catch(() => undefined);
+      }
+    },
+    [context, conversation, goal, historyLoading, learning, load, question],
+  );
+  useEffect(() => {
+    const startWithGoal = (event: Event): void => {
+      if (!(event instanceof CustomEvent) || typeof event.detail !== "object" || !event.detail)
+        return;
+      const startup = event.detail as { goalId?: unknown; question?: unknown };
+      if (typeof startup.goalId === "string" && typeof startup.question === "string") {
+        setGoal(startup.goalId);
+        setContext(true);
+        setLearning(true);
+        setQuestion(startup.question);
+        setOpen(true);
+        void send(startup.question, { goalId: startup.goalId, learning: true });
+      }
+    };
+    window.addEventListener("study-assistant:startup", startWithGoal);
+    return () => window.removeEventListener("study-assistant:startup", startWithGoal);
+  }, [send]);
   const latestSafetyChecks = state?.messages
     .filter((message) => message.role === "assistant" && message.payload.safetyChecks)
     .at(-1)?.payload.safetyChecks;
