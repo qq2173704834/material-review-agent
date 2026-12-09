@@ -54,7 +54,7 @@ export function WelcomeFlow(): ReactElement {
   }
 
   return (
-    <main className="welcome-page mx-auto grid min-h-[calc(100dvh-2rem)] max-w-5xl items-center gap-8 px-5 py-8 lg:grid-cols-[0.8fr_1.2fr]">
+    <main className="welcome-page mx-auto grid max-w-5xl items-center gap-8 px-5 py-8 lg:grid-cols-[0.8fr_1.2fr]">
       <section className="welcome-hero">
         <div aria-hidden="true" className="whale-hero">
           <svg viewBox="0 0 240 190" role="img" aria-label="小鲸鱼陪你制定备考计划">

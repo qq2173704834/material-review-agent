@@ -160,7 +160,7 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
         if (event.target instanceof Element && !event.target.closest('[aria-label="选择我的考试"]'))
           setIsDirty(true);
       }}
-      className={task ? "max-w-4xl space-y-4" : "max-w-4xl space-y-8"}
+      className={`${task ? "max-w-4xl space-y-4" : "max-w-4xl space-y-8"} notice-task-form`}
     >
       <section className="space-y-3" aria-labelledby="notice-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">

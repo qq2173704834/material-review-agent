@@ -149,7 +149,7 @@ export function searchCampusSchools(
           normalizeSchoolQuery(value).includes(word),
         ),
       ),
-  ).toSorted((a, b) => {
+  ).sort((a, b) => {
     const rank = (school: CampusSchool): number =>
       !words.length && connectedSchools.some((item) => item.id === school.id)
         ? -1

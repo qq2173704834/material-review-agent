@@ -91,7 +91,7 @@ export function scheduleOverdue(value: string, now: number): boolean {
   return Number.isFinite(time) && now >= time + (value.length === 10 ? 86400000 : 0);
 }
 export function sortSchedule(nodes: ScheduleNode[]): ScheduleNode[] {
-  return nodes.toSorted((a, b) => {
+  return [...nodes].sort((a, b) => {
     const left = scheduleTimestamp(a.value),
       right = scheduleTimestamp(b.value);
     return (

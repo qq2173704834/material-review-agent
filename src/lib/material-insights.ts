@@ -43,8 +43,8 @@ export function backgroundSuggestions(materials: ReviewMaterialSummary[]): Mater
 export function sensitiveMaterialWarnings(materials: ReviewMaterialSummary[]): MaterialInsight[] {
   const warnings: MaterialInsight[] = [];
   const patterns = [
-    ["身份证号码", /(?<!\d)\d{17}[\dXx](?!\d)/g],
-    ["手机号码", /(?<!\d)1[3-9]\d{9}(?!\d)/g],
+    ["身份证号码", /(?:^|\D)\d{17}[\dXx](?!\d)/g],
+    ["手机号码", /(?:^|\D)1[3-9]\d{9}(?!\d)/g],
     ["电子邮箱", /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi],
     [
       "可能的凭据",

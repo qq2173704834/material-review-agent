@@ -4,9 +4,18 @@ import nextPlugin from "@next/eslint-plugin-next";
 import reactHooks from "eslint-plugin-react-hooks";
 import globals from "globals";
 import typescriptEslint from "typescript-eslint";
+import compat from "eslint-plugin-compat";
 
 export default defineConfig([
   eslint.configs.recommended,
+  compat.configs["flat/recommended"],
+  {
+    settings: { lintAllEsApis: true },
+  },
+  {
+    files: ["src/lib/server/**", "tests/**"],
+    rules: { "compat/compat": "off" },
+  },
   ...typescriptEslint.configs.recommended,
   {
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
@@ -54,6 +63,7 @@ export default defineConfig([
   globalIgnores([
     ".local-data/**",
     ".next/**",
+    ".next-*/**",
     "out/**",
     "next-env.d.ts",
     "work/**",

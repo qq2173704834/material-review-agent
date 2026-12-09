@@ -2,11 +2,12 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { createClientId } from "@/lib/client-id";
 
 export function notifyScheduleChanged(): void {
   window.dispatchEvent(new Event("personal-schedule-changed"));
   try {
-    localStorage.setItem("personal-schedule-changed", crypto.randomUUID());
+    localStorage.setItem("personal-schedule-changed", createClientId());
   } catch {
     /* Optional cross-tab signal. */
   }

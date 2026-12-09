@@ -164,10 +164,19 @@ details[open] > summary::after {
   border-radius: var(--panel-radius);
   padding: 1.25rem;
   width: min(38rem, 94vw);
+  max-height: 80vh;
   max-height: 80dvh;
   overflow: auto;
   box-shadow: var(--panel-shadow);
   color: var(--foreground);
+}
+.schedule-editor-dialog {
+  max-height: 88vh;
+  max-height: 88dvh;
+}
+.assistant-panel {
+  height: min(82vh, 800px);
+  height: min(82dvh, 800px);
 }
 .filter-sheet::backdrop {
   background: #20183e66;
@@ -313,6 +322,7 @@ article[data-schedule-group] {
     border: 1px solid var(--border);
     border-radius: var(--control-radius);
     box-shadow: var(--panel-shadow);
+    max-height: min(48vh, 24rem);
     max-height: min(48dvh, 24rem);
     padding: 4px;
   }

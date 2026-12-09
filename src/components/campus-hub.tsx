@@ -3,6 +3,7 @@ import { CalendarInput } from "./calendar-input";
 import { WhaleEmptyState } from "./whale-empty-state";
 import { FilterSheet } from "./filter-sheet";
 import { scheduleGroup } from "@/lib/schedule";
+import { createClientId } from "@/lib/client-id";
 import { FilePicker } from "./file-picker";
 import { ScheduleExamCard } from "@/components/schedule-exam-card";
 import { BrowsePosition } from "@/components/browse-back";
@@ -69,7 +70,7 @@ const buttonClass =
   "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-card px-4 py-2 text-sm hover:bg-muted disabled:opacity-50";
 function blankEvent(): CampusEvent {
   return {
-    id: crypto.randomUUID(),
+    id: createClientId(),
     title: "",
     kind: "作业",
     course: "",
@@ -972,7 +973,7 @@ export function CampusHub({
           )}
           <div className="grid gap-4 lg:grid-cols-2">
             {visibleNotices
-              .toSorted((left, right) => {
+              .sort((left, right) => {
                 const rank = (notice: CampusNotice): number =>
                   Number(state.preferences.interests.includes(notice.category)) +
                   Number(
@@ -1418,7 +1419,7 @@ function EventEditor({
         event.preventDefault();
         cancel();
       }}
-      className="schedule-editor-dialog m-auto max-h-[88dvh] w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-slate-950/40"
+      className="schedule-editor-dialog m-auto w-[min(44rem,calc(100vw-2rem))] overflow-y-auto rounded-2xl border border-border bg-card p-0 text-foreground shadow-2xl backdrop:bg-slate-950/40"
     >
       <form
         onSubmit={(event) => void submit(event)}

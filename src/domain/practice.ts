@@ -34,15 +34,14 @@ export const practiceQuestionSchema = z
 export type PracticeQuestion = z.infer<typeof practiceQuestionSchema>;
 export function extractSpeakerScript(text: string): string | undefined {
   for (const line of text.split(/\n/u)) {
-    const markers = [
-      ...line.matchAll(/(?:^|[\s。！？])((?:[A-Z][A-Za-z]{1,20}|[MW])):\s*/gu),
-    ];
+    const markers = [...line.matchAll(/(?:^|[\s。！？])((?:[A-Z][A-Za-z]{1,20}|[MW])):\s*/gu)];
     if (markers.length < 2) continue;
     const turns = markers.flatMap((marker, index) => {
       const start = (marker.index ?? 0) + marker[0].length;
       const end = markers[index + 1]?.index ?? line.length;
       let utterance = line.slice(start, end).trim();
-      const trailingChinese = utterance.search(/(?<=\.)\s+(?=[\p{Script=Han}])/u);
+      const trailingMatch = utterance.match(/\.\s+(?=[\p{Script=Han}])/u);
+      const trailingChinese = trailingMatch?.index === undefined ? -1 : trailingMatch.index + 1;
       if (trailingChinese >= 0) utterance = utterance.slice(0, trailingChinese).trim();
       return utterance ? [`${marker[1]}: ${utterance}`] : [];
     });

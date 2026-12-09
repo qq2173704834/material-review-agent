@@ -13,6 +13,7 @@ import type { PrepStage, PrepTask } from "@/domain/preparation";
 import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/practice";
 import type { practiceHistory } from "@/lib/server/practice-store";
 import { MistakeSemanticSearch } from "./mistake-semantic-search";
+import { createClientId } from "@/lib/client-id";
 
 interface Session {
   id: string;
@@ -78,7 +79,7 @@ export function PracticeSession({
         learning: true,
         planning: true,
         question: "根据我的练习和完成记录调整学习计划",
-        requestId: crypto.randomUUID(),
+        requestId: createClientId(),
       }),
     });
     const value = await response.json();
@@ -339,7 +340,11 @@ export function PracticeSession({
             查看已掌握
           </label>
           <label className="flex min-h-11 items-center gap-2">
-            <input type="checkbox" checked={dueOnly} onChange={(event) => setDueOnly(event.target.checked)} />
+            <input
+              type="checkbox"
+              checked={dueOnly}
+              onChange={(event) => setDueOnly(event.target.checked)}
+            />
             只看今天到期
           </label>
           {history.mistakes
@@ -370,20 +375,24 @@ export function PracticeSession({
                     <button
                       disabled={busy}
                       className="button-secondary min-h-11"
-                      onClick={() => void run(async () => {
-                        await post("review", { id: m.id, correct: true });
-                        await refresh();
-                      })}
+                      onClick={() =>
+                        void run(async () => {
+                          await post("review", { id: m.id, correct: true });
+                          await refresh();
+                        })
+                      }
                     >
                       记住了 · 延后复习
                     </button>
                     <button
                       disabled={busy}
                       className="button-secondary min-h-11"
-                      onClick={() => void run(async () => {
-                        await post("review", { id: m.id, correct: false });
-                        await refresh();
-                      })}
+                      onClick={() =>
+                        void run(async () => {
+                          await post("review", { id: m.id, correct: false });
+                          await refresh();
+                        })
+                      }
                     >
                       还不熟 · 明天再复习
                     </button>

@@ -101,7 +101,7 @@ function ToolPane({
         ),
       ).filter((item) => item.getClientRects().length > 0);
       const first = focusable[0];
-      const last = focusable.at(-1);
+      const last = focusable[focusable.length - 1];
       if (!first) {
         event.preventDefault();
         panel.focus();

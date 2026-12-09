@@ -75,7 +75,7 @@ export function PreparationVoyage({
               ...stages[11]!,
               id: "merged-future-stages",
               name: "后续阶段",
-              end: stages.at(-1)!.end,
+              end: stages[stages.length - 1]!.end,
             },
             stageIds: stages.slice(11).map((stage) => stage.id),
           },

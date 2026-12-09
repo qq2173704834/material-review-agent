@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { GoalMaterialAction } from "./goal-material-action";
+import { createClientId } from "@/lib/client-id";
 import { EvidencePane } from "@/components/evidence-preview";
 import { SourceEvidencePreview } from "@/components/source-evidence-preview";
 import type { ReviewCheckEvidence, SourcePosition } from "@/domain/review";
@@ -130,7 +131,9 @@ export function PreparationCenter({
     [editingStage, setEditingStage] = useState<PrepStage | null>(null),
     [editingAssessment, setEditingAssessment] = useState<PrepAssessment | null>(null);
   const [minutes, setMinutes] = useState(goal.minutesPerDay || 45),
-    [draftItems, setDraftItems] = useState(initialState.drafts.at(-1)?.items ?? []),
+    [draftItems, setDraftItems] = useState(
+      initialState.drafts[initialState.drafts.length - 1]?.items ?? [],
+    ),
     [selected, setSelected] = useState<number[]>([]),
     [replace, setReplace] = useState(false),
     [planPreference, setPlanPreference] = useState(""),
@@ -205,12 +208,13 @@ export function PreparationCenter({
       event.date.includes("T") ? Date.parse(event.date) >= now : event.date.slice(0, 10) >= today,
     )
     .sort((a, b) => a.date.localeCompare(b.date));
-  const draft = state.drafts.at(-1),
+  const draft = state.drafts[state.drafts.length - 1],
     days = learningDays(state.tasks);
   const thisWeek = learningSummary(state.tasks, shiftDay(today, -6), today),
     lastWeek = learningSummary(state.tasks, shiftDay(today, -13), shiftDay(today, -7));
   const assessments = [...state.assessments].sort((a, b) => a.date.localeCompare(b.date));
-  const assessment = assessments.find((item) => item.id === assessmentId) ?? assessments.at(-1);
+  const assessment =
+    assessments.find((item) => item.id === assessmentId) ?? assessments[assessments.length - 1];
   const compared = assessments.find(
     (item) => item.id === compareId && assessment && comparableScores(item, assessment),
   );
@@ -323,7 +327,7 @@ export function PreparationCenter({
         body: JSON.stringify({
           goalId: goal.id,
           expectedRevision: state.revision,
-          requestId: crypto.randomUUID(),
+          requestId: createClientId(),
           minutes,
           dates,
           preference: String(values.get("preference") ?? ""),
@@ -333,8 +337,8 @@ export function PreparationCenter({
       if (!response.ok) throw new Error(body.error);
       const next = body.state as PrepState;
       setState(next);
-      setDraftItems(next.drafts.at(-1)?.items ?? []);
-      setSelected(next.drafts.at(-1)?.items.map((_, i) => i) ?? []);
+      setDraftItems(next.drafts[next.drafts.length - 1]?.items ?? []);
+      setSelected(next.drafts[next.drafts.length - 1]?.items.map((_, i) => i) ?? []);
       setMessage("计划草稿已生成，请核对后采用");
     } catch (cause) {
       setError(
@@ -670,7 +674,7 @@ export function PreparationCenter({
                     const form = event.currentTarget,
                       data = new FormData(form);
                     const task: PrepTask = {
-                      id: editingTask?.id ?? crypto.randomUUID(),
+                      id: editingTask?.id ?? createClientId(),
                       stageId: String(data.get("stage")),
                       title: String(data.get("title")),
                       date: String(data.get("date")),
@@ -783,7 +787,7 @@ export function PreparationCenter({
                       await send({
                         action: "stage",
                         stage: {
-                          id: editingStage?.id ?? crypto.randomUUID(),
+                          id: editingStage?.id ?? createClientId(),
                           name: String(data.get("name")),
                           start: String(data.get("start")),
                           end: String(data.get("end")),
@@ -854,7 +858,7 @@ export function PreparationCenter({
                         return;
                       }
                       setEditingTask({
-                        id: crypto.randomUUID(),
+                        id: createClientId(),
                         title: `学习：${resource.title}`,
                         stageId: activeStage!.id,
                         date: today,
@@ -1302,6 +1306,7 @@ export function PreparationCenter({
                     aria-label={`${date}：${value}${heatMetric === "tasks" ? "项" : "分钟"}`}
                     aria-pressed={heatDay === date}
                     style={{
+                      backgroundColor: "var(--muted)",
                       background: value
                         ? `color-mix(in srgb, var(--primary) ${Math.min(90, 25 + (value / (heatMetric === "tasks" ? 10 : 120)) * 65)}%, var(--card))`
                         : "var(--muted)",
@@ -1364,7 +1369,7 @@ export function PreparationCenter({
                       await send({
                         action: "assessment",
                         assessment: {
-                          id: editingAssessment?.id ?? crypto.randomUUID(),
+                          id: editingAssessment?.id ?? createClientId(),
                           name: String(data.get("name")),
                           date: String(data.get("date")),
                           source: String(data.get("source")),
@@ -1642,7 +1647,7 @@ function ScoreTrend({
 }): ReactElement {
   const comparable = assessments.filter((item) => comparableScores(item, assessment)),
     first = Date.parse(comparable[0]?.date ?? assessment.date),
-    last = Date.parse(comparable.at(-1)?.date ?? assessment.date);
+    last = Date.parse(comparable[comparable.length - 1]?.date ?? assessment.date);
   if (comparable.length < 2) return <p className="prep-muted">添加两次同类成绩后查看趋势。</p>;
   const maximum = assessment.scores.reduce((sum, score) => sum + score.maximum, 0);
   const points = comparable.map((item) => ({
@@ -1704,7 +1709,7 @@ function ScoreTrend({
           {comparable[0]!.date}
         </text>
         <text x="270" y="165" textAnchor="end" fill="currentColor" fontSize="11">
-          {comparable.at(-1)!.date}
+          {comparable[comparable.length - 1]!.date}
         </text>
       </svg>
       {points.map((point) => (

@@ -19,7 +19,7 @@ export async function CampusSummary({ now }: { now: number }): Promise<ReactElem
   const state = campusState(user.id);
   const notices = campusNotices(state.preferences.schoolId)
     .filter((notice) => !notice.withdrawn)
-    .toSorted(
+    .sort(
       (a, b) =>
         Number(state.preferences.interests.includes(b.category)) -
           Number(state.preferences.interests.includes(a.category)) ||
@@ -30,7 +30,7 @@ export async function CampusSummary({ now }: { now: number }): Promise<ReactElem
   const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
   const upcoming = nodes
     .filter((node) => scheduleDate(node.value))
-    .toSorted((a, b) => {
+    .sort((a, b) => {
       const rank = (value: string): number =>
         scheduleDate(value) === today ? 0 : scheduleOverdue(value, now) ? 1 : 2;
       return (

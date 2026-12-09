@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTaskWorkflow } from "@/components/task-workspace";
+import { createClientId } from "@/lib/client-id";
 
 export interface UploadEntry {
   id: string;
@@ -158,7 +159,7 @@ export function useUploadQueue(
             ? "单文件不能超过20 MiB。"
             : "");
       queue.current.push({
-        id: crypto.randomUUID(),
+        id: createClientId(),
         file,
         status: error ? "failed" : "waiting",
         message: error || "等待上传",

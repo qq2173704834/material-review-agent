@@ -4,6 +4,7 @@ import { ContentFeedback } from "@/components/content-feedback";
 import { AgentResultCardView } from "./agent-result-card-view";
 import { AssistantMascot } from "@/components/assistant-mascot";
 import { readAssistantStream } from "@/lib/assistant-stream";
+import { createClientId } from "@/lib/client-id";
 import type { AgentStep } from "@/domain/agent-plan";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
@@ -188,7 +189,7 @@ function AssistantPanel(): ReactElement {
       const revision = editRevision.current;
       const fingerprint = JSON.stringify(submitted);
       if (attempt.current?.fingerprint !== fingerprint)
-        attempt.current = { fingerprint, requestId: crypto.randomUUID() };
+        attempt.current = { fingerprint, requestId: createClientId() };
       setBusy(true);
       setError("");
       abort.current = new AbortController();
@@ -286,11 +287,14 @@ function AssistantPanel(): ReactElement {
     window.addEventListener("study-assistant:startup", startWithGoal);
     return () => window.removeEventListener("study-assistant:startup", startWithGoal);
   }, [send]);
-  const latestSafetyChecks = state?.messages
-    .filter((message) => message.role === "assistant" && message.payload.safetyChecks)
-    .at(-1)?.payload.safetyChecks;
+  const safetyMessages = state?.messages.filter(
+    (message) => message.role === "assistant" && message.payload.safetyChecks,
+  );
+  const latestSafetyChecks = safetyMessages?.[safetyMessages.length - 1]?.payload.safetyChecks;
   return (
-    <div className="assistant-widget fixed right-3 bottom-3 z-50 sm:right-5 sm:bottom-5">
+    <div
+      className={`assistant-widget fixed right-3 bottom-3 z-50 sm:right-5 sm:bottom-5${open ? " is-open" : ""}`}
+    >
       <button
         ref={trigger}
         aria-label="打开考试学习AI助手"
@@ -314,7 +318,7 @@ function AssistantPanel(): ReactElement {
         <section
           role="dialog"
           aria-label="考试学习AI助手"
-          className="assistant-panel absolute right-0 bottom-20 flex h-[min(82dvh,800px)] w-[min(56rem,calc(100vw-1.5rem))] flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-xl"
+          className="assistant-panel absolute right-0 bottom-20 flex w-[min(56rem,calc(100vw-1.5rem))] flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-xl"
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b pb-3">
             <div className="flex items-center gap-2">

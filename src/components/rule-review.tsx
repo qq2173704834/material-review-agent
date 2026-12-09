@@ -9,6 +9,7 @@ import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import type { ReviewRule, ReviewRuleSet } from "@/domain/review-rule";
 import { hasCurrentRuleSources } from "@/domain/review-rule";
 import { describeBound } from "@/lib/numeric-constraints";
+import { createClientId } from "@/lib/client-id";
 import type { RequirementSourceVersion } from "@/domain/review";
 import type { FormEvent, ReactElement } from "react";
 
@@ -267,7 +268,7 @@ export function RuleReview({
       return;
     }
     const rule: ReviewRule = {
-      id: crypto.randomUUID(),
+      id: createClientId(),
       code: "R-999",
       description,
       target,

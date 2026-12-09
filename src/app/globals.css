@@ -70,6 +70,10 @@
 .prep-center {
   min-width: 0;
 }
+.welcome-page {
+  min-height: calc(100vh - 2rem);
+  min-height: calc(100dvh - 2rem);
+}
 .prep-center button,
 .prep-center select,
 .prep-center input:not([type="checkbox"]) {
@@ -78,6 +82,7 @@
 .prep-center button[aria-current="page"],
 .prep-center button[aria-pressed="true"] {
   color: var(--primary);
+  background: var(--muted);
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
 }
 .prep-center .page-tabs button {
@@ -109,6 +114,7 @@
   padding: 1.75rem;
   border: 1px solid var(--border);
   border-radius: 20px;
+  background: linear-gradient(120deg, var(--muted), var(--card));
   background: linear-gradient(
     120deg,
     color-mix(in srgb, var(--primary) 10%, var(--card)),
@@ -133,6 +139,7 @@
   display: inline-flex;
   border-radius: 20px;
   padding: 0.2rem 0.6rem;
+  background: var(--muted);
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
   color: var(--primary);
   font-size: 0.8125rem;
@@ -253,6 +260,7 @@
   overflow-wrap: anywhere;
 }
 .prep-month-grid .has-events {
+  background: var(--muted);
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
   color: var(--primary);
 }
@@ -736,6 +744,7 @@
       width: 100%;
     }
     .assistant-panel {
+      max-height: calc(100vh - 115px);
       max-height: calc(100dvh - 115px);
     }
   }
@@ -1184,7 +1193,7 @@ body {
 .prep-material {
   border-radius: 12px;
 }
-form:has(#notice-heading) {
+.notice-task-form {
   max-width: 1050px;
   background: #fff;
   border: 1px solid var(--border);
@@ -1192,15 +1201,15 @@ form:has(#notice-heading) {
   border-radius: 22px;
   box-shadow: 0 8px 28px -25px #4c316c77;
 }
-form:has(#notice-heading) details {
+.notice-task-form details {
   border-top: 0;
 }
-form:has(#notice-heading) textarea,
-form:has(#notice-heading) input,
-form:has(#notice-heading) select {
+.notice-task-form textarea,
+.notice-task-form input,
+.notice-task-form select {
   border-radius: 11px;
 }
-form:has(#notice-heading) textarea {
+.notice-task-form textarea {
   background: #fbfaff;
 }
 .source-tabs {
@@ -1466,6 +1475,7 @@ form:has(#notice-heading) textarea {
 }
 .review-verdict-filter[aria-pressed="true"] {
   border-color: var(--primary);
+  background: var(--muted);
   background: color-mix(in srgb, var(--primary) 9%, var(--card));
   color: var(--primary);
   font-weight: 600;
@@ -1487,7 +1497,6 @@ form:has(#notice-heading) textarea {
   gap: 0.75rem;
   align-items: start;
 }
-.review-evidence-grid > :has(.source-evidence-preview),
 .review-evidence-grid > p {
   grid-column: 1 / -1;
 }
@@ -1571,7 +1580,6 @@ form:has(#notice-heading) textarea {
   .review-evidence-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .review-evidence-grid > :has(.source-evidence-preview),
   .review-evidence-grid > p {
     grid-column: auto;
   }
@@ -1586,6 +1594,7 @@ form:has(#notice-heading) textarea {
     gap: 0.2rem;
     padding: 0.35rem 0.45rem max(0.35rem, env(safe-area-inset-bottom));
     border-top: 1px solid var(--border);
+    background: var(--card);
     background: color-mix(in srgb, var(--card) 94%, transparent);
     box-shadow: 0 -8px 24px -20px #1f1b3a80;
     backdrop-filter: blur(12px);
@@ -1613,10 +1622,7 @@ form:has(#notice-heading) textarea {
   .mobile-bottom-nav ~ * {
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .assistant-widget:not(:has(.assistant-panel)) {
-    display: none;
-  }
-  .assistant-widget:has(.assistant-panel) {
+  .assistant-widget.is-open {
     bottom: calc(4.7rem + env(safe-area-inset-bottom));
   }
 }
@@ -1771,11 +1777,8 @@ progress,
     width: 32px;
     height: 32px;
   }
-  body:has(.app-main input:focus, .app-main textarea:focus, .app-main select:focus)
-    .assistant-widget:not(:has(.assistant-panel)) {
-    visibility: hidden;
-  }
   .assistant-panel {
+    height: min(75vh, 720px);
     height: min(75dvh, 720px);
     padding: 1rem;
   }
@@ -1881,13 +1884,13 @@ progress,
   }
 }
 
-[data-workflow-tool="sources"] form:has(#notice-heading) {
+[data-workflow-tool="sources"] .notice-task-form {
   padding: 0;
   border: 0;
   border-radius: 0;
   box-shadow: none;
   background: transparent;
 }
-[data-workflow-tool="sources"] form:has(#notice-heading) {
+[data-workflow-tool="sources"] .notice-task-form {
   row-gap: 1rem;
 }
