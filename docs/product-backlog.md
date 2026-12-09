@@ -2,7 +2,7 @@
 
 ## 国赛开发
 
-ENG-134 起按[国赛需求与验收条件](national/requirements.md)分十批实现。[批次进度](national/progress.md)记录逐项验证和截图。
+ENG-134 起按[国赛需求与验收条件](national/requirements.md)实施，当前包含 NAT-27 浏览器兼容与 B1b 插入批。[批次进度](national/progress.md)记录逐项验证和截图。
 
 ENG-095（2026-11-15）已实施上一轮ORG-01—10共40条：39条完成本地工程核对，ORG-10.A4保留实际学生走查。五主入口、个人三个子页面、统一日程、首页限量摘要、来源更正/个人日期、校园选择确认以及材料/学习/助手衔接已落地，详见[逐条验收](information-architecture-acceptance.md)与[迁移清单](information-architecture-migration.md)。没有待开发代码项；旧批次52本地/8部分核对保持，不累加为独立功能数。下方ENG-094仅需求记录保留为历史。
 

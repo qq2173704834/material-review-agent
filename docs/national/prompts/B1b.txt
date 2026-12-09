@@ -1,0 +1,16 @@
+【B1b 浏览器兼容（2—3 小时 + 用户实测，12/10；在 B3 之前执行）】
+
+请先阅读仓库 `AGENTS.md`、`docs/national/README.md`，以及 `docs/national/requirements.md` 中与本批相关的章节和第 3 节“通用约束”。设计参照在 `docs/national/design/`（源文件读法见其中 README，截图在 `images/`）。
+
+本批授权（默认值，用户可改）：可以修改代码、测试与文档，按 `AGENTS.md` 的提交格式在本地按需求组分别提交；不推送 GitHub、不部署云端、不调用付费真实模型、不修改真实用户数据；保留工作区中与本批无关的已有改动，不纳入提交。
+
+要求：任务编号按 `docs/tasks.md` 最新编号顺延登记；每组完成后执行 lint、类型检查、单元测试与相关 e2e，在提交验证段如实写明，未执行的说明原因；完成后更新 `requirements.md` 第 2.2 节对应需求的状态（可在表格末尾加“状态”列）。遇到与 `AGENTS.md` 冲突、需要新外部服务或费用、或需求不清楚时，先记录并停下来问。
+
+汇报时列出：完成了哪些验收条件（编号）、实际验证结果、未完成或降级的部分、需要用户审查或决定的事项。
+
+本批内容：
+NAT-27（A1—A6）：browserslist 与 es-check 检查脚本；PostCSS 在 Tailwind 之后加 postcss-preset-env（cascade-layers、oklab-function）；自写样式的 color-mix()、dvh 回退；eslint-plugin-compat 与现有 toSorted 等修正；过旧浏览器提示条（ES5 内联脚本）；改动前后 6 个页面截图对比；整理旧浏览器实测清单，交给用户在本机实测。新增依赖只限 postcss-preset-env、eslint-plugin-compat、es-check（开发依赖），版本写入提交说明。
+
+完成标准：pnpm check 含兼容检查且通过；构建产物 JS 全部通过 ES2020 检查，CSS 无 @layer 与无回退的 oklch()；新浏览器截图对比无明显差异；全部 e2e 通过。
+
+汇报时附：用户需要在本机实测的浏览器清单与每项要看的三步（登录、免注册体验、AI 助手对话）。
