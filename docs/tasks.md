@@ -72,6 +72,14 @@
 
 验证：自查结果桌面/手机截图与 375/768/1440px 页面检查通过；既有自查回归、Lint、类型、155项单元和生产构建通过。完整逐项记录见 [B7 检查记录](national/review/B7/检查记录.md)。
 
+## ENG-153 BGE-small-zh-v1.5 模型准备与 B8 范围评估（2026-12-09）
+
+用户批准使用 BGE-small-zh-v1.5。按仓库固定 revision `75c43b069aac4d136ba6bc1122f995fedcfd2781` 下载模型文件至被 Git 忽略的 `.local-data/models/bge-small-zh-v1.5/`，约24.5 MB；`pnpm model:fetch:knowledge` 使用仓库固定摘要检查全部文件并通过。模型未进入提交或上传云端。许可按原模型卡记录为 MIT；运行文件为 Xenova 转换的量化 ONNX。
+
+B8 的 NAT-24 还需要浏览器模型文件交付、用户下载确认、IndexedDB 个人向量索引、WebGPU/WASM 回退和隐私边界验收，估计超过 B8 指令规定的单项2小时限制。按指令停止 B8 代码实施，NAT-25 尚未开始。详细停点与续作条件见 [国赛进度](national/progress.md)。
+
+验证：模型获取脚本摘要校验通过；未运行应用测试，因为本任务只准备模型文件并评估实施范围。
+
 ### B7 验收
 
 - ENG-150—152 对应需求已完成本地验收。NAT-09.A1—A6、NAT-10.A1—A5/A3a、NAT-18.A1—A4，以及 NAT-14.A5—A9 的逐项记录、桌面/平板/手机截图和视觉差异见 [B7 检查记录](national/review/B7/检查记录.md)。
