@@ -2,9 +2,17 @@
 
 **面向在校大学生的个人备考中心，让考试信息、学习安排和材料准备衔接起来。**
 
-[演示视频](https://www.bilibili.com/video/BV1Cssg6AEPu/) · [在线网站](https://43-135-50-146.sslip.io) · [安装运行](#安装运行指南) · [技术文档](docs/submission/technical-document.md) · [团队信息](#团队信息)
+[在线体验](https://43-135-50-146.sslip.io)（需通过入口验证并登录） · [演示视频](https://www.bilibili.com/video/BV1Cssg6AEPu/) · [安装运行](#安装运行指南) · [技术文档 PDF](docs/submission/technical-document-national-draft.pdf)
 
-[国赛评审导览](src/app/about/judges/page.tsx) · [本地评测报告](docs/national/review/B9/质量评测报告.md)
+**本地合成评测**：材料 30 份，埋错漏报 0/10、合格误报 0/20；练习引用逐字命中 30/30。检索集 30 条问题的 Recall@5：关键词 0.700，混合检索 0.967。以上为模拟/合成样本结果，不代表真实模型整体效果。
+
+### 现场验证路径（登录后）
+
+| 你会看到什么                         | 怎么触发                                                                |
+| ------------------------------------ | ----------------------------------------------------------------------- |
+| 个人目标与备考航线                   | 打开首页，查看我的考试进度与本周安排                                    |
+| Agent 工具步骤、资料来源和待确认计划 | 在助手中输入“帮我安排这周的复习”，查看步骤与提案卡                      |
+| 练习判分或材料自检的结论与依据       | 按[评审导览](src/app/about/judges/page.tsx)的体验路线进入练习或材料自检 |
 
 ![考试与学习首页：考试入口、本校通知与本人近期事项](docs/assets/readme/home.png)
 
@@ -268,7 +276,7 @@ docs/             技术、环境和使用文档
 
 ## 文档导航
 
-- [技术文档](docs/submission/technical-document.md)：需求分析、架构设计、AI 方案、核心实现与测试部署。
+- [技术文档 PDF](docs/submission/technical-document-national-draft.pdf) · [可编辑 Markdown 源稿](docs/submission/technical-document.md)：需求分析、架构设计、AI 方案、核心实现与测试部署。
 - [环境配置说明](docs/environment-setup.md)：本地环境、原生依赖、环境变量与 Docker 部署。
 - [模型配置说明](docs/model-setup.md)：兼容接口接入、超时和调用控制。
 - [测试说明](tests/README.md)：测试模式、运行方法与场景组织。
@@ -288,6 +296,15 @@ docs/             技术、环境和使用文档
 | 指导教师 | 张洋               |
 
 项目使用 Next.js、React、SQLite、AI SDK 及文档解析等开源组件构建，具体依赖与版本见仓库清单。
+
+## 已知边界与诚实声明
+
+- 未配置独立视觉模型时，图片仅通过现有 OCR 识别文字；图表语义理解未接入。
+- 语音输入和讲解朗读依赖浏览器能力，未配置外部语音服务。
+- 本地混合检索使用 BGE-small-zh-v1.5 与 SQLite；当前内容规模没有独立向量数据库。
+- 评测数字来自开发过程中编写的合成样本；国赛分支尚未运行真实模型效果评测。
+- 同学试用的人数、完成率和入口寻找时间尚无实测记录，不作为验证结果展示。
+- 项目使用 AI 编程代理协助实现和整理；团队需审阅代码并能说明关键逻辑。
 
 ## 国赛版的本地体验
 
