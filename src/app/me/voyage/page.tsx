@@ -40,6 +40,7 @@ export default async function VoyagePage({
       </AppShell>
     );
   const now = await requestTime();
+  const studyHistory = practiceHistory(account.id, goal.id);
   return (
     <AppShell activePage="me">
       <div className="mb-4">
@@ -51,7 +52,10 @@ export default async function VoyagePage({
       <PreparationVoyage
         stages={preparationState(account.id, goal.id).stages}
         tasks={preparationState(account.id, goal.id).tasks}
-        topics={practiceHistory(account.id, goal.id).topics}
+        topics={studyHistory.topics}
+        reviewDueCount={
+          studyHistory.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now).length
+        }
         today={scheduleDate(new Date(now).toISOString())}
         events={personalSchedule(account.id)
           .filter((item) => !item.done && item.goalIds.includes(goal.id))

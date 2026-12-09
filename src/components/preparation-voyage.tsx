@@ -47,6 +47,7 @@ export function PreparationVoyage({
   topics,
   today,
   events = [],
+  reviewDueCount = 0,
   proposal,
   title = "备考航线",
 }: {
@@ -55,6 +56,7 @@ export function PreparationVoyage({
   topics: TopicProgress[];
   today: string;
   events?: EventMarker[];
+  reviewDueCount?: number;
   proposal?: AgentPlan;
   title?: string;
 }): ReactElement {
@@ -145,6 +147,15 @@ export function PreparationVoyage({
           </div>
         )}
       </div>
+      {reviewDueCount > 0 && (
+        <Link
+          className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm font-medium text-orange-950"
+          href="/practice?due=1"
+        >
+          <span>复习浮标 · {reviewDueCount} 道错题待复习</span>
+          <span>开始复习 →</span>
+        </Link>
+      )}
       {points.length ? (
         <>
           <svg

@@ -19,6 +19,7 @@ import { learningEntry } from "./learning-store";
 import { platformDb, consumeRate } from "./platform-db";
 import { generateModelJson, getAiMode } from "./model-client";
 import { summarizeTopicProgress } from "@/domain/practice-progress";
+import { nextReviewDate, nextReviewInterval } from "@/domain/spaced-review";
 
 const sourceId = z.string().regex(/^[a-f0-9-]{32,36}$/);
 const inputSchema = z
@@ -46,7 +47,8 @@ function practiceDb(): ReturnType<typeof platformDb> {
   db.exec(`CREATE TABLE IF NOT EXISTS practice_sessions(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,goal_id TEXT REFERENCES student_goals(id) ON DELETE SET NULL,questions TEXT NOT NULL,responses TEXT,grades TEXT,mode TEXT NOT NULL,created_at INTEGER NOT NULL,submitted_at INTEGER);
     CREATE TABLE IF NOT EXISTS photo_mistakes(user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,id TEXT NOT NULL,goal_id TEXT REFERENCES student_goals(id) ON DELETE SET NULL,question TEXT NOT NULL,answer TEXT NOT NULL,created_at INTEGER NOT NULL,PRIMARY KEY(user_id,id));
     CREATE INDEX IF NOT EXISTS practice_owner ON practice_sessions(user_id,goal_id,submitted_at DESC);
-    CREATE TABLE IF NOT EXISTS practice_mastery(user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,item_id TEXT NOT NULL,PRIMARY KEY(user_id,item_id));`);
+    CREATE TABLE IF NOT EXISTS practice_mastery(user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,item_id TEXT NOT NULL,PRIMARY KEY(user_id,item_id));
+    CREATE TABLE IF NOT EXISTS practice_review_schedule(user_id TEXT NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,item_id TEXT NOT NULL,interval_days INTEGER NOT NULL,due_at INTEGER NOT NULL,last_correct INTEGER NOT NULL,PRIMARY KEY(user_id,item_id));`);
   return db;
 }
 export function seedSamplePractice(userId: string, goalId: string): void {
@@ -468,6 +470,8 @@ export interface PracticeMistake {
   answers: string[];
   response: string[];
   resourceId: string;
+  nextReviewAt: number;
+  intervalDays: number;
 }
 export interface TopicProgress {
   topic: string;
@@ -494,6 +498,14 @@ export function practiceHistory(
       .all(userId)
       .map((row) => row.item_id),
   );
+  const reviewSchedule = new Map(
+    db
+      .prepare<[string], { item_id: string; interval_days: number; due_at: number }>(
+        "SELECT item_id,interval_days,due_at FROM practice_review_schedule WHERE user_id=?",
+      )
+      .all(userId)
+      .map((row) => [row.item_id, row]),
+  );
   const mistakes: PracticeMistake[] = [],
     topicAnswers: { topic: string; correct: boolean }[] = [];
   // Rows arrive newest first. Walk them oldest first before taking each topic's latest 20.
@@ -511,6 +523,8 @@ export function practiceHistory(
           topic: q.topic,
           mastered: mastered.has(q.id),
           submittedAt: row.submitted_at,
+          nextReviewAt: reviewSchedule.get(q.id)?.due_at ?? row.submitted_at + 86400000,
+          intervalDays: reviewSchedule.get(q.id)?.interval_days ?? 1,
           answers: q.answers,
           response: responses[index]!,
           resourceId: q.resourceId,
@@ -532,6 +546,8 @@ export function practiceHistory(
       topic: "学生上传",
       mastered: mastered.has(p.id),
       submittedAt: p.created_at,
+      nextReviewAt: reviewSchedule.get(p.id)?.due_at ?? p.created_at + 86400000,
+      intervalDays: reviewSchedule.get(p.id)?.interval_days ?? 1,
       answers: [p.answer],
       response: [],
       resourceId: "",
@@ -541,6 +557,19 @@ export function practiceHistory(
     mistakes,
     topics: summarizeTopicProgress(topicAnswers),
   };
+}
+export function recordMistakeReview(userId: string, input: unknown, now = Date.now()): void {
+  const { id, correct } = z.strictObject({ id: z.uuid(), correct: z.boolean() }).parse(input);
+  const mistake = practiceHistory(userId).mistakes.find((item) => item.id === id);
+  if (!mistake || mistake.mastered) throw new Error("这道错题当前不可复习。");
+  const intervalDays = nextReviewInterval(mistake.intervalDays, correct);
+  platformDb()
+    .prepare(
+      `INSERT INTO practice_review_schedule(user_id,item_id,interval_days,due_at,last_correct)
+       VALUES(?,?,?,?,?) ON CONFLICT(user_id,item_id) DO UPDATE SET
+       interval_days=excluded.interval_days,due_at=excluded.due_at,last_correct=excluded.last_correct`,
+    )
+    .run(userId, id, intervalDays, nextReviewDate(now, intervalDays), Number(correct));
 }
 export function setPracticeMastery(userId: string, input: unknown): void {
   const { id, mastered } = z.strictObject({ id: z.uuid(), mastered: z.boolean() }).parse(input);

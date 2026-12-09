@@ -28,7 +28,8 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
   const tasks = preparation
     ? preparation.tasks.filter((t) => t.date >= monday && t.date <= sunday)
     : [];
-  const allTopics = goal ? practiceHistory(account.id, goal.id).topics : [];
+  const studyHistory = goal ? practiceHistory(account.id, goal.id) : undefined;
+  const allTopics = studyHistory?.topics ?? [];
   const weak = goal ? allTopics.find((t) => t.count >= 5 && t.correct / t.count < 0.75) : undefined;
   const next = goal
     ? personalSchedule(account.id)
@@ -119,6 +120,9 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
           stages={preparation.stages}
           tasks={preparation.tasks}
           topics={allTopics}
+          reviewDueCount={
+            studyHistory?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now).length ?? 0
+          }
           today={today}
           events={personalSchedule(account.id)
             .filter((item) => !item.done && item.goalIds.includes(goal.id))

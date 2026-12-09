@@ -9,6 +9,7 @@ import {
   startPractice,
   answerPracticeItem,
   submitPractice,
+  recordMistakeReview,
 } from "@/lib/server/practice-store";
 export async function GET(request: Request): Promise<Response> {
   const account = sessionAccount(request);
@@ -73,6 +74,9 @@ export async function POST(request: Request): Promise<Response> {
         return Response.json({ ok: true });
       case "mastery":
         setPracticeMastery(account.id, input);
+        return Response.json({ ok: true });
+      case "review":
+        recordMistakeReview(account.id, input);
         return Response.json({ ok: true });
       default:
         return Response.json({ error: "操作不存在。" }, { status: 400 });
