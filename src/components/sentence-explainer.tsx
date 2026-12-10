@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { SENTENCE_DEMO, type SentenceExplanation } from "@/domain/sentence-explanation";
+import { FilePicker } from "@/components/file-picker";
 
 const colors: Record<string, string> = {
   主干: "bg-[#D9D0F7] decoration-[#6D4FD8]",
@@ -12,7 +13,13 @@ const colors: Record<string, string> = {
   待分析: "bg-[#EEE9FF] decoration-[#6D4FD8]",
 };
 
-export function SentenceExplainer({ accountId }: { accountId: string }): ReactElement {
+export function SentenceExplainer({
+  accountId,
+  imageOcrAvailable,
+}: {
+  accountId: string;
+  imageOcrAvailable: boolean;
+}): ReactElement {
   const [sentence, setSentence] = useState(SENTENCE_DEMO);
   const [explanation, setExplanation] = useState<SentenceExplanation | null>(null);
   const [mode, setMode] = useState<"mock" | "live">("mock");
@@ -27,6 +34,8 @@ export function SentenceExplainer({ accountId }: { accountId: string }): ReactEl
   const [savedSentences, setSavedSentences] = useState<
     Array<{ sentence: string; savedAt: string }>
   >([]);
+  const [recognizedText, setRecognizedText] = useState("");
+  const [imageLoading, setImageLoading] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
   const bookKey = `sentence-book:${accountId}`;
 
@@ -35,6 +44,32 @@ export function SentenceExplainer({ accountId }: { accountId: string }): ReactEl
   const tokenRoles = words.map((_, index) =>
     explanation?.components.find((component) => index >= component.start && index <= component.end),
   );
+  const recognizedSentences =
+    recognizedText
+      .match(/[^.!?\n]+[.!?]?/gu)
+      ?.map((value) => value.trim())
+      .filter(Boolean) ?? [];
+
+  async function readSentenceImage(file?: File): Promise<void> {
+    if (!file) return;
+    setImageLoading(true);
+    setMessage("");
+    const form = new FormData();
+    form.set("image", file);
+    try {
+      const response = await fetch("/api/study-image", { method: "POST", body: form });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "图片识别失败。");
+      setRecognizedText(typeof result.text === "string" ? result.text : "");
+      setMessage(
+        result.text ? "文字已识别，可以修改后选择一句。" : "没有识别到文字，可以手动输入句子。",
+      );
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "图片识别失败。");
+    } finally {
+      setImageLoading(false);
+    }
+  }
 
   useEffect(
     () => () => {
@@ -121,6 +156,87 @@ export function SentenceExplainer({ accountId }: { accountId: string }): ReactEl
   return (
     <div className="space-y-5">
       <section className="surface space-y-4 rounded-3xl p-5 sm:p-8">
+        {!imageOcrAvailable && (
+          <p className="text-sm text-muted-foreground">图片识别暂不可用，可以粘贴句子继续拆解。</p>
+        )}
+        {imageOcrAvailable && (
+          <div className="space-y-3 rounded-2xl border border-dashed p-4">
+            <label className="block space-y-2 font-medium" htmlFor="sentence-image">
+              从图片识别句子
+              <FilePicker
+                id="sentence-image"
+                accept="image/jpeg,image/png"
+                disabled={loading || imageLoading}
+                onChange={(event) => {
+                  void readSentenceImage(event.currentTarget.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+                className="block min-h-11 w-full"
+              />
+            </label>
+            {imageLoading && (
+              <p role="status" className="text-sm">
+                正在识别图片…
+              </p>
+            )}
+            {recognizedText && (
+              <>
+                <label
+                  className="block space-y-2 text-sm font-medium"
+                  htmlFor="sentence-image-text"
+                >
+                  识别文字（可修改）
+                  <textarea
+                    id="sentence-image-text"
+                    value={recognizedText}
+                    onChange={(event) => setRecognizedText(event.target.value.slice(0, 2600))}
+                    maxLength={2600}
+                    rows={4}
+                    className="w-full rounded-xl border bg-card p-3 font-normal leading-7"
+                  />
+                </label>
+                {recognizedSentences.length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm text-muted-foreground">选择要拆解的句子</p>
+                    <ul className="space-y-2">
+                      {recognizedSentences.map((candidate, index) => {
+                        const count = candidate.split(/\s+/u).filter(Boolean).length;
+                        return (
+                          <li
+                            key={`${index}-${candidate}`}
+                            className="flex flex-wrap items-center gap-3 rounded-xl bg-muted/60 p-3"
+                          >
+                            <span lang="en" className="min-w-0 flex-1 text-sm leading-6">
+                              {candidate}
+                            </span>
+                            <button
+                              type="button"
+                              className="button-secondary min-h-9"
+                              disabled={count < 8 || count > 80 || loading}
+                              onClick={() => {
+                                setSentence(candidate);
+                                setExplanation(null);
+                                setSaved(false);
+                                setMessage("已选中句子，可编辑后开始拆解。");
+                              }}
+                            >
+                              使用这句
+                            </button>
+                            {(count < 8 || count > 80) && (
+                              <span className="text-xs text-muted-foreground">
+                                {count} 词，需 8—80 词
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
         <label className="block space-y-2 font-medium" htmlFor="sentence-input">
           输入一个英文长句
           <textarea

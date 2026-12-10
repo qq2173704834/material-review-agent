@@ -1,6 +1,7 @@
 import "server-only";
 
 import { copyFile, mkdir } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { createWorker, OEM } from "tesseract.js";
@@ -10,6 +11,21 @@ const OCR_LANGUAGES = ["chi_sim", "eng"] as const;
 let workerPromise: Promise<Worker> | undefined;
 let queuedRecognition: Promise<void> = Promise.resolve();
 let pendingRecognitionCount = 0;
+
+export function imageOcrAvailable(): boolean {
+  return OCR_LANGUAGES.every((code) =>
+    existsSync(
+      resolve(
+        process.cwd(),
+        "node_modules",
+        "@tesseract.js-data",
+        code,
+        "4.0.0_best_int",
+        `${code}.traineddata.gz`,
+      ),
+    ),
+  );
+}
 
 async function loadLanguage(
   code: (typeof OCR_LANGUAGES)[number],
