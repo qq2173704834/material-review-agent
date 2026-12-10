@@ -281,7 +281,11 @@ export function MistakeSemanticSearch({
         placeholder="输入知识点或题目内容"
       />
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-muted-foreground" role="status">
+        <p
+          className="text-xs text-muted-foreground"
+          role="status"
+          data-testid="mistake-search-status"
+        >
           {status}
         </p>
         {!enabled && (
