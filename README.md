@@ -341,3 +341,5 @@ docs/             技术、环境和使用文档
 本地中文知识检索使用 BAAI/bge-small-zh-v1.5 量化 ONNX 模型，模型卡标注 MIT 许可。模型权重与 tokenizer 约24.5 MB，浏览器 WASM 运行时约21.6 MB，首次启用合计约46.1 MB（页面按约47 MB提示）。执行 `node scripts/fetch-embedding-model.mjs` 获取并校验文件，网络需要时可加 `--mirror`。设置 `RAG_MODE=hybrid` 后重启服务即可使用。默认缓存位于数据目录的 `models/bge-small-zh-v1.5`。执行 `node scripts/evaluate-knowledge.mjs` 可复测关键词与混合检索。独立设置 `RAG_MATERIAL_MODE=hybrid` 可在同一批已选择的材料片段内重新排序，材料向量只在请求期间使用。
 
 运行 `pnpm evaluate:national` 会构建模拟版，运行材料、检索、Agent、练习及本地受控模型对照，并生成[评测结果](docs/national-evaluation.md)。首次运行浏览器测试前执行 `pnpm test:install`。各项验收、外部配置和人工核对条件见[国赛验收记录](docs/national-acceptance.md)。
+
+部署后如需运行评审路线公网冒烟检查，在 PowerShell 设置 `PUBLIC_BASE_URL` 为网站地址后执行 `pnpm test:public-smoke`。网站入口带 Basic 验证时，同时设置 `PUBLIC_HTTP_USERNAME` 和 `PUBLIC_HTTP_PASSWORD`。检查会创建一个独立示例访客会话，按现有规则24小时后过期，检查首页、助手、练习路线及核心 API JSON 响应；它不重置已有账号或材料数据。公网检查计划在 12 月 26 日部署核对时执行。
