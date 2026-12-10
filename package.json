@@ -45,7 +45,8 @@
     "evaluate:knowledge": "node scripts/evaluate-knowledge.mjs",
     "model:fetch:knowledge": "node scripts/fetch-embedding-model.mjs",
     "evaluate:ocr": "node scripts/evaluate-ocr.mjs",
-    "start:deploy": "node scripts/start-production.mjs"
+    "start:deploy": "node scripts/start-production.mjs",
+    "mcp:stdio": "node scripts/mcp-stdio.mjs"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.90",

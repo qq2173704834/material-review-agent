@@ -47,7 +47,7 @@ const scoring = [
       {
         name: "工具调用",
         weight: "4%",
-        description: "Agent 根据任务选择已登记工具，程序执行并校验参数。",
+        description: "Function Calling（站内 Agent）+ 本地 stdio MCP（4项只读工具）。",
         href: "/",
       },
     ],

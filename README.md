@@ -314,6 +314,30 @@ docs/             技术、环境和使用文档
 
 账号设置中的“外部助手只读访问”可生成个人令牌。复制到当前终端的 `MCP_TOKEN` 环境变量后运行 `node scripts/mcp-client.mjs`，客户端会连接本机 3000 端口、列出工具并查询本人目标。其他地址通过 `MCP_URL` 指定。外部客户端选择 Streamable HTTP，地址使用网站的 `/api/mcp`，请求头采用 Bearer 令牌。撤销后令牌立即失效。
 
+### 本机 stdio MCP（只读）
+
+本机 MCP 服务不需要生成令牌，也不会开放网络端口。先用目标账号登录网站一次以初始化数据库，再在 MCP 客户端配置中添加：
+
+```json
+{
+  "mcpServers": {
+    "exam-study-local": {
+      "command": "pnpm",
+      "args": ["mcp:stdio"],
+      "cwd": "E:\\Projects\\material-review-agent",
+      "env": {
+        "MCP_ACCOUNT_USERNAME": "本机账号用户名",
+        "REVIEW_DATA_DIR": "本机数据目录"
+      }
+    }
+  }
+}
+```
+
+把 `cwd` 改成本地仓库目录，`REVIEW_DATA_DIR` 改成网站当前使用的数据目录；两者需与本机环境一致。服务仅提供 `searchExams`、`myGoals`、`mySchedule`、`searchResources` 四项查询，不含写入工具。截图中的目标为自动生成的隔离样例数据。
+
+![本机 stdio MCP 只读服务连接与查询结果](docs/national/review/B10/nat12-mcp-stdio.png)
+
 本地中文知识检索使用 BAAI/bge-small-zh-v1.5（原模型许可 MIT）的量化 ONNX 版本。执行 `node scripts/fetch-embedding-model.mjs` 获取并校验文件，网络需要时可加 `--mirror`。设置 `RAG_MODE=hybrid` 后重启服务即可使用。默认缓存位于数据目录的 `models/bge-small-zh-v1.5`。执行 `node scripts/evaluate-knowledge.mjs` 可复测关键词与混合检索。独立设置 `RAG_MATERIAL_MODE=hybrid` 可在同一批已选择的材料片段内重新排序，材料向量只在请求期间使用。
 
 运行 `pnpm evaluate:national` 会构建模拟版，运行材料、检索、Agent、练习及本地受控模型对照，并生成[评测结果](docs/national-evaluation.md)。首次运行浏览器测试前执行 `pnpm test:install`。各项验收、外部配置和人工核对条件见[国赛验收记录](docs/national-acceptance.md)。
