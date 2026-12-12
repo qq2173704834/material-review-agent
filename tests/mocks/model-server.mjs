@@ -91,27 +91,38 @@ const server = createServer(async (request, response) => {
         ],
       };
     } else if (context.rule && Array.isArray(context.snippets)) {
-      if (context.rule.description.includes("SLOW_MODEL"))
-        await new Promise((resolve) => setTimeout(resolve, 5000));
-      const snippet = context.snippets[0];
-      const passed = snippet.text.includes("100");
-      const quotedText = snippet.text.slice(0, 200);
-      result = {
-        matching: "confirmed",
-        targetMaterialIds: [snippet.materialId],
-        verdict: passed ? "passed" : "failed",
-        reason: passed ? "材料给出了可核对的样本量。" : "材料只有标题，没有提供样本量。",
-        recommendation: passed ? "" : "补充实际样本量与测试结果。",
-        evidence: [
-          {
-            materialId: snippet.materialId,
-            segmentIndex: snippet.segmentIndex,
-            quotedText: context.rule.description.includes("INVALID_EVIDENCE")
-              ? "模型编造的材料句子"
-              : quotedText,
-          },
-        ],
-      };
+      if (!context.snippets.length) {
+        result = {
+          matching: "none",
+          targetMaterialIds: [],
+          verdict: "pending",
+          reason: "本档未提供检索片段，无法确认材料是否满足要求。",
+          recommendation: "补充可检索材料后再检查。",
+          evidence: [],
+        };
+      } else {
+        if (context.rule.description.includes("SLOW_MODEL"))
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+        const snippet = context.snippets[0];
+        const passed = snippet.text.includes("100");
+        const quotedText = snippet.text.slice(0, 200);
+        result = {
+          matching: "confirmed",
+          targetMaterialIds: [snippet.materialId],
+          verdict: passed ? "passed" : "failed",
+          reason: passed ? "材料给出了可核对的样本量。" : "材料只有标题，没有提供样本量。",
+          recommendation: passed ? "" : "补充实际样本量与测试结果。",
+          evidence: [
+            {
+              materialId: snippet.materialId,
+              segmentIndex: snippet.segmentIndex,
+              quotedText: context.rule.description.includes("INVALID_EVIDENCE")
+                ? "模型编造的材料句子"
+                : quotedText,
+            },
+          ],
+        };
+      }
     } else if (Array.isArray(context.passages) && Number.isInteger(context.count)) {
       result = {
         items: context.passages.slice(0, context.count).map((passage, index) => {
