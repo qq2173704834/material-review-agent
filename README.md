@@ -1,8 +1,10 @@
+[在线体验](https://43-135-50-146.sslip.io)（通过入口验证后可免注册体验）
+
 # 考试与学习
 
 **面向在校大学生的个人备考中心，让考试信息、学习安排和材料准备衔接起来。**
 
-[在线体验](https://43-135-50-146.sslip.io)（通过入口验证后可免注册体验） · [演示视频](https://www.bilibili.com/video/BV1Cssg6AEPu/) · [安装运行](#安装运行指南) · [技术文档 PDF](docs/submission/technical-document-national-draft.pdf)
+[演示视频](https://www.bilibili.com/video/BV1Cssg6AEPu/) · [安装运行](#安装运行指南) · [技术文档 PDF](docs/submission/technical-document-national-draft.pdf)
 
 **本地合成评测**：材料 30 份，埋错漏报 0/10、合格误报 0/20；练习引用逐字命中 30/30。检索集 30 条问题的 Recall@5：关键词 0.700，混合检索 0.967。以上为模拟/合成样本结果，不代表真实模型整体效果。
 
