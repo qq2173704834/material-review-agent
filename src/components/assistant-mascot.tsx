@@ -1,6 +1,7 @@
 "use client";
 import {
   useEffect,
+  useId,
   useState,
   type CSSProperties,
   type PointerEvent,
@@ -8,7 +9,7 @@ import {
 } from "react";
 
 /** Original project artwork, shared by the launcher and conversation header. */
-type Mood = "idle" | "thinking" | "complete" | "adjusted" | "error";
+type Mood = "idle" | "thinking" | "reading" | "planning" | "complete" | "adjusted" | "error";
 const faces: Record<Mood, ReactElement> = {
   idle: (
     <g>
@@ -45,6 +46,30 @@ const faces: Record<Mood, ReactElement> = {
       <circle cx="64" cy="12" r="2.6" fill="#6D4FD8" />
       <circle cx="71" cy="12" r="2.6" fill="#8B74E4" />
       <circle cx="78" cy="12" r="2.6" fill="#A795EC" />
+    </g>
+  ),
+  reading: (
+    <g>
+      <ellipse cx="28" cy="39" rx="3" ry="4" fill="#154964" />
+      <ellipse cx="49" cy="39" rx="3" ry="4" fill="#154964" />
+      <path
+        d="M62 16q8-5 16 0v12q-8-5-16 0zm0 0q-8-5-16 0v12q8-5 16 0"
+        fill="#fff"
+        stroke="#6D4FD8"
+        strokeWidth="2"
+      />
+      <path d="M62 16v12" stroke="#6D4FD8" strokeWidth="2" />
+    </g>
+  ),
+  planning: (
+    <g>
+      <ellipse cx="28" cy="39" rx="3" ry="4" fill="#154964" />
+      <ellipse cx="49" cy="39" rx="3" ry="4" fill="#154964" />
+      <path d="M58 20l8-7 9 5-2 10-10 3z" fill="#fff" stroke="#6D4FD8" strokeWidth="2" />
+      <path d="M59 23l6 3 8-7" fill="none" stroke="#2F9E91" strokeWidth="2" />
+      <circle cx="58" cy="20" r="2.5" fill="#FF9A3C" />
+      <circle cx="73" cy="18" r="2.5" fill="#FF9A3C" />
+      <circle cx="63" cy="31" r="2.5" fill="#FF9A3C" />
     </g>
   ),
   complete: (
@@ -109,12 +134,15 @@ export function AssistantMascot({
   thinking = false,
   mood = "idle",
   interactive = false,
+  size = 48,
 }: {
   thinking?: boolean;
   mood?: Mood;
   interactive?: boolean;
+  size?: number;
 }): ReactElement {
   const state = thinking ? "thinking" : mood;
+  const coatId = useId();
   const [gaze, setGaze] = useState({ x: 0, y: 0 });
   const [passwordActive, setPasswordActive] = useState(false);
   useEffect(() => {
@@ -143,8 +171,8 @@ export function AssistantMascot({
   return (
     <svg
       aria-hidden="true"
-      width="48"
-      height="48"
+      width={size}
+      height={size}
       viewBox="0 0 84 80"
       data-mood={state}
       className={`assistant-mascot shrink-0 ${state === "thinking" ? "is-thinking" : ""} ${interactive ? "is-interactive" : ""} ${passwordActive ? "is-password-active" : ""}`}
@@ -156,7 +184,17 @@ export function AssistantMascot({
           : undefined
       }
     >
-      <ellipse cx="39" cy="73" rx="24" ry="3" fill="#0f766e" opacity=".12" />
+      {interactive ? (
+        <defs>
+          <radialGradient id={coatId} cx=".28" cy=".15" r=".88">
+            <stop stopColor="#bbfff4" />
+            <stop offset=".49" stopColor="#55d7df" />
+            <stop offset="1" stopColor="#438acb" />
+          </radialGradient>
+        </defs>
+      ) : (
+        <ellipse cx="39" cy="73" rx="24" ry="3" fill="#0f766e" opacity=".12" />
+      )}
       <g className="mascot-body">
         <path
           className="mascot-tail"
@@ -167,10 +205,20 @@ export function AssistantMascot({
         />
         <path
           d="M12 43C12 23 27 16 40 19C55 19 65 32 65 47C66 63 53 69 36 67C19 66 9 58 12 43Z"
-          fill="#64c9d9"
+          fill={interactive ? `url(#${coatId})` : "#64c9d9"}
           stroke="#17546e"
           strokeWidth="2"
         />
+        {interactive && (
+          <path
+            d="M17 38Q18 32 23 29"
+            fill="none"
+            stroke="#fff"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            opacity=".72"
+          />
+        )}
         <path d="M17 48Q37 58 61 48Q61 64 38 64Q20 63 17 48" fill="#e5fbff" />
         <path
           d="M20 25L23 16L29 18L33 12L39 16L46 12L50 19L57 18L59 28Q39 20 20 25Z"

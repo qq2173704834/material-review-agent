@@ -570,6 +570,8 @@ export function PreparationCenter({
       {view === "roadmap" && (
         <>
           <PreparationVoyage
+            goalId={goal.id}
+            view="editor"
             stages={state.stages}
             tasks={state.tasks}
             topics={topics}

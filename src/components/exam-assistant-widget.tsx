@@ -54,7 +54,9 @@ function AssistantPanel(): ReactElement {
     [learning, setLearning] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [celebrating, setCelebrating] = useState(false);
   const photoDraft = useRef(false);
+  const celebrationTimer = useRef<number | undefined>(undefined);
   const [photoAnswer, setPhotoAnswer] = useState<{
     question: string;
     answer: string;
@@ -72,6 +74,21 @@ function AssistantPanel(): ReactElement {
     const area = scrollArea.current;
     if (area && busy && following.current) area.scrollTop = area.scrollHeight;
   }, [busy, partial, activeStep, finishedSteps]);
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent("study-assistant:panel", { detail: { open } }));
+  }, [open]);
+  useEffect(() => {
+    const celebrate = (): void => {
+      window.clearTimeout(celebrationTimer.current);
+      setCelebrating(true);
+      celebrationTimer.current = window.setTimeout(() => setCelebrating(false), 900);
+    };
+    window.addEventListener("study-assistant:celebrate", celebrate);
+    return () => {
+      window.removeEventListener("study-assistant:celebrate", celebrate);
+      window.clearTimeout(celebrationTimer.current);
+    };
+  }, []);
   const historyAbort = useRef<AbortController | null>(null);
   const historySequence = useRef(0);
   const sendSequence = useRef(0);
@@ -81,6 +98,21 @@ function AssistantPanel(): ReactElement {
   const abort = useRef<AbortController | null>(null),
     trigger = useRef<HTMLButtonElement>(null),
     input = useRef<HTMLTextAreaElement>(null);
+  const assistantMood = error
+    ? "error"
+    : celebrating
+      ? "adjusted"
+      : busy && activeStep
+        ? /search|retrieve|exams|resources|timeline/iu.test(activeStep.name)
+          ? "reading"
+          : /schedule|plan|practice|material/iu.test(activeStep.name)
+            ? "planning"
+            : "thinking"
+        : busy
+          ? "thinking"
+          : finishedSteps.length
+            ? "complete"
+            : "idle";
   const load = useCallback(async (id = ""): Promise<void> => {
     historyAbort.current?.abort();
     const controller = new AbortController();
@@ -309,9 +341,9 @@ function AssistantPanel(): ReactElement {
           if (open) close();
           else setOpen(true);
         }}
-        className="assistant-trigger flex items-center gap-2 rounded-full border bg-card p-3 shadow-lg"
+        className={`assistant-trigger flex items-center gap-2 rounded-full border bg-card p-3 shadow-lg${open ? " invisible pointer-events-none" : ""}`}
       >
-        <AssistantMascot thinking={busy} />
+        <AssistantMascot thinking={busy && assistantMood === "thinking"} mood={assistantMood} />
         <span className="hidden sm:inline">考试学习助手</span>
       </button>
       {open && (
@@ -322,7 +354,11 @@ function AssistantPanel(): ReactElement {
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b pb-3">
             <div className="flex items-center gap-2">
-              <AssistantMascot thinking={busy} />
+              <AssistantMascot
+                size={56}
+                thinking={busy && assistantMood === "thinking"}
+                mood={assistantMood}
+              />
               <div>
                 <h2 className="text-base font-semibold">考试学习AI助手</h2>
                 <p className="text-xs text-muted-foreground">

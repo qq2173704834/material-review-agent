@@ -11,12 +11,14 @@ import { preparationState } from "@/lib/server/preparation-store";
 import { practiceHistory } from "@/lib/server/practice-store";
 import { personalSchedule } from "@/lib/server/personal-schedule";
 import { CATEGORY_LABELS } from "@/domain/exam-catalog";
-import { countdownLabel } from "@/lib/goal-schedule";
 import { scheduleDate } from "@/lib/schedule";
+import { campusState, campusNotices } from "@/lib/server/campus-store";
+import { CAMPUS_SCHOOLS } from "@/domain/campus-schools";
 import { GoalMaterialAction } from "./goal-material-action";
 import { OpenStudyAssistant } from "./open-study-assistant";
 import { PreparationVoyage } from "./preparation-voyage";
 import { AssistantStartup } from "./assistant-startup";
+
 export async function HomeProgress({ now }: { now: number }): Promise<ReactElement | null> {
   const account = sessionAccount(new Request("http://local", { headers: await headers() }));
   if (!account)
@@ -36,125 +38,119 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
         </div>
       </section>
     );
-  const goal = studentGoals(account.id).find((g) => g.state === "active");
+
+  const goal = studentGoals(account.id).find((item) => item.state === "active");
   const today = scheduleDate(new Date(now).toISOString());
   const weekday = (new Date(today).getUTCDay() + 6) % 7;
   const monday = new Date(Date.parse(today) - weekday * 86400000).toISOString().slice(0, 10);
   const sunday = new Date(Date.parse(monday) + 6 * 86400000).toISOString().slice(0, 10);
   const preparation = goal ? preparationState(account.id, goal.id) : undefined;
-  const tasks = preparation
-    ? preparation.tasks.filter((t) => t.date >= monday && t.date <= sunday)
+  const weekTasks =
+    preparation?.tasks.filter((task) => task.date >= monday && task.date <= sunday) ?? [];
+  const history = goal ? practiceHistory(account.id, goal.id) : undefined;
+  const campusPreferences = campusState(account.id).preferences;
+  const selectedSchool = CAMPUS_SCHOOLS.find((school) => school.id === campusPreferences.schoolId);
+  const schoolNotices = selectedSchool
+    ? campusNotices(selectedSchool.id)
+        .filter((notice) => !notice.withdrawn)
+        .slice(0, 3)
+        .map(({ id, title, publishedAt }) => ({ id, title, publishedAt }))
     : [];
-  const studyHistory = goal ? practiceHistory(account.id, goal.id) : undefined;
-  const allTopics = studyHistory?.topics ?? [];
-  const weak = goal ? allTopics.find((t) => t.count >= 5 && t.correct / t.count < 0.75) : undefined;
+  const schedule = personalSchedule(account.id);
   const next = goal
-    ? personalSchedule(account.id)
+    ? schedule
         .filter(
-          (n) =>
-            !n.done &&
-            n.goalIds.includes(goal.id) &&
-            /截止|结束/.test(n.label) &&
-            scheduleDate(n.value) >= today,
+          (item) =>
+            !item.done &&
+            item.goalIds.includes(goal.id) &&
+            /报名|截止|作业|考试/.test(item.label) &&
+            /^\d{4}-\d{2}-\d{2}/u.test(item.value) &&
+            scheduleDate(item.value) >= today,
         )
         .sort((a, b) => a.value.localeCompare(b.value))[0]
     : undefined;
-  const countdown = next ? countdownLabel(next.value, now) : "时间待公布";
-  const remainingDays = next
-    ? Math.max(0, Math.ceil((Date.parse(scheduleDate(next.value)) - Date.parse(today)) / 86400000))
-    : null;
-  const ringOffset =
-    remainingDays === null ? 188 : 188 - (Math.max(0, 30 - remainingDays) / 30) * 188;
+
   return (
     <>
       <AssistantStartup />
-      <section className="home-hero">
-        <div className="home-hero-copy">
-          <h1 className="font-semibold tracking-tight">我的考试进度</h1>
-          {sampleKind(account.id) && <SampleButton reset />}
-          {goal ? (
-            <>
-              <h2 className="my-3 text-2xl">{CATEGORY_LABELS[goal.category]}</h2>
-              <div className="home-deadline">
-                <div
-                  className="home-deadline-ring"
-                  aria-label={`${next?.label ?? "下一个截止"}：${countdown}`}
-                >
-                  <svg viewBox="0 0 72 72" aria-hidden="true">
-                    <circle className="home-deadline-track" cx="36" cy="36" r="30" />
-                    <circle
-                      className="home-deadline-progress"
-                      cx="36"
-                      cy="36"
-                      r="30"
-                      strokeDasharray="188"
-                      strokeDashoffset={ringOffset}
-                    />
-                  </svg>
-                  <span>{remainingDays === null ? "—" : remainingDays}</span>
-                  <small>{remainingDays === null ? "待定" : "天"}</small>
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{next?.label ?? "下一项截止"}</p>
-                  <p className="mt-1 text-xl font-semibold">{countdown}</p>
-                </div>
-              </div>
-              <p className="my-3">
-                本周完成 {tasks.filter((t) => t.doneOn).length} / {tasks.length} 项 ·{" "}
-                {weak ? "优先复习 " + weak.topic : "暂无足够的薄弱项记录"}
-              </p>
-              <div className="flex flex-wrap gap-2">
-                <OpenStudyAssistant goalId={goal.id} />
-                <Link className="button-secondary min-h-11" href={"/practice?goal=" + goal.id}>
-                  练 5 题
-                </Link>
-                <Link className="button-secondary min-h-11" href="/learn/sentence">
-                  长难句拆解
-                </Link>
-              </div>
-              <Link
-                className="mt-3 inline-flex min-h-11 items-center underline"
-                href={`/me/voyage?goal=${goal.id}`}
-              >
-                查看完整备考航线 →
-              </Link>
-              <div className="mt-2">
-                <GoalMaterialAction goal={goal} prominent={false} />
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="whale-hero">
-                <AssistantMascot />
-              </div>
-              <p className="my-4">选择你想参加的考试，就可以查看日程、练习和报名材料。</p>
-              <Link className="button-primary min-h-11" href="/welcome">
-                完成首次设置
-              </Link>
-              <SampleButton variant="primary" />
-            </>
-          )}
+      {sampleKind(account.id) && (
+        <div className="mb-3 flex justify-end">
+          <SampleButton reset />
         </div>
-      </section>
-      {goal && preparation && (
-        <PreparationVoyage
-          title="我的备考航线"
-          stages={preparation.stages}
-          tasks={preparation.tasks}
-          topics={allTopics}
-          reviewDueCount={
-            studyHistory?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now)
-              .length ?? 0
-          }
-          today={today}
-          events={personalSchedule(account.id)
-            .filter((item) => !item.done && item.goalIds.includes(goal.id))
-            .map((item) => ({
-              date: item.value,
-              label: item.label,
-              href: `/me/schedule?goal=${goal.id}`,
-            }))}
-        />
+      )}
+      {goal && preparation ? (
+        <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(230px,0.34fr)_minmax(0,0.66fr)]">
+          <div className="flex flex-col justify-center rounded-3xl bg-gradient-to-br from-[#f3f8ff] to-[#f4f0ff] p-5 sm:p-7 md:max-xl:grid md:max-xl:grid-cols-2 md:max-xl:items-center md:max-xl:gap-5">
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight">我的考试进度</h1>
+              <h2 className="mt-5 text-3xl font-semibold">{CATEGORY_LABELS[goal.category]}</h2>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {next ? (
+                  <>
+                    {next.label} · {next.value.slice(0, 10)}
+                  </>
+                ) : (
+                  "考试时间待公布"
+                )}
+              </p>
+              <p className="mt-5 text-base font-medium">
+                本周完成 {weekTasks.filter((task) => task.doneOn).length} / {weekTasks.length} 项
+              </p>
+            </div>
+            <div className="mt-5 grid grid-cols-2 gap-2 md:max-xl:mt-0 [&_button]:w-full">
+              <Link
+                className="button-primary min-h-11"
+                href={`/practice?${new URLSearchParams({ goal: goal.id })}`}
+              >
+                练 5 题
+              </Link>
+              <OpenStudyAssistant goalId={goal.id} />
+              <Link className="button-secondary min-h-11" href="/learn/sentence">
+                长难句拆解
+              </Link>
+              <GoalMaterialAction goal={goal} prominent={false} />
+            </div>
+          </div>
+          <PreparationVoyage
+            key={goal.id}
+            title="我的备考航线"
+            view="home"
+            goalId={goal.id}
+            campus={{
+              schoolId: selectedSchool?.id,
+              schoolName: selectedSchool?.name,
+              notices: schoolNotices,
+            }}
+            stages={preparation.stages}
+            tasks={preparation.tasks}
+            topics={history?.topics ?? []}
+            reviewDueCount={
+              history?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now)
+                .length ?? 0
+            }
+            today={today}
+            events={schedule
+              .filter((item) => !item.done && item.goalIds.includes(goal.id))
+              .map((item) => ({
+                date: item.value,
+                label: item.label,
+                href: `/me/schedule?goal=${goal.id}`,
+              }))}
+          />
+        </section>
+      ) : (
+        <section className="home-hero">
+          <div className="home-hero-copy">
+            <h1 className="font-semibold tracking-tight">我的考试进度</h1>
+            <div className="whale-hero">
+              <AssistantMascot />
+            </div>
+            <p className="my-4">选择你想参加的考试，就可以查看日程、练习和报名材料。</p>
+            <Link className="button-primary min-h-11" href="/welcome">
+              完成首次设置
+            </Link>
+          </div>
+        </section>
       )}
     </>
   );

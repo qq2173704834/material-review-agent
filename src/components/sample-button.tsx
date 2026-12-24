@@ -29,6 +29,11 @@ export function SampleButton({
               method: "POST",
             });
             if (!response.ok) throw Error((await response.json()).error || "请稍后重试。");
+            if (!reset) {
+              // Re-read the new session even when the visitor starts and finishes on the homepage.
+              window.location.replace(new URL(redirectTo, window.location.origin).href);
+              return;
+            }
             router.replace(redirectTo);
             router.refresh();
             setBusy(false);

@@ -37,7 +37,64 @@ test("备考助手的计划先预览，再由本人选择采用，重试只写�
     expect(forgedIdentity.status()).toBe(400);
     const result = await alice.post("/api/assistant", { data: input });
     expect(result.ok()).toBeTruthy();
-    const answer = await result.json();
+    const dismissedAnswer = await result.json();
+    expect(dismissedAnswer.planCard.plan.items.length).toBeGreaterThan(0);
+    const dismissed = await alice.post("/api/assistant/card-state", {
+      data: {
+        conversationId: dismissedAnswer.conversationId,
+        cardId: dismissedAnswer.planCard.plan.id,
+        type: "plan",
+        state: { status: "dismissed", selected: [] },
+        eventType: "dismissed",
+        eventText: "暂不采用这份学习计划",
+        acknowledgement: "好的，这份计划没有写入日程。",
+      },
+    });
+    expect(dismissed.ok()).toBeTruthy();
+    expect((await (await alice.get("/api/preparation?goal=" + goal.id)).json()).state).toEqual(
+      before,
+    );
+
+    const confirmedResult = await alice.post("/api/assistant", {
+      data: { ...input, requestId: randomUUID() },
+    });
+    expect(confirmedResult.ok()).toBeTruthy();
+    const confirmation = "/api/assistant/confirm";
+    const staleAnswer = await confirmedResult.json();
+    const currentPreparation = await (await alice.get("/api/preparation?goal=" + goal.id)).json();
+    const changedStage = await alice.post("/api/preparation", {
+      data: {
+        goalId: goal.id,
+        expectedRevision: currentPreparation.state.revision,
+        command: {
+          action: "stage",
+          position: 0,
+          stage: {
+            id: randomUUID(),
+            name: "确认前新增阶段",
+            start: "",
+            end: "",
+          },
+        },
+      },
+    });
+    expect(changedStage.ok()).toBeTruthy();
+    const staleConfirmation = await alice.post(confirmation, {
+      data: { ...staleAnswer.planCard, selected: [0] },
+    });
+    expect(staleConfirmation.ok()).toBeFalsy();
+    expect(await staleConfirmation.text()).toContain("学习计划已更新");
+    const afterStaleConfirmation = (
+      await (await alice.get("/api/preparation?goal=" + goal.id)).json()
+    ).state;
+    expect(afterStaleConfirmation.tasks).toEqual(before.tasks);
+    expect(afterStaleConfirmation.stages).toHaveLength(1);
+
+    const freshResult = await alice.post("/api/assistant", {
+      data: { ...input, requestId: randomUUID() },
+    });
+    expect(freshResult.ok()).toBeTruthy();
+    const answer = await freshResult.json();
     expect(answer.planCard.plan.items.length).toBeGreaterThan(0);
     expect(answer.safetyChecks.input.withinExamStudyScope).toBeTruthy();
     expect(answer.safetyChecks.output.pendingProposal).toBeTruthy();
@@ -45,11 +102,12 @@ test("备考助手的计划先预览，再由本人选择采用，重试只写�
     expect(steps.indexOf("getMySchedule")).toBeGreaterThanOrEqual(0);
     expect(steps.indexOf("draftStudyPlan")).toBeGreaterThan(steps.indexOf("getMySchedule"));
     expect(steps.length).toBeLessThanOrEqual(8);
-    expect((await (await alice.get("/api/preparation?goal=" + goal.id)).json()).state).toEqual(
-      before,
-    );
+    const beforeFreshConfirmation = (
+      await (await alice.get("/api/preparation?goal=" + goal.id)).json()
+    ).state;
+    expect(beforeFreshConfirmation.tasks).toEqual(before.tasks);
+    expect(beforeFreshConfirmation.stages).toHaveLength(1);
     const data = { ...answer.planCard, selected: [0] };
-    const confirmation = "/api/assistant/confirm";
     expect((await bob.post(confirmation, { data })).ok()).toBeFalsy();
     expect(
       (

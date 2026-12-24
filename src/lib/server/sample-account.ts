@@ -9,7 +9,7 @@ import { registerAccount } from "./account-auth";
 import { saveGoal } from "./student-goals";
 import { goalInputSchema } from "@/domain/student-goal";
 import { scheduleDate } from "@/lib/schedule";
-import { mutatePreparation } from "./preparation-store";
+import { mutatePreparation, preparationState } from "./preparation-store";
 import { seedSamplePractice } from "./practice-store";
 import { getReviewStore } from "./review-store";
 import { parseMaterial } from "./material-parser";
@@ -163,14 +163,39 @@ export async function seedSample(userId: string): Promise<void> {
         g.id,
         userId,
       );
-      const stage = { id: randomUUID(), name: "六级专项复习", start: "", end: "" };
-      let state = mutatePreparation(userId, {
-        goalId: g.id,
-        expectedRevision: 0,
-        command: { action: "stage", stage, position: 0 },
-      });
+      const sampleNow = Date.now();
+      const sampleToday = scheduleDate(new Date(sampleNow).toISOString());
+      const stages = [
+        {
+          id: randomUUID(),
+          name: "基础回顾",
+          start: scheduleDate(new Date(sampleNow - 12 * 86400000).toISOString()),
+          end: scheduleDate(new Date(sampleNow - 86400000).toISOString()),
+        },
+        {
+          id: randomUUID(),
+          name: "专项训练",
+          start: sampleToday,
+          end: sampleToday,
+        },
+        {
+          id: randomUUID(),
+          name: "模拟冲刺",
+          start: scheduleDate(new Date(sampleNow + 86400000).toISOString()),
+          end: scheduleDate(new Date(sampleNow + 86400000).toISOString()),
+        },
+      ];
+      let state = preparationState(userId, g.id);
+      for (const [position, stage] of stages.entries()) {
+        state = mutatePreparation(userId, {
+          goalId: g.id,
+          expectedRevision: state.revision,
+          command: { action: "stage", stage, position },
+        });
+      }
       for (let i = 0; i < 14; i++) {
-        const day = scheduleDate(new Date(Date.now() + (i - 12) * 86400000).toISOString());
+        const day = scheduleDate(new Date(sampleNow + (i - 12) * 86400000).toISOString());
+        const stage = stages[i < 12 ? 0 : i === 12 ? 1 : 2]!;
         state = mutatePreparation(userId, {
           goalId: g.id,
           expectedRevision: state.revision,

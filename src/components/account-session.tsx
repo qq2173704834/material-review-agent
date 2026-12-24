@@ -182,9 +182,14 @@ export function AccountMenu(): ReactElement {
           {error}，重试
         </button>
       ) : (
-        <Link href="/login" className="button-secondary">
-          登录
-        </Link>
+        <div className="account-auth-links" aria-label="账号入口">
+          <Link href="/login" className="button-secondary">
+            登录
+          </Link>
+          <Link href="/register" className="button-primary">
+            注册
+          </Link>
+        </div>
       )}
       {failure && (
         <p className="account-error" role="alert">

@@ -1,5 +1,6 @@
 import "server-only";
 import { checkStudyChanges } from "@/lib/adaptive-plan";
+import { stageForDate } from "@/lib/voyage";
 import type { AgentPlan } from "@/domain/agent-plan";
 import { randomUUID } from "node:crypto";
 import { platformDb, consumeRate } from "./platform-db";
@@ -172,7 +173,7 @@ export function mutatePreparation(userId: string, raw: unknown): PrepState {
           .map((item) => ({
             ...item,
             id: randomUUID(),
-            stageId: state.stages[0]!.id,
+            stageId: stageForDate(state.stages, item.date)!.id,
             actualMinutes: null,
             doneOn: "",
             locked: false,
@@ -253,7 +254,7 @@ export function adoptProposedTasks(userId: string, proposal: AgentPlan, selected
       } else if (!state.tasks.some((t) => t.title === item.title && t.date === item.date)) {
         state.tasks.push({
           id: randomUUID(),
-          stageId: state.stages[0]!.id,
+          stageId: stageForDate(state.stages, item.date)!.id,
           title: item.title,
           date: item.date,
           minutes: item.minutes,

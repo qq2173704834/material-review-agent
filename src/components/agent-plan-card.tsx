@@ -10,16 +10,29 @@ export function AgentPlanCard({
   conversationId,
   cardState,
   onAction,
+  selectedIndices,
+  onSelectionChange,
+  validationError = "",
+  onConfirmed,
+  onRetrySaved,
+  onDismissed,
 }: {
   card: PlanCard;
   conversationId?: string | null;
   cardState?: AgentCardState;
   onAction?: () => void;
+  selectedIndices?: number[];
+  onSelectionChange?: (indices: number[]) => void;
+  validationError?: string;
+  onConfirmed?: () => void | Promise<void>;
+  onRetrySaved?: () => void | Promise<void>;
+  onDismissed?: () => void;
 }): ReactElement {
   const { plan } = card;
-  const [selected, setSelected] = useState(
+  const [localSelected, setLocalSelected] = useState(
     cardState?.selected ?? plan.items.map((_, index) => index),
   );
+  const selected = selectedIndices ?? localSelected;
   const [status, setStatus] = useState<"ready" | "saving" | "saved" | "dismissed">(
     cardState?.status === "confirmed"
       ? "saved"
@@ -45,7 +58,13 @@ export function AgentPlanCard({
       });
       if (!response.ok) throw new Error((await response.json()).error || "保存失败，请重试。");
       setStatus("saved");
+      window.dispatchEvent(new CustomEvent("study-assistant:celebrate"));
       onAction?.();
+      try {
+        await onConfirmed?.();
+      } catch {
+        setError("计划已保存，重新加载后可查看最新航线。");
+      }
     } catch (cause) {
       setStatus("ready");
       setError(cause instanceof Error ? cause.message : "保存失败，请重试。");
@@ -72,6 +91,16 @@ export function AgentPlanCard({
     if (!response.ok) throw new Error("状态保存失败。");
     setStatus("dismissed");
     onAction?.();
+    onDismissed?.();
+  }
+  async function retrySaved(): Promise<void> {
+    if (!onRetrySaved) return;
+    setError("");
+    try {
+      await onRetrySaved();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "计划已保存，重新加载后可查看最新航线。");
+    }
   }
   return (
     <fieldset className="mt-3 rounded-xl border bg-card p-3">
@@ -96,9 +125,11 @@ export function AgentPlanCard({
             disabled={status !== "ready"}
             onChange={(event) => {
               const checked = event.target.checked;
-              setSelected((values) =>
-                checked ? [...values, index] : values.filter((value) => value !== index),
-              );
+              const values = checked
+                ? [...selected, index].sort((a, b) => a - b)
+                : selected.filter((value) => value !== index);
+              setLocalSelected(values);
+              onSelectionChange?.(values);
             }}
           />
           {item.change === "remove"
@@ -117,9 +148,20 @@ export function AgentPlanCard({
         </label>
       ))}
       {status === "saved" ? (
-        <Link className="button-secondary" href={`/me/preparation?goal=${plan.goalId}`}>
-          已采用，查看或撤销计划
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link className="button-secondary" href={`/me/preparation?goal=${plan.goalId}`}>
+            已采用，查看或撤销计划
+          </Link>
+          {error && onRetrySaved && (
+            <button
+              type="button"
+              className="button-secondary min-h-11"
+              onClick={() => void retrySaved()}
+            >
+              重新加载计划
+            </button>
+          )}
+        </div>
       ) : status === "dismissed" ? (
         <p role="status">已跳过这份计划。</p>
       ) : (
@@ -127,7 +169,7 @@ export function AgentPlanCard({
           <button
             type="button"
             className="button-secondary min-h-11"
-            disabled={status === "saving"}
+            disabled={status !== "ready"}
             onClick={() =>
               void dismiss().catch((cause: unknown) =>
                 setError(cause instanceof Error ? cause.message : "状态保存失败。"),
@@ -139,13 +181,14 @@ export function AgentPlanCard({
           <button
             type="button"
             className="button-primary min-h-11"
-            disabled={!selected.length || status === "saving"}
+            disabled={!selected.length || status !== "ready" || !!validationError}
             onClick={() => void confirm()}
           >
             {status === "saving" ? "保存中…" : "确认加入计划"}
           </button>
         </div>
       )}
+      {validationError && <p role="alert">{validationError}</p>}
       {error && <p role="alert">{error}</p>}
     </fieldset>
   );

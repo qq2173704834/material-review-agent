@@ -29,6 +29,7 @@ export function SentenceExplainer({
   const [message, setMessage] = useState("");
   const [saved, setSaved] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
+  const [spatialView, setSpatialView] = useState(false);
   const [practiceAnswer, setPracticeAnswer] = useState("");
   const [practiceSubmitted, setPracticeSubmitted] = useState(false);
   const [savedSentences, setSavedSentences] = useState<
@@ -40,6 +41,14 @@ export function SentenceExplainer({
   const bookKey = `sentence-book:${accountId}`;
 
   const words = useMemo(() => sentence.trim().split(/\s+/u), [sentence]);
+  const sourceWordRanges = useMemo(
+    () =>
+      [...sentence.trim().matchAll(/\S+/gu)].map((match) => ({
+        start: match.index!,
+        end: match.index! + match[0].length,
+      })),
+    [sentence],
+  );
   const activeIds = new Set(explanation?.steps[step]?.componentIds ?? []);
   const tokenRoles = words.map((_, index) =>
     explanation?.components.find((component) => index >= component.start && index <= component.end),
@@ -303,6 +312,83 @@ export function SentenceExplainer({
                   );
                 })}
               </p>
+              {scriptValid && (
+                <div className="flex flex-wrap gap-2" role="group" aria-label="句子结构视图">
+                  <button
+                    type="button"
+                    className={
+                      spatialView ? "button-secondary min-h-11" : "button-primary min-h-11"
+                    }
+                    aria-pressed={!spatialView}
+                    onClick={() => setSpatialView(false)}
+                  >
+                    原句
+                  </button>
+                  <button
+                    type="button"
+                    className={
+                      spatialView ? "button-primary min-h-11" : "button-secondary min-h-11"
+                    }
+                    aria-pressed={spatialView}
+                    onClick={() => setSpatialView(true)}
+                  >
+                    空间拆解
+                  </button>
+                </div>
+              )}
+              {scriptValid && spatialView && (
+                <div
+                  className="grid gap-3 overflow-hidden rounded-3xl bg-gradient-to-br from-[#eaf5ff] via-[#f4efff] to-[#fff3e5] p-4 sm:p-7"
+                  style={{ perspective: "1000px" }}
+                  aria-label="句子空间结构"
+                >
+                  <p className="text-sm text-muted-foreground">选择一个成分，查看对应讲解步骤</p>
+                  {explanation.components
+                    .slice()
+                    .sort((left, right) => left.start - right.start)
+                    .map((component, componentIndex) => {
+                      const firstWord = sourceWordRanges[component.start];
+                      const lastWord = sourceWordRanges[component.end];
+                      const componentText =
+                        firstWord && lastWord
+                          ? sentence.trim().slice(firstWord.start, lastWord.end)
+                          : explanation.tokens.slice(component.start, component.end + 1).join(" ");
+                      const instruction = explanation.steps.findIndex((item) =>
+                        item.componentIds.includes(component.id),
+                      );
+                      const isActive = activeIds.has(component.id);
+                      return (
+                        <button
+                          type="button"
+                          key={component.id}
+                          className={
+                            "mx-auto grid min-h-16 w-full max-w-3xl gap-1 rounded-2xl border px-4 py-3 text-left shadow-sm transition-transform duration-300 motion-reduce:transition-none sm:grid-cols-[12rem_1fr] sm:items-center " +
+                            (colors[component.label]?.split(" ")[0] ?? "bg-slate-100") +
+                            (isActive ? " ring-2 ring-violet-600" : " opacity-75")
+                          }
+                          style={{
+                            transform: `translateZ(${(componentIndex % 4) * 16}px) translateX(${componentIndex % 2 ? "2%" : "-2%"})`,
+                          }}
+                          onClick={() => {
+                            if (instruction >= 0) setStep(instruction);
+                          }}
+                        >
+                          <span className="text-xs font-semibold">{component.label}</span>
+                          <span lang="en" className="font-serif text-base leading-7 sm:text-lg">
+                            {componentText}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  <button
+                    type="button"
+                    className="button-secondary mx-auto min-h-11"
+                    onClick={() => setSpatialView(false)}
+                  >
+                    合并回原句
+                  </button>
+                </div>
+              )}
               <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
                 {[...new Set(explanation.components.map((component) => component.label))].map(
                   (label) => (

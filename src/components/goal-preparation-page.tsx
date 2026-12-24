@@ -114,7 +114,11 @@ export default async function Page({
         </Link>
       )}
       {(!filters.view || filters.view === "overview" || recordsOnly) && (
-        <TopicProgressList topics={practiceHistory(account.id, goal.id).topics} />
+        <TopicProgressList
+          goalId={goal.id}
+          topics={practiceHistory(account.id, goal.id).topics}
+          mistakes={practiceHistory(account.id, goal.id).mistakes}
+        />
       )}
       <PreparationCenter
         key={`${account.id}-${goal.id}`}

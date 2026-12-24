@@ -65,7 +65,17 @@ test("三种首屏尺寸与六级示例的三分钟体验路线", async ({ page,
   }
 });
 
-test("匿名访客从登录页和评审导览均可一键进入示例", async ({ page }) => {
+test("登录与注册表单不显示示例体验或评审导览", async ({ page }) => {
+  await page.goto("/login");
+  for (const action of ["登录", "创建账号"]) {
+    await expect(page.getByRole("button", { name: action, exact: true })).toBeVisible();
+    await expect(page.getByText(/直接体验|示例进度|评审导览/)).toHaveCount(0);
+    await expect(page.locator('a[href="/about/judges"]')).toHaveCount(0);
+    if (action === "登录") await page.getByRole("link", { name: "注册", exact: true }).click();
+  }
+});
+
+test("匿名访客从首页和评审导览均可一键进入示例", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/");
   await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
@@ -74,8 +84,6 @@ test("匿名访客从登录页和评审导览均可一键进入示例", async ({
     path: "docs/national/review/B10/home-guest-entry.png",
     animations: "disabled",
   });
-  await page.goto("/login");
-  await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
   await page.goto("/about/judges");
   await expect(page.getByRole("button", { name: "直接体验（无需注册）" })).toBeVisible();
   const stats = page.locator("[data-public-content-stats]");

@@ -50,6 +50,9 @@ export default async function VoyagePage({
         </p>
       </div>
       <PreparationVoyage
+        key={goal.id}
+        goalId={goal.id}
+        view="full"
         stages={preparationState(account.id, goal.id).stages}
         tasks={preparationState(account.id, goal.id).tasks}
         topics={studyHistory.topics}

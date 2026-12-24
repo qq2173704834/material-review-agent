@@ -1,45 +1,27 @@
 "use client";
 
+import {
+  ArrowUpRight,
+  CalendarClock,
+  ChevronDown,
+  GraduationCap,
+  RotateCcw,
+  Target,
+} from "lucide-react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { PrepStage, PrepTask } from "@/domain/preparation";
 import type { AgentPlan } from "@/domain/agent-plan";
+import type { Voyage3DProps } from "./voyage/voyage-3d";
 import type { TopicProgress } from "@/lib/server/practice-store";
-import type { ReactElement } from "react";
-
-type EventMarker = { date: string; label: string; href: string };
-
-function previewTasks(tasks: PrepTask[], stages: PrepStage[], plan?: AgentPlan): PrepTask[] {
-  if (!plan) return tasks;
-  const next = tasks.map((task) => ({ ...task }));
-  for (const item of plan.items) {
-    const index = item.taskId ? next.findIndex((task) => task.id === item.taskId) : -1;
-    if (item.change === "remove") {
-      if (index >= 0) next.splice(index, 1);
-    } else if (index >= 0) {
-      next[index] = { ...next[index]!, title: item.title, date: item.date, minutes: item.minutes };
-    } else {
-      const stageId =
-        stages.find(
-          (stage) =>
-            (!stage.start || item.date >= stage.start) && (!stage.end || item.date <= stage.end),
-        )?.id ?? next[0]?.stageId;
-      if (stageId)
-        next.push({
-          id: `proposal-${next.length}`,
-          stageId,
-          title: item.title,
-          date: item.date,
-          minutes: item.minutes,
-          actualMinutes: null,
-          doneOn: "",
-          resourceId: item.resourceId,
-          locked: false,
-        });
-    }
-  }
-  return next;
-}
+import {
+  applyPlanPreview,
+  buildVoyageStages,
+  upcomingVoyageEvents,
+  weakestTopic,
+  type VoyageEventMarker,
+} from "@/lib/voyage";
+import styles from "./voyage/voyage.module.css";
 
 export function PreparationVoyage({
   stages,
@@ -49,256 +31,393 @@ export function PreparationVoyage({
   events = [],
   reviewDueCount = 0,
   proposal,
+  goalId,
+  selectedIndices,
+  campus,
   title = "备考航线",
+  view = "full",
 }: {
   stages: PrepStage[];
   tasks: PrepTask[];
   topics: TopicProgress[];
   today: string;
-  events?: EventMarker[];
+  events?: VoyageEventMarker[];
   reviewDueCount?: number;
   proposal?: AgentPlan;
+  goalId?: string;
+  selectedIndices?: number[];
+  campus?: {
+    schoolId?: string;
+    schoolName?: string;
+    notices: { id: string; title: string; publishedAt: string }[];
+  };
   title?: string;
+  view?: "home" | "full" | "preview" | "editor";
 }): ReactElement {
+  const defaultStage =
+    stages.find(
+      (stage) =>
+        tasks.some((task) => task.stageId === stage.id && !task.doneOn) &&
+        (!stage.start || stage.start <= today) &&
+        (!stage.end || today <= stage.end),
+    )?.id ??
+    stages.find((stage) => tasks.some((task) => task.stageId === stage.id && !task.doneOn))?.id ??
+    stages[0]?.id ??
+    "";
+  const [selectedId, setSelectedId] = useState(defaultStage);
   const [after, setAfter] = useState(!!proposal);
-  const visibleTasks = useMemo(
-    () => previewTasks(tasks, stages, after ? proposal : undefined),
-    [tasks, stages, after, proposal],
+  const [display3D, setDisplay3D] = useState(view === "home" || view === "full");
+  const [showAllTasks, setShowAllTasks] = useState(false);
+  const [showMergedStages, setShowMergedStages] = useState(false);
+  const [hoveredStageId, setHoveredStageId] = useState("");
+  const [assistantOpen, setAssistantOpen] = useState(false);
+  const [Voyage3DComponent, setVoyage3DComponent] = useState<
+    ((props: Voyage3DProps) => ReactElement) | null
+  >(null);
+  useEffect(() => {
+    if (view !== "home") return;
+    const updateAssistant = (event: Event): void => {
+      if (event instanceof CustomEvent && typeof event.detail?.open === "boolean")
+        setAssistantOpen(event.detail.open);
+    };
+    window.addEventListener("study-assistant:panel", updateAssistant);
+    return () => window.removeEventListener("study-assistant:panel", updateAssistant);
+  }, [view]);
+  const defaultIndices = useMemo(
+    () => proposal?.items.map((_, index) => index) ?? [],
+    [proposal?.items],
   );
-  const routeStages =
-    stages.length <= 12
-      ? stages.map((stage) => ({ stage, stageIds: [stage.id] }))
-      : [
-          ...stages.slice(0, 11).map((stage) => ({ stage, stageIds: [stage.id] })),
-          {
-            stage: {
-              ...stages[11]!,
-              id: "merged-future-stages",
-              name: "后续阶段",
-              end: stages[stages.length - 1]!.end,
-            },
-            stageIds: stages.slice(11).map((stage) => stage.id),
-          },
-        ];
-  const points = routeStages.map(({ stage, stageIds }, index) => {
-    const stageTasks = visibleTasks.filter((task) => stageIds.includes(task.stageId));
-    const complete = stageTasks.length > 0 && stageTasks.every((task) => !!task.doneOn);
-    const current =
-      !complete && (!stage.start || stage.start <= today) && (!stage.end || today <= stage.end);
-    const proposed = !!proposal?.items.some((item) => {
-      const original = item.taskId ? tasks.find((task) => task.id === item.taskId) : undefined;
-      return (
-        item.change !== "remove" &&
-        (original
-          ? stageIds.includes(original.stageId)
-          : (!stage.start || item.date >= stage.start) && (!stage.end || item.date <= stage.end))
-      );
-    });
-    return { stage, tasks: stageTasks, complete, current, proposed, index };
+  const indices = selectedIndices ?? defaultIndices;
+  const previewTasks = useMemo(
+    () => applyPlanPreview(tasks, stages, proposal, after ? indices : []),
+    [tasks, stages, proposal, after, indices],
+  );
+  const basePoints = useMemo(
+    () => buildVoyageStages(stages, tasks, today, selectedId),
+    [stages, tasks, today, selectedId],
+  );
+  const previewPoints = useMemo(
+    () => buildVoyageStages(stages, previewTasks, today, selectedId),
+    [stages, previewTasks, today, selectedId],
+  );
+  const points = after && proposal && indices.length ? previewPoints : basePoints;
+  const needs3DScene = display3D && view !== "preview" && view !== "editor" && points.length > 0;
+  useEffect(() => {
+    if (!needs3DScene || Voyage3DComponent) return;
+    let active = true;
+    const timeout = window.setTimeout(() => {
+      active = false;
+      setDisplay3D(false);
+    }, 4000);
+    void import("./voyage/voyage-3d")
+      .then((module) => {
+        if (active) setVoyage3DComponent(() => module.Voyage3D);
+      })
+      .catch(() => {
+        if (active) setDisplay3D(false);
+      });
+    return () => {
+      active = false;
+      window.clearTimeout(timeout);
+    };
+  }, [needs3DScene, Voyage3DComponent]);
+  const active =
+    points.find((point) => point.selected) ?? points.find((point) => point.current) ?? points[0];
+  const activeStageIds = active?.stageIds ?? [];
+  const activeChildStage = stages.find((stage) =>
+    activeStageIds.includes(selectedId) ? stage.id === selectedId : stage.id === activeStageIds[0],
+  );
+  const activeTasks =
+    active && activeStageIds.length > 1 && activeChildStage
+      ? active.tasks.filter((task) => task.stageId === activeChildStage.id)
+      : (active?.tasks ?? []);
+  const weak = weakestTopic(topics);
+  const upcoming = upcomingVoyageEvents(events, today);
+  const scenePoints = points.map((point) => {
+    const proposed =
+      !!proposal &&
+      after &&
+      indices.some((index) => {
+        const item = proposal.items[index];
+        if (!item) return false;
+        const original = item.taskId ? tasks.find((task) => task.id === item.taskId) : undefined;
+        return original
+          ? point.stageIds.includes(original.stageId)
+          : point.tasks.some((task) => task.id === `proposal-${proposal.id}-${index}`);
+      });
+    return {
+      id: point.stage.id,
+      name: point.stage.name,
+      complete: point.complete,
+      current: point.current,
+      selected: point.selected,
+      proposed,
+    };
   });
-  const weak = topics.find((topic) => topic.count >= 5 && topic.correct / topic.count < 0.75);
-  const currentPointIndex = points.findIndex((point) => point.current);
-  const selectedDefault =
-    points.find((point) => point.current)?.stage.id ?? points[0]?.stage.id ?? "";
-  const [selected, setSelected] = useState(selectedDefault);
-  const active = points.find((point) => point.stage.id === selected) ?? points[0];
-  const width = 960;
-  const height = 260;
-  const baseCoordinates = points.map((point, index) => ({
-    x: points.length === 1 ? 480 : 190 + (index * 580) / (points.length - 1),
-    y: 120 + (index % 2 ? 42 : -30) + Math.min(18, point.tasks.length * 3),
-  }));
-  const coordinates = baseCoordinates.map((point, index) => ({
-    ...point,
-    y: point.y + (after && points[index]!.proposed ? 24 : 0),
-  }));
-  const route = [{ x: 60, y: 190 }, ...coordinates, { x: 900, y: 70 }];
-  const line = route.map(({ x, y }) => `${x},${y}`).join(" ");
-  const oldRoute = [{ x: 60, y: 190 }, ...baseCoordinates, { x: 900, y: 70 }]
-    .map(({ x, y }) => `${x},${y}`)
-    .join(" ");
-  const deadlines = events
-    .filter((event) => event.date.slice(0, 10) >= today && /报名|截止|作业|考试/u.test(event.label))
-    .slice(0, 3);
+  const baseCount = tasks.filter((task) => !task.doneOn).length;
+  const previewCount = previewTasks.filter((task) => !task.doneOn).length;
+  const routeDescription =
+    after && proposal && indices.length
+      ? `原计划未完成任务 ${baseCount} 项，调整后 ${previewCount} 项`
+      : `当前备考阶段 ${points.filter((point) => point.current).length ? active?.stage.name : "已完成"}`;
 
   return (
-    <section className="surface space-y-4" aria-label={title}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">{title}</h2>
-          <p className="text-sm text-muted-foreground">按你的计划和学习记录绘制</p>
-        </div>
-        {proposal && (
-          <div className="flex rounded-xl bg-muted p-1" role="group" aria-label="查看航线调整">
-            <button
-              className="button-secondary min-h-11"
-              aria-pressed={!after}
-              onClick={() => setAfter(false)}
-            >
-              调整前
-            </button>
-            <button
-              className="button-secondary min-h-11"
-              aria-pressed={after}
-              onClick={() => setAfter(true)}
-            >
-              调整预览
-            </button>
-          </div>
+    <section
+      className={
+        view === "home"
+          ? styles.home
+          : view === "preview"
+            ? styles.preview
+            : view === "editor"
+              ? styles.editor
+              : styles.full
+      }
+      aria-label={title}
+    >
+      <div className={styles.heading}>
+        <h2 className={view === "home" ? "sr-only" : ""}>{title}</h2>
+        {view === "home" && points.length > 0 && (
+          <details className={styles.campusPort}>
+            <summary>
+              <GraduationCap size={19} aria-hidden="true" />
+              <span>{campus?.schoolName ?? "选择学校"}</span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            <div className={styles.campusMenu}>
+              {campus?.schoolName ? (
+                <>
+                  <strong>{campus.schoolName}</strong>
+                  {campus.notices.length ? (
+                    <ul>
+                      {campus.notices.slice(0, 3).map((notice) => (
+                        <li key={notice.id}>
+                          <Link href="/campus">
+                            <span>{notice.title}</span>
+                            <small>{notice.publishedAt.slice(0, 10)}</small>
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p>暂无新通知</p>
+                  )}
+                </>
+              ) : (
+                <p>选择学校后，可以在港口查看本校通知。</p>
+              )}
+              <Link href="/campus">全部通知 →</Link>
+              <Link href="/campus">{campus?.schoolName ? "更换学校" : "选择学校"} →</Link>
+              <Link href="/me/schedule">课程安排 →</Link>
+              <Link href="/learn">学习资料 →</Link>
+            </div>
+          </details>
         )}
+        <div className={styles.toolbar}>
+          {proposal && (
+            <div className={styles.segment} role="group" aria-label="查看航线调整">
+              <button type="button" aria-pressed={!after} onClick={() => setAfter(false)}>
+                调整前
+              </button>
+              <button type="button" aria-pressed={after} onClick={() => setAfter(true)}>
+                调整预览
+              </button>
+            </div>
+          )}
+          {view !== "preview" && view !== "editor" && (
+            <div className={styles.segment} role="group" aria-label="航线显示方式">
+              <button type="button" aria-pressed={display3D} onClick={() => setDisplay3D(true)}>
+                立体
+              </button>
+              <button type="button" aria-pressed={!display3D} onClick={() => setDisplay3D(false)}>
+                平面
+              </button>
+            </div>
+          )}
+          {view === "home" && goalId && (
+            <Link className={styles.overviewLink} href={`/me/voyage?goal=${goalId}`}>
+              全景 <ArrowUpRight size={16} aria-hidden="true" />
+            </Link>
+          )}
+        </div>
       </div>
-      {reviewDueCount > 0 && (
-        <Link
-          className="flex min-h-12 flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-300 bg-orange-50 px-4 py-3 text-sm font-medium text-orange-950"
-          href="/practice?due=1"
-        >
-          <span>复习浮标 · {reviewDueCount} 道错题待复习</span>
-          <span>开始复习 →</span>
-        </Link>
-      )}
+
       {points.length ? (
         <>
-          <svg
-            className="hidden h-auto w-full md:block"
-            viewBox={`0 0 ${width} ${height}`}
-            role="img"
-            aria-label="备考阶段航线"
-          >
-            <rect width={width} height={height} rx="22" fill="#EEF6FC" />
-            <circle cx="60" cy="190" r="11" fill="#0E8A78" stroke="#FFFFFF" strokeWidth="3" />
-            <text x="60" y="222" textAnchor="middle" fontSize="13" fill="#3B3558">
-              出发
-            </text>
-            <polyline
-              points={oldRoute}
-              fill="none"
-              stroke="#6D4FD8"
-              strokeWidth="4"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray="3 10"
-              opacity={proposal && after ? 0.3 : 0}
-            />
-            <polyline
-              className="transition-all duration-500 motion-reduce:transition-none"
-              points={line}
-              fill="none"
-              stroke={proposal && after ? "#B9A9EF" : "#6D4FD8"}
-              strokeWidth="5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeDasharray={proposal && after ? "8 9" : undefined}
-            />
-            {points.map((point, index) => {
-              const position = coordinates[index]!;
-              const fill = point.complete ? "#0E8A78" : point.current ? "#6D4FD8" : "#FFFFFF";
-              return (
-                <g
-                  key={point.stage.id}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`${point.stage.name}，${point.tasks.length}项任务`}
-                  onClick={() => setSelected(point.stage.id)}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" || event.key === " ") setSelected(point.stage.id);
-                  }}
-                  className="cursor-pointer"
+          <div className={styles.map} data-view={view}>
+            <div className={styles.mapCanvas} aria-hidden={!display3D}>
+              {needs3DScene && Voyage3DComponent ? (
+                <Voyage3DComponent
+                  points={scenePoints}
+                  preview={after && !!proposal && indices.length > 0}
+                  selectedId={selectedId}
+                  goalId={goalId}
+                  campusSchoolId={view === "home" ? campus?.schoolId : undefined}
+                  campusSchoolName={view === "home" ? campus?.schoolName : undefined}
+                  assistantOpen={view === "home" && assistantOpen}
+                  onSelect={setSelectedId}
+                  onHover={setHoveredStageId}
+                  onFallback={() => setDisplay3D(false)}
+                />
+              ) : needs3DScene ? (
+                <div className={styles.loading} role="status" aria-label="正在载入备考航线" />
+              ) : (
+                <svg
+                  data-testid="voyage-flat-map"
+                  viewBox="0 0 960 420"
+                  preserveAspectRatio="xMidYMid meet"
                 >
-                  {point.proposed && after && (
-                    <circle cx={position.x} cy={position.y} r="23" fill="#FF9A3C" opacity="0.75" />
-                  )}
-                  <circle
-                    cx={position.x}
-                    cy={position.y}
-                    r={point.current ? 17 : 13}
-                    fill={fill}
-                    stroke={point.complete || point.current ? "#FFFFFF" : "#A795EC"}
-                    strokeWidth="4"
+                  <defs>
+                    <linearGradient id="voyage-water" x2="0" y2="1">
+                      <stop stopColor="#bcefeb" />
+                      <stop offset="1" stopColor="#69c8d7" />
+                    </linearGradient>
+                  </defs>
+                  <rect width="960" height="420" fill="url(#voyage-water)" />
+                  <path d="M0 320 Q160 275 310 320 T620 302 T960 310 V420 H0Z" fill="#9be1dd" />
+                  <path
+                    d={points
+                      .map((point, index) => {
+                        const x =
+                          points.length < 2 ? 480 : 170 + (index * 620) / (points.length - 1);
+                        const y = index % 2 ? 250 : 157;
+                        return `${index ? "L" : "M"} ${x} ${y}`;
+                      })
+                      .join(" ")}
+                    fill="none"
+                    stroke="#6944cf"
+                    strokeWidth="7"
+                    strokeLinecap="round"
+                    strokeDasharray={after && proposal && indices.length ? "12 13" : undefined}
                   />
-                  <text
-                    x={position.x}
-                    y={position.y + 38}
-                    textAnchor="middle"
-                    fontSize="15"
-                    fill="#3B3558"
-                  >
-                    {point.stage.name}
-                  </text>
-                  {index === points.findIndex((item) => item.current) && (
-                    <text
-                      x={position.x}
-                      y={position.y - 22}
-                      textAnchor="middle"
-                      fontSize="20"
-                      aria-hidden="true"
-                    >
-                      🐳
-                    </text>
-                  )}
-                  {point.proposed && after && (
-                    <text
-                      x={position.x + 20}
-                      y={position.y - 12}
-                      fontSize="18"
-                      fontWeight="700"
-                      fill="#B4570B"
-                    >
-                      ＋
-                    </text>
-                  )}
-                </g>
-              );
-            })}
-            <circle cx="900" cy="70" r="16" fill="#F4E3BE" stroke="#D9BF86" strokeWidth="2" />
-            <path d="M900 54 v-28 m0 3 l22 7 -22 7" fill="none" stroke="#5E5878" strokeWidth="2" />
-            <text x="900" y="105" textAnchor="middle" fontSize="13" fontWeight="700" fill="#1F1B3A">
-              备考目标
-            </text>
-            {weak && currentPointIndex >= 0 && (
-              <g aria-label={`暗礁：${weak.topic}`}>
-                <path
-                  d={`M${coordinates[currentPointIndex]!.x + 65} ${coordinates[currentPointIndex]!.y + 55} l7 -12 8 8 7 -9 9 13z`}
-                  fill="#8E88A8"
-                  stroke="#5E5878"
-                  strokeWidth="1.5"
-                />
-                <text
-                  x={coordinates[currentPointIndex]!.x + 95}
-                  y={coordinates[currentPointIndex]!.y + 66}
-                  fontSize="12"
-                  fill="#5E5878"
+                  {points.map((point, index) => {
+                    const x = points.length < 2 ? 480 : 170 + (index * 620) / (points.length - 1);
+                    const y = index % 2 ? 250 : 157;
+                    const radius = points.length === 1 ? 62 : 42;
+                    return (
+                      <g key={point.stage.id} transform={`translate(${x} ${y})`}>
+                        <ellipse cy="25" rx={radius * 1.35} ry={radius * 0.52} fill="#f8dea7" />
+                        <ellipse
+                          cy="13"
+                          rx={radius}
+                          ry={radius * 0.48}
+                          fill={point.complete ? "#27957b" : "#45a98b"}
+                        />
+                        <circle cx="-13" cy="2" r="13" fill="#267f69" />
+                        <circle cx="18" cy="-8" r="15" fill="#4fb482" />
+                        {point.current && (
+                          <text x="0" y="-39" textAnchor="middle" fontSize="27">
+                            🐳
+                          </text>
+                        )}
+                        {scenePoints[index]!.proposed && (
+                          <circle r={radius + 10} fill="none" stroke="#e79432" strokeWidth="6" />
+                        )}
+                        <text y={radius + 52} textAnchor="middle" fontSize="18" fill="#20364a">
+                          {point.stage.name.slice(0, 8)}
+                        </text>
+                      </g>
+                    );
+                  })}
+                </svg>
+              )}
+            </div>
+            {display3D && hoveredStageId && (
+              <p className={styles.hoverLabel} role="status">
+                {points.find((point) => point.stage.id === hoveredStageId)?.stage.name}
+              </p>
+            )}
+            {display3D && assistantOpen && <span className={styles.whaleMarker}>本周</span>}
+            <div className={styles.mapCopy}>
+              {upcoming[0] && (
+                <Link className={styles.deadline} href={upcoming[0].href}>
+                  <CalendarClock size={19} aria-hidden="true" />
+                  <span>
+                    <strong>最近截止</strong>
+                    <small>
+                      {upcoming[0].label} · {upcoming[0].date.slice(0, 10)}
+                    </small>
+                  </span>
+                </Link>
+              )}
+              {weak && goalId && (
+                <Link
+                  className={styles.reef}
+                  href={`/practice?${new URLSearchParams({ goal: goalId, topic: weak.topic })}`}
                 >
-                  暗礁
-                </text>
-              </g>
+                  <Target size={19} aria-hidden="true" />
+                  <span>
+                    <strong>{weak.topic}</strong>
+                    <small>
+                      {weak.correct}/{weak.count} 题答对 · 开始专项
+                    </small>
+                  </span>
+                </Link>
+              )}
+              {reviewDueCount > 0 && (
+                <Link
+                  className={styles.review}
+                  href={`/practice?${new URLSearchParams({ ...(goalId ? { goal: goalId } : {}), due: "1" })}`}
+                >
+                  <RotateCcw size={19} aria-hidden="true" />
+                  <span>
+                    <strong>{reviewDueCount} 道错题待复习</strong>
+                    <small>开始复习 →</small>
+                  </span>
+                </Link>
+              )}
+            </div>
+          </div>
+          <div className={styles.mobileMarkers} aria-label="学习与截止入口">
+            {upcoming[0] && (
+              <Link href={upcoming[0].href}>
+                最近截止 · {upcoming[0].label} · {upcoming[0].date.slice(0, 10)}
+              </Link>
             )}
-            {deadlines.length > 0 && (
-              <g aria-label="已公布的近期截止安排">
-                <path
-                  d="M890 82 v-30 m-1 4 l24 7 -24 7"
-                  stroke="#B4570B"
-                  strokeWidth="3"
-                  fill="none"
-                />
-                <text x="900" y="111" textAnchor="middle" fontSize="12" fill="#9A4A08">
-                  截止
-                </text>
-              </g>
+            {weak && goalId && (
+              <Link href={`/practice?${new URLSearchParams({ goal: goalId, topic: weak.topic })}`}>
+                薄弱项 · {weak.topic}
+              </Link>
             )}
-          </svg>
-          <ol className="space-y-2 md:hidden" aria-label="备考阶段航线">
+            {reviewDueCount > 0 && (
+              <Link
+                href={`/practice?${new URLSearchParams({
+                  ...(goalId ? { goal: goalId } : {}),
+                  due: "1",
+                })}`}
+              >
+                待复习 · {reviewDueCount}
+              </Link>
+            )}
+          </div>
+          <p className="sr-only" role="status">
+            {routeDescription}
+          </p>
+          <ol className={styles.stageList} aria-label="备考阶段">
             {points.map((point) => (
               <li key={point.stage.id}>
                 <button
-                  className="flex min-h-12 w-full items-center gap-3 rounded-xl border p-3 text-left"
-                  aria-pressed={active?.stage.id === point.stage.id}
-                  onClick={() => setSelected(point.stage.id)}
+                  type="button"
+                  aria-pressed={point.selected}
+                  onClick={() => {
+                    setSelectedId(
+                      point.stageIds.includes(point.stage.id)
+                        ? point.stage.id
+                        : (point.stageIds[0] ?? point.stage.id),
+                    );
+                    setShowMergedStages(false);
+                  }}
                 >
                   <span
-                    className={`h-3 w-3 shrink-0 rounded-full ${point.complete ? "bg-emerald-700" : point.current ? "bg-violet-700" : "border-2 border-violet-400"}`}
+                    className={
+                      point.complete
+                        ? styles.completeDot
+                        : point.current
+                          ? styles.currentDot
+                          : styles.stageDot
+                    }
                   />
-                  <span className="flex-1">{point.stage.name}</span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className={styles.stageName}>{point.stage.name}</span>
+                  <span className={styles.stageProgress}>
                     {point.tasks.filter((task) => task.doneOn).length}/{point.tasks.length}
                   </span>
                 </button>
@@ -306,43 +425,88 @@ export function PreparationVoyage({
             ))}
           </ol>
           {active && (
-            <div className="rounded-xl border p-4">
-              <h3 className="font-semibold">
-                {active.stage.name} · {active.tasks.length} 项任务
-              </h3>
-              {active.tasks.length ? (
-                <ul className="mt-2 grid gap-2 sm:grid-cols-2">
-                  {active.tasks.map((task) => (
-                    <li
-                      key={task.id}
-                      className={`rounded-lg p-3 ${task.id.startsWith("proposal-") ? "border border-orange-300 bg-orange-50" : "bg-muted/50"}`}
-                    >
-                      <span className="font-medium">{task.title}</span>
-                      <span className="ml-2 text-sm text-muted-foreground">
-                        {task.date || "日期待安排"} · {task.minutes} 分钟
-                      </span>
-                    </li>
-                  ))}
+            <div className={styles.taskPanel}>
+              <div className={styles.taskHeading}>
+                <div>
+                  <h3>
+                    {activeStageIds.length > 1 && activeChildStage
+                      ? `${active.stage.name} · ${activeChildStage.name}`
+                      : active.stage.name}
+                  </h3>
+                  <span>
+                    {activeTasks.filter((task) => task.doneOn).length}/{activeTasks.length} 项完成
+                  </span>
+                </div>
+                {view === "editor" && goalId && (
+                  <Link href={`/me/preparation?goal=${goalId}&view=roadmap`}>编辑阶段与任务 →</Link>
+                )}
+                {activeStageIds.length > 1 && (
+                  <button
+                    type="button"
+                    aria-expanded={showMergedStages}
+                    onClick={() => setShowMergedStages((value) => !value)}
+                  >
+                    {showMergedStages
+                      ? "收起阶段"
+                      : `展开${active.stage.name}（${activeStageIds.length}）`}
+                  </button>
+                )}
+                {activeTasks.length > 2 && view === "home" && (
+                  <button type="button" onClick={() => setShowAllTasks((value) => !value)}>
+                    {showAllTasks ? "收起" : "查看全部"}
+                  </button>
+                )}
+              </div>
+              {showMergedStages && activeStageIds.length > 1 && (
+                <ol className={styles.mergedStages} aria-label="合并的后续阶段">
+                  {stages
+                    .filter((stage) => activeStageIds.includes(stage.id))
+                    .map((stage) => {
+                      const stageTasks = active.tasks.filter((task) => task.stageId === stage.id);
+                      return (
+                        <li key={stage.id}>
+                          <button
+                            type="button"
+                            aria-pressed={activeChildStage?.id === stage.id}
+                            onClick={() => setSelectedId(stage.id)}
+                          >
+                            <span>{stage.name}</span>
+                            <span>
+                              {stageTasks.filter((task) => task.doneOn).length}/{stageTasks.length}
+                            </span>
+                          </button>
+                        </li>
+                      );
+                    })}
+                </ol>
+              )}
+              {activeTasks.length ? (
+                <ul className={styles.tasks} aria-label="阶段任务">
+                  {activeTasks
+                    .slice(0, view === "home" && !showAllTasks ? 2 : undefined)
+                    .map((task) => (
+                      <li key={task.id} data-proposal={task.id.startsWith("proposal-")}>
+                        <span className={task.doneOn ? styles.check : styles.taskDot}>
+                          {task.doneOn ? "✓" : ""}
+                        </span>
+                        <span className={styles.taskTitle}>{task.title}</span>
+                        <span className={styles.taskMeta}>
+                          {task.date || "日期待安排"} · {task.minutes} 分钟
+                        </span>
+                      </li>
+                    ))}
                 </ul>
               ) : (
-                <p className="mt-2 text-sm text-muted-foreground">这个阶段还没有安排任务。</p>
+                <p className={styles.emptyTask}>这个阶段还没有安排任务。</p>
               )}
             </div>
           )}
-          {weak && (
-            <Link
-              className="inline-flex min-h-11 items-center underline"
-              href={`/practice?topic=${encodeURIComponent(weak.topic)}`}
-            >
-              复习薄弱项：{weak.topic}（{Math.round((weak.correct * 100) / weak.count)}%）
-            </Link>
-          )}
-          {!!deadlines.length && (
-            <ul className="flex flex-wrap gap-2">
-              {deadlines.map((event) => (
+          {!!upcoming.length && (
+            <ul className={styles.deadlineList}>
+              {upcoming.map((event) => (
                 <li key={`${event.date}-${event.label}`}>
-                  <Link className="rounded-full border px-3 py-2 text-sm" href={event.href}>
-                    ⚑ {event.label} · {event.date.slice(0, 10)}
+                  <Link href={event.href}>
+                    {event.label} · {event.date.slice(0, 10)}
                   </Link>
                 </li>
               ))}
@@ -350,9 +514,13 @@ export function PreparationVoyage({
           )}
         </>
       ) : (
-        <p className="rounded-xl bg-muted/50 p-4 text-sm">
-          先在备考路线中建立阶段和任务，航线就会显示在这里。
-        </p>
+        <div className={styles.emptyVoyage}>
+          <span aria-hidden="true">⚓</span>
+          <p>先建立备考阶段，航线就会从这里出发。</p>
+          {goalId && (
+            <Link href={`/me/preparation?goal=${goalId}&view=roadmap`}>制定学习计划 →</Link>
+          )}
+        </div>
       )}
     </section>
   );

@@ -5,7 +5,6 @@ import "@/app/study-controls.css";
 
 import type { Metadata } from "next";
 import type { ReactElement, ReactNode } from "react";
-import Link from "next/link";
 
 export const metadata: Metadata = {
   title: { default: "考试与学习", template: "%s · 考试与学习" },
@@ -24,13 +23,6 @@ export default function RootLayout({ children }: { children: ReactNode }): React
         />
         {children}
         {!isLegacyTestMode() && <ExamAssistantWidget />}
-        {!isLegacyTestMode() && (
-          <footer className="border-t border-border bg-card px-4 py-4 text-center text-xs text-muted-foreground">
-            <Link className="underline underline-offset-4" href="/about/judges">
-              项目介绍与国赛评审导览
-            </Link>
-          </footer>
-        )}
       </body>
     </html>
   );

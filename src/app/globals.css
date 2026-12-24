@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./fonts.css";
+@import "./login/login.css";
 
 :root {
   --font-sans:
@@ -831,6 +832,11 @@ body {
   min-width: 0;
   font-size: 0.8rem;
 }
+.account-auth-links {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
 .account-identity {
   display: flex;
   align-items: center;
@@ -954,45 +960,147 @@ body {
 .study-hero-whale {
   position: absolute;
   left: 9%;
-  top: 39%;
+  top: 31%;
   display: grid;
   place-items: center;
-  width: 28%;
+  width: 32%;
   aspect-ratio: 1;
+  scale: -1 1;
+  animation: study-float 4.6s ease-in-out infinite alternate;
 }
 .study-hero-whale .assistant-mascot {
   width: 100%;
   height: 100%;
   overflow: visible;
 }
-.study-hero-whale .assistant-mascot .mascot-body {
-  animation: none;
-}
+.study-hero-whale .assistant-mascot .mascot-body,
 .study-hero-whale .assistant-mascot .mascot-tail {
   animation: none;
 }
-.study-hero-label {
-  position: absolute;
-  z-index: 1;
-  border: 1px solid #e7e2fa;
-  border-radius: 999px;
-  background: #fff;
-  padding: 0.3rem 0.65rem;
-  color: #514385;
-  font-size: 0.75rem;
-  box-shadow: 0 4px 14px #51438514;
+.study-wave {
+  animation: study-swell 5s ease-in-out infinite alternate;
 }
-.study-hero-label-start {
-  left: 5%;
-  top: 71%;
+.study-wave-middle {
+  animation-duration: 3.8s;
+  animation-direction: alternate-reverse;
 }
-.study-hero-label-goal {
-  right: 5%;
-  bottom: 18%;
+.study-wave-front {
+  animation-duration: 3s;
+  animation-delay: -1.5s;
+}
+.study-sun {
+  animation: study-sunrise 7s ease-in-out infinite alternate;
+}
+.study-clouds {
+  animation: study-drift 8s ease-in-out -4s infinite alternate;
+}
+.study-birds {
+  animation: study-glide 14s ease-in-out -2s infinite;
+}
+.study-birds path {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: study-wingbeat 2.3s ease-in-out infinite;
+}
+.study-birds path:nth-child(2) {
+  animation-duration: 2.1s;
+  animation-delay: -0.38s;
+}
+.study-birds path:nth-child(3) {
+  animation-duration: 2.6s;
+  animation-delay: -1.1s;
+}
+.study-paper-boat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: study-float 3.2s ease-in-out infinite alternate-reverse;
+}
+.study-route {
+  animation: study-sailing 2s linear infinite;
+}
+.study-glints {
+  animation: study-twinkle 3s ease-in-out infinite alternate;
+}
+.study-beam {
+  animation: study-twinkle 4s ease-in-out infinite alternate-reverse;
+}
+.study-star {
+  animation: study-twinkle 2.4s ease-in-out infinite alternate;
+}
+@keyframes study-drift {
+  from {
+    transform: translateX(-16px);
+  }
+  to {
+    transform: translateX(24px);
+  }
+}
+@keyframes study-glide {
+  0%,
+  100% {
+    transform: translate(-40px, 7px);
+  }
+  38% {
+    transform: translate(27px, -17px);
+  }
+  55% {
+    transform: translate(52px, -4px);
+  }
+  83% {
+    transform: translate(-8px, 19px);
+  }
+}
+@keyframes study-wingbeat {
+  0%,
+  37%,
+  78%,
+  100% {
+    transform: scaleY(1);
+  }
+  19%,
+  57% {
+    transform: scaleY(0.35);
+  }
+}
+@keyframes study-swell {
+  from {
+    transform: translate(-28px, 3px);
+  }
+  to {
+    transform: translate(28px, -3px);
+  }
+}
+@keyframes study-sunrise {
+  to {
+    transform: translate(-4px, -10px);
+    opacity: 0.92;
+  }
+}
+@keyframes study-float {
+  from {
+    transform: translateY(3%) rotate(2deg);
+  }
+  to {
+    transform: translateY(-3%) rotate(-3deg);
+  }
+}
+@keyframes study-sailing {
+  to {
+    stroke-dashoffset: -19;
+  }
+}
+@keyframes study-twinkle {
+  to {
+    opacity: 0.28;
+  }
 }
 .assistant-mascot.is-interactive .mascot-eye {
   transform: translate(var(--gaze-x, 0), var(--gaze-y, 0));
   transition: transform 120ms ease-out;
+}
+/* The whale faces the island, so compensate for the mirrored horizontal gaze. */
+.study-hero-whale .assistant-mascot.is-interactive .mascot-eye {
+  transform: translate(calc(-1 * var(--gaze-x, 0px)), var(--gaze-y, 0px));
 }
 .assistant-mascot.is-interactive .mascot-eyes {
   animation: none;
@@ -1022,16 +1130,6 @@ body {
 .assistant-mascot[data-mood="complete"] .mascot-body,
 .assistant-mascot[data-mood="adjusted"] .mascot-body {
   animation: mascot-celebrate 560ms ease-out;
-}
-.auth-hero-panel {
-  min-width: 0;
-  padding: clamp(0.5rem, 3vw, 2rem);
-}
-.auth-form-panel {
-  width: 100%;
-}
-.auth-hero-panel .study-hero-scene {
-  margin-top: 1rem;
 }
 .study-illustration {
   display: block;
@@ -1456,13 +1554,6 @@ body {
     max-width: 420px;
     margin: 0 auto -0.5rem;
   }
-  .auth-hero-panel {
-    padding: 0;
-  }
-  .auth-hero-panel .study-hero-scene {
-    max-width: 430px;
-    margin-top: 0.5rem;
-  }
   .study-illustration {
     max-height: 200px;
   }
@@ -1744,7 +1835,7 @@ body {
   .mobile-bottom-nav ~ * {
     padding-bottom: env(safe-area-inset-bottom);
   }
-  .assistant-widget.is-open {
+  .app-frame ~ .assistant-widget {
     bottom: calc(4.7rem + env(safe-area-inset-bottom));
   }
 }
@@ -1885,7 +1976,7 @@ progress,
   padding: 0.75rem 0 0;
   box-shadow: none;
 }
-:where(.auth-page, .app-main) :where(input, select, textarea) {
+:where(.auth-page, .login-card, .app-main) :where(input, select, textarea) {
   scroll-margin-block: 6rem;
 }
 @media (max-width: 639px) {

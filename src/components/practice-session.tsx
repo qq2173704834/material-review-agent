@@ -1,7 +1,7 @@
 "use client";
 import { WhaleEmptyState } from "./whale-empty-state";
 import { AssistantMascot } from "./assistant-mascot";
-import { useCallback, useMemo, useState, type ReactElement } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import Link from "next/link";
 import { AgentPlanCard } from "./agent-plan-card";
 import type { AssistantAnswer } from "@/domain/assistant";
@@ -14,6 +14,7 @@ import type { PracticeItem, PracticeQuestion, PracticeGrade } from "@/domain/pra
 import type { practiceHistory } from "@/lib/server/practice-store";
 import { MistakeSemanticSearch } from "./mistake-semantic-search";
 import { createClientId } from "@/lib/client-id";
+import { checkStudyChanges } from "@/lib/adaptive-plan";
 
 interface Session {
   id: string;
@@ -69,6 +70,51 @@ export function PracticeSession({
     [history.mistakes],
   );
   const [adjustment, setAdjustment] = useState<AssistantAnswer | null>(null);
+  const [planSelection, setPlanSelection] = useState<{ id: string; indices: number[] } | null>(
+    null,
+  );
+  const [savedPlanId, setSavedPlanId] = useState("");
+  const [preparation, setPreparation] = useState({ stages: initialStages, tasks: initialTasks });
+  const isMounted = useRef(false);
+  useEffect(() => {
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
+  const plan = adjustment?.planCard?.plan;
+  const selectedPlanIndices = useMemo(
+    () =>
+      plan && planSelection?.id === plan.id
+        ? planSelection.indices
+        : (plan?.items.map((_, itemIndex) => itemIndex) ?? []),
+    [plan, planSelection],
+  );
+  const planValidationError = useMemo(() => {
+    if (!plan?.weekStart) return "";
+    const selectedItems = selectedPlanIndices.flatMap((itemIndex) => {
+      const item = plan.items[itemIndex];
+      return item ? [item] : [];
+    });
+    if (!selectedItems.length) return "";
+    try {
+      checkStudyChanges(preparation.tasks, selectedItems, plan.weekStart, plan.minutes);
+      return "";
+    } catch (error) {
+      return error instanceof Error ? error.message : "所选任务暂时无法验证。";
+    }
+  }, [plan, selectedPlanIndices, preparation.tasks]);
+  async function refreshPreparation(): Promise<void> {
+    if (!goalId) return;
+    const response = await fetch(`/api/preparation?${new URLSearchParams({ goal: goalId })}`);
+    if (!response.ok) throw new Error("计划已保存，重新加载后可查看最新航线。");
+    const value = (await response.json()) as {
+      state: { stages: PrepStage[]; tasks: PrepTask[] };
+    };
+    if (!isMounted.current) return;
+    setPreparation({ stages: value.state.stages, tasks: value.state.tasks });
+    if (plan) setSavedPlanId(plan.id);
+  }
   async function adjustPlan(): Promise<void> {
     const response = await fetch("/api/assistant", {
       method: "POST",
@@ -84,6 +130,7 @@ export function PracticeSession({
     });
     const value = await response.json();
     if (!response.ok) throw new Error(value.error || "计划生成失败。");
+    if (!isMounted.current) return;
     setAdjustment(value);
   }
   const current = session?.items[index];
@@ -262,18 +309,35 @@ export function PracticeSession({
           )}
           {adjustment?.planCard ? (
             <PreparationVoyage
-              stages={initialStages}
-              tasks={initialTasks}
+              key={adjustment.planCard.plan.id}
+              stages={preparation.stages}
+              tasks={preparation.tasks}
               topics={history.topics}
               today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(
-                new Date(),
+                new Date(initialNow),
               )}
-              proposal={adjustment.planCard.plan}
+              proposal={
+                adjustment.planCard.plan.id === savedPlanId ? undefined : adjustment.planCard.plan
+              }
+              selectedIndices={selectedPlanIndices}
+              goalId={goalId}
               title="航线调整预览"
+              view="preview"
             />
           ) : null}
           {adjustment?.planCard ? (
-            <AgentPlanCard key={adjustment.planCard.plan.id} card={adjustment.planCard} />
+            <AgentPlanCard
+              key={adjustment.planCard.plan.id}
+              card={adjustment.planCard}
+              selectedIndices={selectedPlanIndices}
+              validationError={planValidationError}
+              onSelectionChange={(indices) =>
+                setPlanSelection({ id: adjustment.planCard!.plan.id, indices })
+              }
+              onConfirmed={refreshPreparation}
+              onRetrySaved={refreshPreparation}
+              onDismissed={() => setAdjustment(null)}
+            />
           ) : (
             adjustment && <p>{adjustment.answer}</p>
           )}
@@ -313,7 +377,7 @@ export function PracticeSession({
           ))}
         </section>
       )}
-      <TopicProgressList topics={history.topics} />
+      <TopicProgressList goalId={goalId} topics={history.topics} mistakes={history.mistakes} />
       {!history.mistakes.length && !current && (
         <WhaleEmptyState message="错题本还是空的，完成一次练习后可以在这里复习。">
           <button

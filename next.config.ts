@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Isolate development smoke checks from an already running local service.
+  distDir: process.env.REVIEW_NEXT_DIST_DIR || ".next",
   agentRules: false,
+  devIndicators: false,
   experimental: { proxyClientMaxBodySize: "52mb" },
   poweredByHeader: false,
   reactStrictMode: true,

@@ -1,7 +1,11 @@
 {
   "compilerOptions": {
     "target": "ES2022",
-    "lib": ["dom", "dom.iterable", "esnext"],
+    "lib": [
+      "dom",
+      "dom.iterable",
+      "esnext"
+    ],
     "allowJs": false,
     "skipLibCheck": true,
     "strict": true,
@@ -16,15 +20,41 @@
     "isolatedModules": true,
     "jsx": "react-jsx",
     "incremental": true,
-    "plugins": [{ "name": "next" }],
-    "paths": { "@/*": ["./src/*"] }
+    "plugins": [
+      {
+        "name": "next"
+      }
+    ],
+    "paths": {
+      "@/*": [
+        "./src/*"
+      ]
+    }
   },
   "include": [
     "next-env.d.ts",
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    ".next/dev-smoke/types/**/*.ts",
+    ".next/dev-smoke/dev/types/**/*.ts",
+    ".next/home-cards-check/types/**/*.ts",
+    ".next/home-cards-check/dev/types/**/*.ts",
+    ".next/identity-check/types/**/*.ts",
+    ".next/identity-check/dev/types/**/*.ts",
+    ".next/polish-e2e/types/**/*.ts",
+    ".next/polish-e2e/dev/types/**/*.ts",
+    ".next/national-eval/types/**/*.ts",
+    ".next/national-eval/dev/types/**/*.ts",
+    ".next/national-b1/types/**/*.ts",
+    ".next/national-b1/dev/types/**/*.ts",
+    ".next/national-b2/types/**/*.ts",
+    ".next/national-b2/dev/types/**/*.ts"
   ],
-  "exclude": ["node_modules", "work", "outputs"]
+  "exclude": [
+    "node_modules",
+    "work",
+    "outputs"
+  ]
 }

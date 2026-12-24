@@ -1,0 +1,348 @@
+html:has(.login-page) {
+  scrollbar-gutter: auto;
+}
+
+.login-page {
+  --horizon: 60%;
+  --form-width: clamp(22rem, 32vw, 27rem);
+  --scene-size: min(54vw, max(32rem, 86vh), 54rem);
+  --scene-center: calc((100% - var(--form-width) - 4vw) / 2);
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: end;
+  align-items: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  padding: 3rem max(6vw, (100% - 75rem) / 2);
+}
+
+.login-scenery,
+.login-horizon {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+}
+.login-horizon {
+  pointer-events: none;
+  background: #ffe9b8;
+}
+.login-sky {
+  position: relative;
+  height: var(--horizon);
+  background:
+    radial-gradient(ellipse 45% 42% at var(--scene-center) 100%, #fff4ac, transparent),
+    linear-gradient(175deg, #36347f, #6856b0 36%, #c199e3 61%, #ffb9bc 79%, #ffe0a7 96%);
+}
+.login-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 54%;
+  opacity: 0.65;
+  mask-image: linear-gradient(black, transparent);
+  background-image:
+    radial-gradient(circle at 11% 39%, white 1px, transparent 1.6px),
+    radial-gradient(circle at 64% 82%, #fff7db 1px, transparent 1.8px),
+    radial-gradient(circle at 39% 22%, #fff9 0.8px, transparent 1.6px);
+  background-size:
+    217px 157px,
+    287px 201px,
+    170px 123px;
+}
+.login-sea {
+  overflow: hidden;
+  height: calc(100% - var(--horizon));
+  background:
+    radial-gradient(ellipse 42% 51% at var(--scene-center) 0%, #ffefb888, transparent),
+    linear-gradient(#a0e7ef, #53c9d9 25%, #4b94dd 61%, #5554b4);
+}
+.login-horizon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.login-clouds path {
+  animation: login-drift 14s ease-in-out -6s infinite alternate;
+}
+.login-clouds .login-cloud-near {
+  animation-duration: 8s;
+  animation-delay: -4s;
+}
+@keyframes login-drift {
+  from {
+    transform: translateX(-44px);
+  }
+  to {
+    transform: translateX(44px);
+  }
+}
+
+.login-heading {
+  position: absolute;
+  pointer-events: none;
+  top: 13%;
+  left: calc(var(--scene-center) - var(--scene-size) / 2);
+  width: var(--scene-size);
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 3px 14px #362d7759;
+}
+.login-heading p {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+}
+.login-heading h1 {
+  margin-top: 1rem;
+  font-size: min(clamp(2rem, 3.25vw, 3.25rem), var(--scene-size) * 0.087);
+  font-weight: 750;
+  letter-spacing: 0.02em;
+}
+.login-heading span {
+  color: #ffebac;
+}
+
+/* The drawing's waterline is at y=200 in a 620-unit-wide viewBox. */
+.login-page .study-hero-scene {
+  position: absolute;
+  width: var(--scene-size);
+  max-width: none;
+  left: calc(var(--scene-center) - var(--scene-size) / 2);
+  top: calc(var(--horizon) - var(--scene-size) * 200 / 620);
+}
+.login-card {
+  position: relative;
+  width: var(--form-width);
+  max-width: 100%;
+  padding: clamp(2rem, 2.8vw, 2.75rem);
+  border: 1px solid #ffffffed;
+  border-radius: 1.875rem;
+  color: #28234d;
+  background: linear-gradient(155deg, #fffffffa, #fcf9fffa);
+  box-shadow:
+    0 24px 70px -20px #30247260,
+    0 5px 20px #4c42930d;
+}
+.login-card h1 {
+  font-size: 1.875rem;
+}
+.login-card input {
+  border: 1px solid #dcd9ee;
+  background: #fff;
+  border-radius: 0.8rem;
+}
+.login-card form > button {
+  margin-top: 0.5rem;
+  border-radius: 0.8rem;
+  font-weight: 600;
+  background: linear-gradient(104deg, #6d56d8, #514ac7);
+  box-shadow: 0 6px 18px -6px #5340b587;
+  transition:
+    transform 120ms ease,
+    box-shadow 120ms ease;
+}
+.login-card form > button:enabled:hover {
+  background: #5240b4;
+}
+.login-card form > button:enabled:active {
+  box-shadow: inset 0 2px 6px #31237759;
+}
+
+.login-scenery .study-hero-whale {
+  background: none;
+  border-radius: 50%;
+  touch-action: manipulation;
+}
+.login-scenery .study-hero-whale:focus-visible {
+  outline: 3px solid white;
+  box-shadow: 0 0 0 6px #48429c;
+}
+.login-effect {
+  position: absolute;
+  pointer-events: none;
+  width: clamp(5.5rem, 15vw, 9rem);
+  transform: translate(-50%, -50%);
+  filter: drop-shadow(0 2px 4px #3175a460);
+  animation: login-fade 600ms both;
+}
+.login-effect svg {
+  display: block;
+  width: 100%;
+}
+.login-starlight {
+  filter: drop-shadow(0 0 6px #ffcf60);
+}
+.login-spark {
+  animation: login-spark 540ms ease-out both;
+}
+.login-flecks,
+.login-ring {
+  animation: login-expand 540ms ease-out both;
+}
+.login-ring + .login-ring {
+  animation-delay: 60ms;
+}
+.login-drops {
+  animation: login-drops 440ms ease-out both;
+}
+.login-splash {
+  width: calc(var(--scene-size) * 0.36);
+}
+.login-splash .login-ring {
+  animation-duration: 280ms;
+  animation-delay: 300ms;
+}
+.login-splash .login-drops {
+  animation-duration: 260ms;
+  animation-delay: 330ms;
+}
+.login-scenery.is-jumping .study-hero-whale .mascot-body {
+  animation: login-jump 560ms ease-in-out;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .login-card form > button:enabled:active {
+    transform: translateY(2px) scale(0.985);
+  }
+}
+@keyframes login-fade {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes login-expand {
+  from {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  to {
+    transform: scale(1);
+  }
+}
+@keyframes login-spark {
+  from {
+    transform: scale(0.1) rotate(-40deg);
+  }
+  42% {
+    transform: scale(1.12) rotate(0);
+  }
+  to {
+    transform: scale(0) rotate(30deg);
+  }
+}
+@keyframes login-drops {
+  from {
+    transform: scale(0.1);
+    opacity: 0;
+  }
+  45% {
+    transform: scale(0.86);
+    opacity: 1;
+  }
+  to {
+    transform: translateY(13px) scale(1, 0.5);
+    opacity: 0;
+  }
+}
+@keyframes login-jump {
+  15% {
+    transform: translateY(4px) scale(1.06, 0.9);
+  }
+  46% {
+    transform: translateY(-19px) rotate(10deg);
+  }
+  80% {
+    transform: translateY(3px) rotate(-3deg) scale(1.04, 0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .login-effect {
+    display: none;
+  }
+  .login-scenery .study-hero-whale:active {
+    filter: brightness(1.1);
+  }
+}
+
+@media (max-width: 659px), (max-width: 880px) and (min-height: 560px) {
+  .login-page {
+    --scene-size: min(100vw - 1rem, 32rem);
+    --scene-center: 50%;
+    --form-width: 26rem;
+    --intro-space: clamp(2rem, 20vh - 8rem, 6rem);
+    --horizon: calc(var(--intro-space) + 5.25rem + var(--scene-size) * 0.26);
+    justify-items: center;
+    align-items: start;
+    padding: calc(var(--horizon) + var(--scene-size) * 0.24) 1rem 2rem;
+  }
+  .login-stars {
+    display: none;
+  }
+  .login-sea svg {
+    width: 160%;
+    margin-left: -30%;
+    height: 66%;
+    mask-image: linear-gradient(black 65%, transparent);
+  }
+  .login-sea {
+    background: linear-gradient(#a0e7ef, #53c9d9 20%, #4b94dd 43%, #494ba2 66%);
+  }
+  .login-heading {
+    top: var(--intro-space);
+  }
+  .login-heading p {
+    font-size: 0.85rem;
+    letter-spacing: 0.04em;
+  }
+  .login-heading h1 {
+    font-size: clamp(1.35rem, 6.7vw, 2.1rem);
+    margin-top: 0.4rem;
+  }
+  .login-card {
+    min-width: 0;
+    padding: clamp(1.25rem, 6vw, 2rem);
+    border-radius: 1.5rem;
+  }
+  .login-card h1 {
+    font-size: 1.5rem;
+  }
+}
+
+@media (min-width: 660px) and (max-width: 1024px) and (max-height: 559px) {
+  .login-page {
+    --form-width: clamp(19rem, 42vw, 23rem);
+    --scene-size: min(46vw, max(18rem, 85vh));
+    --scene-center: calc((100% - var(--form-width)) / 2);
+    padding: 1rem 4vw;
+  }
+  .login-heading {
+    top: 9%;
+  }
+  .login-heading p {
+    font-size: 0.8rem;
+  }
+  .login-heading h1 {
+    margin-top: 0.4rem;
+  }
+  .login-card {
+    padding: 1.25rem;
+  }
+  .login-card h1 {
+    font-size: 1.5rem;
+  }
+}

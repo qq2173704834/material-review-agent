@@ -36,3 +36,47 @@ test("调整可编辑任务、移除重复、保留锁定与已完成事项，�
     /变化/,
   );
 });
+
+test("T8 只选调整项仍超预算，同时移除冲突任务后 D+3 降至四十分钟", () => {
+  const date = "2026-12-16";
+  const tasks = [
+    {
+      id: "task-c",
+      title: "课程C",
+      date,
+      minutes: 25,
+      resourceId: "",
+      locked: false,
+      doneOn: "",
+    },
+    {
+      id: "task-b",
+      title: "重复练习B",
+      date,
+      minutes: 40,
+      resourceId: "",
+      locked: false,
+      doneOn: "",
+    },
+  ];
+  const changes = [
+    {
+      taskId: "task-c",
+      change: "update",
+      title: "课程C精练",
+      date,
+      minutes: 40,
+      resourceId: "",
+    },
+    {
+      taskId: "task-b",
+      change: "remove",
+      title: "重复练习B",
+      date,
+      minutes: 40,
+      resourceId: "",
+    },
+  ];
+  assert.throws(() => checkStudyChanges(tasks, [changes[0]], date, 60), /预算/);
+  assert.doesNotThrow(() => checkStudyChanges(tasks, changes, date, 60));
+});
