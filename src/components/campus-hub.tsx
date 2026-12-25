@@ -44,6 +44,7 @@ import {
 import {
   CAMPUS_SCHOOLS,
   CAMPUS_PROVINCES,
+  CAMPUS_DIRECTORY_INFO,
   CAMPUS_SOURCES,
   searchCampusSchools,
   hasCampusNoticeSource,
@@ -162,8 +163,13 @@ export function CampusHub({
     return () => clearTimeout(timer);
   }, [message]);
   const [schoolQuery, setSchoolQuery] = useState("");
+  const [schoolPickerOpen, setSchoolPickerOpen] = useState(false);
   const [schoolProvince, setSchoolProvince] = useState("");
-  const schoolResults = searchCampusSchools(schoolQuery, schoolProvince);
+  const schoolResults = searchCampusSchools(
+    schoolQuery,
+    schoolProvince,
+    schoolQuery.trim() ? 500 : 40,
+  );
   const selectedSchool = CAMPUS_SCHOOLS.find((item) => item.id === preferences.schoolId);
   const schoolOptions = [...schoolResults.schools];
   if (selectedSchool && !schoolOptions.some((item) => item.id === selectedSchool.id))
@@ -495,7 +501,14 @@ export function CampusHub({
               <button
                 className={buttonClass}
                 aria-expanded={isSettingsOpen}
-                onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+                onClick={() => {
+                  const nextOpen = !isSettingsOpen;
+                  setIsSettingsOpen(nextOpen);
+                  if (nextOpen) {
+                    setSchoolQuery(school?.name ?? "");
+                    setSchoolPickerOpen(false);
+                  }
+                }}
               >
                 {school ? "切换学校 / 修改关注" : "选择我的学校"}
               </button>
@@ -508,6 +521,23 @@ export function CampusHub({
       </div>
       {mode === "notices" && school && (
         <section aria-label="学校信息与通知入口" className="rounded-2xl border bg-card px-5 py-3">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+            <div>
+              <h2 className="text-sm font-semibold">学校档案</h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                {school.province} · {school.city || "城市信息：名录未列"} · {school.level} ·
+                教育部学校代码 {school.code}
+              </p>
+            </div>
+            <a
+              href={school.url || CAMPUS_DIRECTORY_INFO.source}
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-primary underline"
+            >
+              {school.url ? "学校官网 ↗" : "教育部学校名录 ↗"}
+            </a>
+          </div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
               学校通知
@@ -570,15 +600,6 @@ export function CampusHub({
           }}
         >
           <label className="text-sm">
-            搜索学校
-            <input
-              className={fieldClass}
-              value={schoolQuery}
-              onChange={(event) => setSchoolQuery(event.target.value)}
-              placeholder="输入学校名称或简称，如北京大学、浙大"
-            />
-          </label>
-          <label className="text-sm">
             学校所在地区
             <select
               className={fieldClass}
@@ -591,27 +612,73 @@ export function CampusHub({
               ))}
             </select>
           </label>
-          <label className="text-sm">
-            学校
-            <select
-              aria-label="学校"
-              className={fieldClass}
-              value={preferences.schoolId}
-              onChange={(event) => setPreferences({ ...preferences, schoolId: event.target.value })}
-            >
-              <option value="">暂不选择，先管理日程</option>
-              {schoolOptions.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {item.province} · {item.level}
-                </option>
-              ))}
-            </select>
+          <div className="relative text-sm">
+            <label htmlFor="campus-school-search">学校</label>
+            <input
+              id="campus-school-search"
+              role="combobox"
+              aria-label="搜索或选择学校"
+              aria-autocomplete="list"
+              aria-controls="campus-school-options"
+              aria-expanded={schoolPickerOpen}
+              className={`${fieldClass} mt-1`}
+              value={schoolQuery}
+              onFocus={() => setSchoolPickerOpen(true)}
+              onChange={(event) => {
+                setSchoolQuery(event.target.value);
+                setSchoolPickerOpen(true);
+                setPreferences({ ...preferences, schoolId: "" });
+              }}
+              placeholder="输入学校名称或简称，如北、浙大"
+            />
+            {schoolPickerOpen && (
+              <div
+                id="campus-school-options"
+                role="listbox"
+                aria-label="匹配的学校"
+                className="absolute inset-x-0 top-full z-20 mt-1 max-h-72 overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-lg"
+              >
+                {schoolOptions.length ? (
+                  schoolOptions.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="option"
+                      aria-selected={preferences.schoolId === item.id}
+                      className="block min-h-11 w-full rounded-lg px-3 py-2 text-left hover:bg-muted"
+                      onClick={() => {
+                        setPreferences({ ...preferences, schoolId: item.id });
+                        setSchoolQuery(item.name);
+                        setSchoolPickerOpen(false);
+                      }}
+                    >
+                      {item.name} · {item.province} · {item.level}
+                    </button>
+                  ))
+                ) : (
+                  <p role="status" className="px-3 py-2 text-muted-foreground">
+                    没有匹配学校，可在下方申请添加。
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="block min-h-11 w-full rounded-lg px-3 py-2 text-left text-muted-foreground hover:bg-muted"
+                  onClick={() => {
+                    setPreferences({ ...preferences, schoolId: "" });
+                    setSchoolQuery("");
+                    setSchoolPickerOpen(false);
+                  }}
+                >
+                  暂不选择，先管理日程
+                </button>
+              </div>
+            )}
             <span className="mt-1 block text-xs text-muted-foreground">
               {schoolResults.total
-                ? `找到${schoolResults.total}所学校${schoolResults.total > 40 ? "，先显示40所，可继续输入名称缩小范围" : ""}`
-                : "没有找到匹配学校，可在下方申请添加。"}
+                ? `匹配 ${schoolResults.total} 所学校${schoolResults.total > schoolOptions.length ? `，当前显示前 ${schoolOptions.length} 所` : ""}`
+                : "输入名称筛选学校"}
             </span>
-          </label>
+          </div>
           <label className="text-sm">
             学院 / 专业
             <input
@@ -656,15 +723,11 @@ export function CampusHub({
             保存学校
           </button>
           <p className="text-sm text-muted-foreground sm:col-span-2">
-            {selectedSchool
-              ? !hasCampusNoticeSource(selectedSchool.id)
-                ? "学校已收录，暂未收录本校通知。你可以先查找学校通知或管理个人日程。"
-                : `当前提供${CAMPUS_SOURCES.filter(
-                    (source) => source.schoolId === selectedSchool.id,
-                  )
-                    .map((source) => source.department)
-                    .join("、")}的公开通知。`
-              : "没有你的学校？可先导入收到的通知或添加个人日程。"}
+            {selectedSchool && hasCampusNoticeSource(selectedSchool.id)
+              ? `当前提供${CAMPUS_SOURCES.filter((source) => source.schoolId === selectedSchool.id)
+                  .map((source) => source.department)
+                  .join("、")}的公开通知。`
+              : ""}
           </p>
         </form>
       )}
@@ -934,8 +997,8 @@ export function CampusHub({
                   ? "没有符合筛选条件的通知。"
                   : school
                     ? hasCampusNoticeSource(school.id)
-                      ? "暂未收录本校通知，可先查看上方学校通知原文，或导入收到的通知。"
-                      : "暂未收录本校通知。可先查找学校通知，或到我的日程导入收到的消息。"
+                      ? "查看上方学校通知原文，或导入收到的通知。"
+                      : "查看上方学校官网，或到我的日程导入收到的消息。"
                     : "选择学校后查看本校通知，也可以先添加个人日程。"
               }
             >

@@ -50,4 +50,25 @@ test("学校全名优先、常用简称大小写空白可查，歧义别名保�
   assert.ok(searchCampusSchools("", "广东省").total > 100);
   assert.equal(searchCampusSchools("").schools.length, 40);
   assert.equal(searchCampusSchools("大学", "", 8).schools.length, 8);
+  const northernMatches = searchCampusSchools("北", "", 500).schools.map((school) => school.name);
+  assert.ok(northernMatches.includes("北京大学"));
+  assert.ok(northernMatches.includes("北华大学"));
+});
+
+test("每所可选学校都有目录档案字段，未接入通知来源仍保留独立状态", () => {
+  const school = searchCampusSchools("北京第二外国语学院").schools[0];
+  assert.deepEqual(
+    { name: school.name, province: school.province, city: school.city, level: school.level },
+    {
+      name: "北京第二外国语学院",
+      province: "北京市",
+      city: "北京市",
+      level: "本科",
+    },
+  );
+  assert.match(school.code, /^411101/u);
+  assert.equal(hasCampusNoticeSource(school.id), false);
+  assert.ok(CAMPUS_DIRECTORY_INFO.source.startsWith("https://www.moe.gov.cn/"));
+  assert.ok(CAMPUS_SCHOOLS.every((item) => item.name && item.code && item.province && item.level));
+  assert.equal(CAMPUS_SCHOOLS.filter((item) => !item.city).length, 244);
 });

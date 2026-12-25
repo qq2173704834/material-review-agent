@@ -162,7 +162,7 @@ export function searchCampusSchools(
             : 2;
     return rank(a) - rank(b);
   });
-  return { schools: matches.slice(0, Math.max(1, Math.min(60, limit))), total: matches.length };
+  return { schools: matches.slice(0, Math.max(1, Math.min(500, limit))), total: matches.length };
 }
 export interface CampusSource {
   id: string;
