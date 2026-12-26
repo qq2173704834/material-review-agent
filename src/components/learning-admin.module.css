@@ -1,0 +1,543 @@
+/* NAT-13: low-distraction learning content workbench (LibraryBig). */
+.workbench .indexReport:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fcfbff;
+  padding: 12px 16px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #3b3558;
+}
+
+.workbench .feedbackCard:not(#\#):not(#\#),
+.workbench .entryCard:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 52px;
+  padding: 20px 0;
+  border-bottom: 1px solid #f1eefb;
+}
+
+.workbench .feedbackCard:last-child:not(#\#):not(#\#),
+.workbench .entryCard:last-child:not(#\#):not(#\#) {
+  border-bottom: 0;
+}
+
+.workbench .feedbackForm:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.workbench .feedbackForm label:not(#\#):not(#\#) {
+  flex: 1 1 220px;
+}
+
+.workbench .entryActions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.workbench .entryActions .dangerButton:not(#\#):not(#\#) {
+  margin-left: auto;
+}
+
+.workbench .inlineLink:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #4b32a8;
+}
+
+.workbench .inlineLink svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.workbench:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  max-width: 1184px;
+  color: #1f1b3a;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.workbench .titleRow:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.workbench .titleIcon:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #eee9ff;
+  color: #6d4fd8;
+}
+
+.workbench .titleIcon svg:not(#\#):not(#\#) {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+
+.workbench .title:not(#\#):not(#\#) {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.workbench .subtitle:not(#\#):not(#\#) {
+  margin-top: 6px;
+  max-width: 76ch;
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+}
+
+.workbench .status:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 22px;
+  color: #5e5878;
+}
+
+.workbench .status svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+/* White work area: sections separated by 24px, rows by a 1px hairline. */
+.workbench .panel:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+  box-shadow: 0 6px 24px #3322600d;
+}
+
+.workbench .sectionTitle:not(#\#):not(#\#) {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.workbench .sectionHint:not(#\#):not(#\#),
+.workbench .note:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.workbench .panelBody:not(#\#):not(#\#) {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.workbench .toolbar:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 16px;
+}
+
+.workbench .formGrid:not(#\#):not(#\#) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+}
+
+.workbench .spanTwo:not(#\#):not(#\#) {
+  grid-column: 1 / -1;
+}
+
+.workbench .timelineBox:not(#\#):not(#\#) {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fcfbff;
+  padding: 16px;
+}
+
+/* Labels sit above their control; controls are 10px rounded, min 44px tall. */
+.workbench label:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.workbench .checkLabel:not(#\#):not(#\#) {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+
+.workbench input:not([type="checkbox"]):not(#\#):not(#\#),
+.workbench select:not(#\#):not(#\#),
+.workbench textarea:not(#\#):not(#\#) {
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid #c9c2e4;
+  border-radius: 10px;
+  background: #fff;
+  padding: 10px 12px;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+  color: #1f1b3a;
+}
+
+.workbench textarea:not(#\#):not(#\#) {
+  min-height: 96px;
+  resize: vertical;
+}
+
+.workbench input[type="checkbox"]:not(#\#):not(#\#) {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  accent-color: #6d4fd8;
+}
+
+.workbench :is(input, select, textarea, button, a, summary):focus-visible:not(#\#):not(#\#) {
+  outline: 2px solid #6d4fd8;
+  outline-offset: 2px;
+}
+
+/* Row lists with a 1px divider and at least 52px row height. */
+.workbench .rows:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+}
+
+.workbench .row:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  min-height: 52px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1eefb;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.workbench .row:last-child:not(#\#):not(#\#) {
+  border-bottom: 0;
+}
+
+.workbench .rowMain:not(#\#):not(#\#) {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.workbench .rowTitle:not(#\#):not(#\#) {
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.workbench .rowMeta:not(#\#):not(#\#),
+.workbench .rowFoot:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.workbench .rowFoot:not(#\#):not(#\#) {
+  flex: 1 1 100%;
+}
+
+.workbench .notice:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 52px;
+  padding: 20px 0;
+  border-bottom: 1px solid #f1eefb;
+}
+
+.workbench .notice:last-child:not(#\#):not(#\#) {
+  border-bottom: 0;
+}
+
+.workbench .runRow:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding: 12px 0;
+  border-bottom: 1px solid #f1eefb;
+  font-size: 14px;
+  line-height: 22px;
+  color: #3b3558;
+  word-break: break-word;
+}
+
+.workbench .runRow:last-child:not(#\#):not(#\#) {
+  border-bottom: 0;
+}
+
+.workbench .sourceLink:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #4b32a8;
+  word-break: break-all;
+}
+
+.workbench .sourceLink svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+
+/* Status with icon and text. */
+.workbench .state:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 10px;
+  background: #f7f5ff;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #4b32a8;
+}
+
+.workbench .state svg:not(#\#):not(#\#) {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+
+.workbench .stateOk:not(#\#):not(#\#) {
+  background: #e8f7f4;
+  color: #0f6d5c;
+}
+
+.workbench .stateWarn:not(#\#):not(#\#) {
+  background: #fff4e8;
+  color: #a05a12;
+}
+
+/* Collapsible details with ChevronDown. */
+.workbench details:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fcfbff;
+  padding: 0 16px;
+}
+
+.workbench summary:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #33275d;
+  list-style: none;
+}
+
+.workbench summary:not(#\#):not(#\#)::-webkit-details-marker {
+  display: none;
+}
+
+.workbench summary:not(#\#):not(#\#)::after {
+  content: "";
+  width: 18px;
+  height: 18px;
+  margin-left: auto;
+  flex-shrink: 0;
+  background: no-repeat center / contain
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236d4fd8' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  transition: transform 180ms ease;
+}
+
+.workbench details[open] > summary:not(#\#):not(#\#)::after {
+  transform: rotate(180deg);
+}
+
+.workbench .detailBody:not(#\#):not(#\#) {
+  padding: 4px 0 20px;
+  border-top: 1px solid #f1eefb;
+}
+
+.workbench .detailWide:not(#\#):not(#\#) {
+  flex: 1 1 100%;
+  width: 100%;
+}
+
+.workbench pre:not(#\#):not(#\#) {
+  max-height: 360px;
+  overflow: auto;
+  border-radius: 10px;
+  background: #f7f5ff;
+  padding: 16px;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #3b3558;
+}
+
+/* Buttons: 44px touch area, 10px radius; dangerous actions last, red, >=24px away. */
+.workbench .button:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.workbench .button:hover:not(:disabled):not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  color: #4b32a8;
+}
+
+.workbench .button:disabled:not(#\#):not(#\#) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.workbench .button svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.workbench .primaryButton:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  background: #6d4fd8;
+  color: #fff;
+}
+
+.workbench .primaryButton:hover:not(:disabled):not(#\#):not(#\#) {
+  background: #4b32a8;
+  color: #fff;
+}
+
+.workbench .buttonRow:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.workbench .dangerButton:not(#\#):not(#\#) {
+  margin-left: auto;
+  border-color: #f0d4da;
+  color: #ad344b;
+}
+
+.workbench .dangerButton:hover:not(:disabled):not(#\#):not(#\#) {
+  border-color: #ad344b;
+  color: #ad344b;
+  background: #fff6f7;
+}
+
+.workbench .dangerGap:not(#\#):not(#\#) {
+  margin-left: 24px;
+}
+
+.workbench .scheduleForm:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.workbench .scheduleForm .checkLabel:not(#\#):not(#\#) {
+  flex: 0 0 auto;
+}
+
+.workbench input.numberField:not(#\#):not(#\#),
+.workbench select.numberField:not(#\#):not(#\#) {
+  width: 88px;
+  flex: 0 0 auto;
+}
+
+@media (max-width: 900px) {
+  .workbench .formGrid:not(#\#):not(#\#),
+  .workbench .timelineBox:not(#\#):not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .workbench .title:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .workbench .panel:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .workbench .dangerButton:not(#\#):not(#\#),
+  .workbench .dangerGap:not(#\#):not(#\#) {
+    margin-left: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workbench summary:not(#\#):not(#\#)::after {
+    transition: none;
+  }
+}

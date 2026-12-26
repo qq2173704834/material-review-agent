@@ -2,7 +2,8 @@ import { WhaleEmptyState } from "./whale-empty-state";
 import { headers } from "next/headers";
 import { displayDateTime } from "@/lib/display-date";
 import { requestIdentity } from "@/lib/server/access-config";
-import { ArrowRight, Plus } from "lucide-react";
+import { ArrowRight, FileCheck2, Plus } from "lucide-react";
+import styles from "./review-task-home.module.css";
 import Link from "next/link";
 
 import { AppShell } from "@/components/app-shell";
@@ -69,7 +70,7 @@ export default async function TasksPage(): Promise<ReactElement> {
   );
   return (
     <AppShell activePage="tasks">
-      <div className="flex flex-wrap items-start justify-between gap-5">
+      <div className={`${styles.directory} flex flex-wrap items-start justify-between gap-5`}>
         <div>
           <div className="mb-3 flex items-center gap-2 text-xs font-medium text-muted-foreground">
             <span className="h-px w-5 bg-primary" /> 考试材料自查
@@ -99,9 +100,9 @@ export default async function TasksPage(): Promise<ReactElement> {
       {tasks.length > 0 ? (
         <section
           aria-labelledby="task-list-heading"
-          className="mt-8 overflow-hidden rounded-lg border border-border bg-card"
+          className={`${styles.taskPanel} mt-8 overflow-hidden`}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border px-5 py-4">
+          <div className={styles.panelHead + " flex items-center justify-between gap-3"}>
             <h2 id="task-list-heading" className="text-sm font-semibold">
               全部任务{" "}
               <span className="ml-1 text-xs font-normal text-muted-foreground">{tasks.length}</span>
@@ -113,21 +114,24 @@ export default async function TasksPage(): Promise<ReactElement> {
               <li key={task.id}>
                 <Link
                   href={`/tasks/${task.id}?view=${taskStatuses.get(task.id)?.next?.view ?? "prepare"}`}
-                  className="flex min-w-0 flex-col gap-2 px-5 py-4 transition-colors hover:bg-muted/50 xl:flex-row xl:items-center xl:justify-between"
+                  className={styles.taskRow}
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-medium">{task.name}</span>
-                    <span className="mt-1 block truncate text-xs text-muted-foreground">
+                  <span className={styles.taskIcon} aria-hidden="true">
+                    <FileCheck2 />
+                  </span>
+                  <span className={styles.taskCopy}>
+                    <span className={styles.taskName}>{task.name}</span>
+                    <span className={styles.taskPreview}>
                       {task.noticePreview.slice(0, 120) || "暂无通知内容"}
                     </span>
                   </span>
-                  <span className="flex min-w-0 flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                    <span className="font-semibold text-primary">
+                  <span className={styles.taskMeta}>
+                    <span className={styles.nextAction}>
                       {taskStatuses.get(task.id)?.next?.label}
                     </span>
                     <span>{taskStatuses.get(task.id)?.status}</span>
                     {taskStatuses.get(task.id)?.verdicts ? (
-                      <span>
+                      <span className={styles.verdictLine}>
                         通过 {taskStatuses.get(task.id)?.verdicts?.passed} · 未通过{" "}
                         {taskStatuses.get(task.id)?.verdicts?.failed} · 待确认{" "}
                         {taskStatuses.get(task.id)?.verdicts?.needs_confirmation} · 无法检查{" "}

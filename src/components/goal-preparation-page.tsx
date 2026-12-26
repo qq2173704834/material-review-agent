@@ -1,5 +1,4 @@
 import { WhaleEmptyState } from "@/components/whale-empty-state";
-import { TopicProgressList } from "./topic-progress";
 import { practiceHistory } from "@/lib/server/practice-store";
 import { personalSchedule } from "@/lib/server/personal-schedule";
 import { headers } from "next/headers";
@@ -106,20 +105,9 @@ export default async function Page({
       ? "材料或要求有变化，结果待复检"
       : `${execution.status === "running" ? "自查进行中" : execution.status === "cancelled" ? "自查已取消" : execution.status === "completed" ? "自查已完成" : "自查中断"} · 已检查${execution.results.length}项；未执行${execution.unexecutedCount}项`
     : "尚未运行自查";
+  const history = practiceHistory(account.id, goal.id);
   return (
     <AppShell activePage="me">
-      {!recordsOnly && (
-        <Link className="button-secondary" href={`/practice?goal=${goal.id}`}>
-          练 5 题
-        </Link>
-      )}
-      {(!filters.view || filters.view === "overview" || recordsOnly) && (
-        <TopicProgressList
-          goalId={goal.id}
-          topics={practiceHistory(account.id, goal.id).topics}
-          mistakes={practiceHistory(account.id, goal.id).mistakes}
-        />
-      )}
       <PreparationCenter
         key={`${account.id}-${goal.id}`}
         goal={goal}
@@ -155,7 +143,9 @@ export default async function Page({
             taskId: task.id,
           })) ?? []
         }
-        topics={practiceHistory(account.id, goal.id).topics}
+        topics={history.topics}
+        mistakes={history.mistakes}
+        practiceHref={recordsOnly ? undefined : `/practice?goal=${goal.id}`}
         materialStatus={`${execution?.metadata?.mode === "mock" ? "模拟自查 · " : ""}${status} · 当前已上传${task?.materials.length ?? 0}份材料`}
         initialNow={await requestTime()}
       />

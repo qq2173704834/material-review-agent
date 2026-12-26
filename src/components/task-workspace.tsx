@@ -12,6 +12,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ArrowRight, Check, FileText, FolderOpen, Play, X } from "lucide-react";
+import styles from "./task-workspace.module.css";
 import { safeBrowseReturn } from "@/lib/browse-return";
 import { nextTaskAction } from "@/lib/task-flow";
 import { reviewSummary } from "@/lib/review-summary";
@@ -139,8 +140,8 @@ function ToolPane({
       data-workflow-tool={name}
       className={
         isModal
-          ? "fixed inset-x-3 top-[4vh] z-50 mx-auto max-h-[92vh] max-w-5xl overflow-auto rounded-2xl border border-border bg-card p-5 shadow-2xl sm:inset-x-8 sm:p-7"
-          : "min-w-0 rounded-2xl border border-border bg-card p-5 sm:p-6"
+          ? `${styles.modalPane} fixed inset-x-3 top-[4vh] z-50 mx-auto max-h-[92vh] max-w-5xl overflow-auto sm:inset-x-8`
+          : `${styles.pane} min-w-0`
       }
     >
       <div
@@ -396,7 +397,7 @@ export function TaskWorkspace({
   }
   return (
     <WorkflowContext.Provider value={context}>
-      <div onClickCapture={revealAnchor} className="space-y-6 pb-8">
+      <div onClickCapture={revealAnchor} className={`${styles.workspace} space-y-6 pb-8`}>
         <div inert={Boolean(tool)}>
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <Link
@@ -417,8 +418,8 @@ export function TaskWorkspace({
               <QuickGuide />
             </details>
           </div>
-          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5">
-            <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+          <div className={styles.headerCard}>
+            <div className={styles.headerRow}>
               <div className="min-w-0">
                 <p className="mb-2 text-xs font-medium text-primary">
                   {execution?.validity === "needs_recheck"
@@ -429,7 +430,7 @@ export function TaskWorkspace({
                         ? "已有检查记录"
                         : "准备开始"}
                 </p>
-                <h1 className="break-words text-xl font-semibold sm:text-2xl">{task.name}</h1>
+                <h1 className={`${styles.headerTitle} break-words`}>{task.name}</h1>
                 {view === "results" && execution ? (
                   <div aria-label="当前材料自查摘要" className="mt-3 space-y-1">
                     <p className="text-sm font-semibold text-primary">
@@ -456,7 +457,7 @@ export function TaskWorkspace({
                   Boolean(activity) || ((next.kind === "start" || view === "review") && cannotRun)
                 }
                 onClick={() => void primaryAction()}
-                className="inline-flex min-h-12 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3 text-sm font-semibold text-white disabled:opacity-60"
+                className={`${styles.primaryAction} inline-flex shrink-0 items-center justify-center gap-2 disabled:opacity-60`}
               >
                 {actionLabel}
                 <ArrowRight className="size-4" aria-hidden="true" />
@@ -551,29 +552,35 @@ export function TaskWorkspace({
               {error}
             </p>
           )}
-          <nav
-            aria-label="任务阶段"
-            className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-muted p-1"
-          >
+          <nav aria-label="任务阶段" className={`${styles.stageNav} mt-4`}>
             {(
               [
                 ["prepare", "准备要求与材料", FolderOpen],
                 ["review", "检查进度", Play],
                 ["results", "自查结果", FileText],
               ] as const
-            ).map(([key, label, Icon], index) => (
-              <button
-                key={key}
-                aria-current={view === key ? "step" : undefined}
-                onClick={() => navigate(key)}
-                className={`flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-lg px-2 text-xs sm:text-sm ${view === key ? "bg-card font-semibold text-primary shadow-sm" : "text-muted-foreground hover:bg-card/50"}`}
-              >
-                <Icon className="hidden size-4 sm:block" aria-hidden="true" />
-                <span>
-                  {index + 1}. {label}
-                </span>
-              </button>
-            ))}
+            ).map(([key, label, Icon], index) => {
+              const currentIndex = ["prepare", "review", "results"].indexOf(view);
+              return (
+                <button
+                  key={key}
+                  aria-current={view === key ? "step" : undefined}
+                  onClick={() => navigate(key)}
+                  className={styles.stageButton}
+                >
+                  {index < currentIndex ? (
+                    <span className={styles.stageCheck} aria-hidden="true">
+                      <Check />
+                    </span>
+                  ) : (
+                    <Icon className="hidden size-4 sm:block" aria-hidden="true" />
+                  )}
+                  <span>
+                    {index + 1}. {label}
+                  </span>
+                </button>
+              );
+            })}
           </nav>
           {requestedView && !["prepare", "review", "results"].includes(requestedView) && (
             <p role="status" className="mt-2 text-xs">

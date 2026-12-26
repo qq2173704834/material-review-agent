@@ -1,5 +1,6 @@
 "use client";
 import { FilePicker } from "./file-picker";
+import styles from "./photo-check.module.css";
 import { useState, type ReactElement } from "react";
 import type { PhotoCheck } from "@/lib/photo-spec";
 export function PhotoSelfCheck({ notice }: { notice: string }): ReactElement {
@@ -16,7 +17,7 @@ export function PhotoSelfCheck({ notice }: { notice: string }): ReactElement {
     [busy, setBusy] = useState(false),
     [vision, setVision] = useState(false);
   return (
-    <details className="surface">
+    <details className={`${styles.photoCheck} surface`}>
       <summary className="min-h-11">报名照片规格自检</summary>
       <form
         className="space-y-2"
@@ -80,10 +81,12 @@ export function PhotoSelfCheck({ notice }: { notice: string }): ReactElement {
           {busy ? "正在检查…" : "检查照片"}
         </button>
       </form>
-      <ul>
+      <ul className={styles.resultList}>
         {result.map((r, i) => (
-          <li key={i}>
-            {r.requirement} · {r.actual} · {r.verdict}
+          <li key={i} className={styles.resultRow}>
+            <span>{r.requirement}</span>
+            <span>{r.actual}</span>
+            <span className={styles.verdict}>{r.verdict}</span>
           </li>
         ))}
       </ul>

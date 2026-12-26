@@ -1,0 +1,88 @@
+/* NAT-18: quiet single-column account shell; shared AccountForm untouched. */
+.accountShell:not(#\#):not(#\#) {
+  max-width: 640px;
+  padding: 32px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  color: #1f1b3a;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.titleIcon:not(#\#):not(#\#) {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  margin-bottom: 12px;
+  border-radius: 10px;
+  background: #eee9ff;
+  color: #6d4fd8;
+}
+
+.titleIcon svg:not(#\#):not(#\#) {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+
+.accountShell h1:not(#\#):not(#\#) {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.accountShell form:not(#\#):not(#\#) {
+  display: grid;
+  gap: 16px;
+}
+
+.accountShell label:not(#\#):not(#\#) {
+  display: block;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.accountShell input:not([type="checkbox"]):not(#\#):not(#\#),
+.accountShell select:not(#\#):not(#\#),
+.accountShell textarea:not(#\#):not(#\#) {
+  display: block;
+  margin-top: 6px;
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid #827c9a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+  padding: 8px 12px;
+}
+
+.accountShell [role="alert"]:not(#\#):not(#\#) {
+  color: #ad344b;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.accountIdentity:not(#\#):not(#\#) {
+  margin-bottom: 16px;
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .accountShell:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .accountShell h1:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}

@@ -1,0 +1,74 @@
+/* NAT-10: goal material entry as a folder index. */
+.goalPage:not(#\#):not(#\#) {
+  color: #1f1b3a;
+}
+
+.goalPage .backLink:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 13px;
+  color: #5e5878;
+}
+
+.goalPage .heading:not(#\#):not(#\#) {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.goalPage .noticePanel:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.goalPage .noticeTitle:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.goalPage .noticeTitle svg:not(#\#):not(#\#) {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.goalPage .historyPanel:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+}
+
+.goalPage .historyTitle:not(#\#):not(#\#) {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.goalPage .historyEntry:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 12px;
+  padding: 14px 16px;
+}
+
+@media (max-width: 639px) {
+  .goalPage .heading:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .goalPage .noticePanel:not(#\#):not(#\#),
+  .goalPage .historyPanel:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+}

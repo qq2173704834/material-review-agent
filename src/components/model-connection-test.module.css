@@ -1,0 +1,112 @@
+/* NAT-13: connection test is visually distinct from save actions. */
+.test:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fcfbff;
+  padding: 20px 24px;
+}
+
+.test .testLabel:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 700;
+  color: #33275d;
+}
+
+.test .testLabel svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.test .testButton:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #6d4fd8;
+  border-radius: 10px;
+  background: #6d4fd8;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #fff;
+}
+
+.test .testButton:hover:not(:disabled):not(#\#):not(#\#) {
+  background: #4b32a8;
+}
+
+.test .testButton:disabled:not(#\#):not(#\#) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.test .testButton svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+}
+
+.test .hint:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.test .result:not(#\#):not(#\#) {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.test .result svg:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+}
+
+.test .resultOk:not(#\#):not(#\#) {
+  background: #e8f7f4;
+  color: #0f6d5c;
+}
+
+.test .resultError:not(#\#):not(#\#) {
+  background: #fff1f3;
+  color: #ad344b;
+}
+
+.test .callMeta:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+  word-break: break-word;
+}
+
+.test .testButton:focus-visible:not(#\#):not(#\#) {
+  outline: 2px solid #6d4fd8;
+  outline-offset: 2px;
+}
+
+@media (max-width: 640px) {
+  .test:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+}

@@ -43,16 +43,22 @@ export default async function VoyagePage({
   const studyHistory = practiceHistory(account.id, goal.id);
   return (
     <AppShell activePage="me">
-      <div className="mb-4">
-        <h1 className="text-3xl font-semibold">备考航线</h1>
-        <p className="mt-2 text-muted-foreground">
-          {CATEGORY_LABELS[goal.category]} · {goal.edition}
-        </p>
+      <div className="voyage-page-header mb-4">
+        <div>
+          <h1>备考航线</h1>
+          <p>
+            {CATEGORY_LABELS[goal.category]} · {goal.edition}
+          </p>
+        </div>
+        <Link className="voyage-back-link" href="/me#goals">
+          返回关联目标 →
+        </Link>
       </div>
       <PreparationVoyage
         key={goal.id}
         goalId={goal.id}
         view="full"
+        hideHeading
         stages={preparationState(account.id, goal.id).stages}
         tasks={preparationState(account.id, goal.id).tasks}
         topics={studyHistory.topics}

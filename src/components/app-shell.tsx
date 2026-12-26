@@ -1,4 +1,11 @@
-import { BookOpen, ClipboardCheck, LayoutDashboard, Compass, GraduationCap } from "lucide-react";
+import {
+  BookOpen,
+  ClipboardCheck,
+  LayoutDashboard,
+  Compass,
+  GraduationCap,
+  Sailboat,
+} from "lucide-react";
 import { AssistantNavButton } from "@/components/assistant-nav-button";
 import Link from "next/link";
 import {
@@ -30,21 +37,18 @@ const navigationItems = [
 export function AppShell({ activePage, children }: AppShellProps): ReactElement {
   return (
     <AccountSessionProvider>
-      <div className="app-frame min-h-screen lg:grid lg:grid-cols-[224px_minmax(0,1fr)]">
+      <div className="app-frame">
         <a
           href="#main-content"
           className="sr-only z-50 rounded-md bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
         >
           跳到主要内容
         </a>
-        <aside className="app-sidebar flex flex-col border-b border-border bg-card lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto lg:border-r lg:border-b-0">
-          <Link
-            href="/"
-            className="flex items-center gap-3 px-5 py-6 lg:px-6 lg:py-8"
-            aria-label="考试与学习平台首页"
-          >
-            <span className="flex size-10 items-center justify-center rounded-xl bg-primary text-white shadow-sm">
-              <ClipboardCheck className="size-5" aria-hidden="true" />
+        <aside className="app-sidebar">
+          <Link href="/" className="app-brand" aria-label="考试与学习平台首页">
+            <span className="app-brand-mark">
+              <span className="app-brand-sun" aria-hidden="true" />
+              <Sailboat size={23} strokeWidth={1.8} aria-hidden="true" />
             </span>
             <span>
               <span className="block text-sm font-semibold tracking-wide">考试与学习</span>
@@ -54,10 +58,7 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
             </span>
           </Link>
 
-          <nav
-            aria-label="主导航"
-            className="hidden w-full grid-cols-3 items-center gap-1 px-3 pb-3 md:flex md:flex-wrap lg:mt-3 lg:block lg:space-y-2 lg:px-4"
-          >
+          <nav aria-label="主导航" className="app-primary-nav">
             {navigationItems.map(({ page, href, title, icon: Icon }) => (
               <Link
                 key={page}
@@ -70,24 +71,24 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
                     : undefined
                 }
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-lg px-2 py-3 text-sm transition-colors sm:flex-row sm:gap-3 sm:px-3",
+                  "app-nav-item",
                   activePage === page ||
                     (page === "me" && (activePage === "tasks" || activePage === "task-detail"))
-                    ? "bg-primary/8 font-medium text-primary"
-                    : "text-muted-foreground hover:bg-muted hover:text-foreground",
+                    ? "is-active"
+                    : undefined,
                 )}
               >
-                <Icon className="size-4" aria-hidden="true" />
-                <span className="text-xs sm:text-sm">{title}</span>
+                <Icon size={20} strokeWidth={1.8} aria-hidden="true" />
+                <span>{title}</span>
               </Link>
             ))}
             <AccountNavigation />
           </nav>
         </aside>
 
-        <div className="min-w-0">
-          <header className="app-topbar flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-border bg-card/80 px-5 py-3 lg:px-9">
-            <p className="text-sm text-muted-foreground">
+        <div className="app-content min-w-0">
+          <header className="app-topbar">
+            <p className="app-breadcrumb">
               考试与学习 <span className="mx-2 text-border">/</span>{" "}
               {activePage === "home"
                 ? "首页"
@@ -105,13 +106,18 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
                             ? "内容管理"
                             : "审查任务"}
             </p>
+            <Link
+              href="/campus"
+              className="app-campus-shortcut"
+              aria-label="校园通知"
+              title="校园通知"
+              prefetch={false}
+            >
+              <GraduationCap size={20} strokeWidth={1.8} aria-hidden="true" />
+            </Link>
             <AccountMenu />
           </header>
-          <main
-            id="main-content"
-            tabIndex={-1}
-            className="app-main mx-auto max-w-[1520px] px-4 pt-6 pb-28 outline-none sm:px-7 lg:px-9 lg:pt-8"
-          >
+          <main id="main-content" tabIndex={-1} className="app-main outline-none">
             <ScheduleRefresh />
             {["me", "tasks", "task-detail"].includes(activePage) && <PreparationNavigation />}
             {children}
@@ -119,16 +125,16 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
         </div>
         <nav className="mobile-bottom-nav" aria-label="手机主导航">
           <Link href="/" aria-current={activePage === "home" ? "page" : undefined}>
-            <LayoutDashboard size={18} aria-hidden="true" />
+            <LayoutDashboard size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>首页</span>
           </Link>
           <Link href="/exams" aria-current={activePage === "exams" ? "page" : undefined}>
-            <Compass size={18} aria-hidden="true" />
+            <Compass size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>考试</span>
           </Link>
           <AssistantNavButton />
           <Link href="/learn" aria-current={activePage === "learn" ? "page" : undefined}>
-            <BookOpen size={18} aria-hidden="true" />
+            <BookOpen size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>学习</span>
           </Link>
           <Link
@@ -139,7 +145,7 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
                 : undefined
             }
           >
-            <ClipboardCheck size={18} aria-hidden="true" />
+            <ClipboardCheck size={20} strokeWidth={1.8} aria-hidden="true" />
             <span>我的</span>
           </Link>
         </nav>

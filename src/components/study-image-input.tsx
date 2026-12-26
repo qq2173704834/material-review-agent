@@ -111,9 +111,9 @@ export function StudyImageInput({
     }
   }
   return (
-    <details>
-      <summary className="min-h-11">拍题或语音输入</summary>
-      <label className="block">
+    <details className="space-y-2 rounded-[10px] text-[15px] leading-6">
+      <summary className="min-h-11 font-medium text-[#4B32A8]">拍题或语音输入</summary>
+      <label className="block font-medium">
         选择图片（JPG / PNG）
         <FilePicker
           accept="image/jpeg,image/png"
@@ -139,9 +139,11 @@ export function StudyImageInput({
           {voice ? "停止录音" : "语音转文字"}
         </button>
       ) : (
-        <p>当前浏览器可使用文字或图片提问。</p>
+        <p className="text-[13px] text-[#5E5878]">当前浏览器可使用文字或图片提问。</p>
       )}
-      <p role="status">{reading ? "正在读取图片…" : message}</p>
+      <p role="status" className="text-[13px] text-[#5E5878]">
+        {reading ? "正在读取图片…" : message}
+      </p>
     </details>
   );
 }

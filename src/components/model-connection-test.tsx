@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { CheckCircle2, CircleAlert, PlugZap } from "lucide-react";
 import { displayDateTime } from "@/lib/display-date";
+import styles from "./model-connection-test.module.css";
 
 import type { ModelCall } from "@/domain/model-call";
 import type { ReactElement } from "react";
@@ -41,28 +43,34 @@ export function ModelConnectionTest({ canTest }: { canTest: boolean }): ReactEle
   }
 
   return (
-    <div className="mt-5 space-y-3">
+    <div className={styles.test}>
+      <p className={styles.testLabel}>
+        <PlugZap aria-hidden="true" />
+        连接测试
+      </p>
       <button
         type="button"
         disabled={!canTest || isTesting}
         onClick={testConnection}
-        className="inline-flex h-9 items-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-50"
+        className={styles.testButton}
       >
+        <PlugZap aria-hidden="true" />
         {isTesting ? "正在连接模型…" : "测试模型连接"}
       </button>
-      <p className="text-xs leading-6 text-muted-foreground">
-        测试只发送一条合成请求，不发送你的任务材料；产生的用量按服务商规则计费。
+      <p className={styles.hint}>
+        测试只发送一条合成请求，不发送你的任务材料；产生的用量按服务商规则计费。此动作仅验证连接，不保存任何配置。
       </p>
       {message ? (
         <p
           role={hasError ? "alert" : "status"}
-          className={`text-sm ${hasError ? "text-red-700" : "text-emerald-800"}`}
+          className={`${styles.result} ${hasError ? styles.resultError : styles.resultOk}`}
         >
+          {hasError ? <CircleAlert aria-hidden="true" /> : <CheckCircle2 aria-hidden="true" />}
           {message}
         </p>
       ) : null}
       {call ? (
-        <p className="break-words text-xs leading-6 text-muted-foreground">
+        <p className={styles.callMeta}>
           {call.provider} / {call.model} · {displayDateTime(call.completedAt)} · 输入{" "}
           {call.inputTokens ?? "未报告"} / 输出 {call.outputTokens ?? "未报告"} token ·{" "}
           {call.requestCount} 次请求

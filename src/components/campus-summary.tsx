@@ -40,7 +40,7 @@ export async function CampusSummary({ now }: { now: number }): Promise<ReactElem
     .slice(0, 3);
   const pending = nodes.filter((node) => !scheduleDate(node.value)).length;
   return (
-    <div className="grid gap-5 xl:grid-cols-2">
+    <div className="grid gap-4 xl:grid-cols-2">
       <section className="surface space-y-4" aria-label="本校重要通知">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">本校重要通知</h2>
@@ -48,19 +48,21 @@ export async function CampusSummary({ now }: { now: number }): Promise<ReactElem
             查看全部 →
           </Link>
         </div>
-        {notices.map((notice) => (
-          <Link
-            key={notice.id}
-            href={`/campus?notice=${notice.id}#notice-${notice.id}`}
-            className="block rounded-xl bg-muted/50 p-3 text-sm"
-          >
-            <span className="mb-1 block text-xs text-muted-foreground">
-              {notice.category} · {notice.publishedAt} ·{" "}
-              {state.reads[notice.id] === notice.digest ? "已读" : "未读"}
-            </span>
-            <span className="line-clamp-2 font-medium">{notice.title}</span>
-          </Link>
-        ))}
+        <div className="campus-list">
+          {notices.map((notice) => (
+            <Link
+              key={notice.id}
+              href={`/campus?notice=${notice.id}#notice-${notice.id}`}
+              className="campus-item"
+            >
+              <span className="mb-1 block text-xs text-muted-foreground">
+                {notice.category} · {notice.publishedAt} ·{" "}
+                {state.reads[notice.id] === notice.digest ? "已读" : "未读"}
+              </span>
+              <span className="line-clamp-2 font-medium">{notice.title}</span>
+            </Link>
+          ))}
+        </div>
         {!notices.length && (
           <p className="text-sm text-muted-foreground">
             {state.preferences.schoolId
@@ -81,26 +83,28 @@ export async function CampusSummary({ now }: { now: number }): Promise<ReactElem
             查看全部 →
           </Link>
         </div>
-        {upcoming.map((node) => (
-          <Link
-            key={node.id}
-            href={
-              node.origin === "campus"
-                ? node.href
-                : `/me/schedule?${node.goalIds[0] ? `goal=${node.goalIds[0]}` : ""}`
-            }
-            className="block rounded-xl bg-muted/50 p-3 text-sm"
-          >
-            <span className="line-clamp-2 font-medium">{node.title}</span>
-            <span className="mt-1 block text-xs text-muted-foreground">
-              {node.label} · {formatScheduleTime(node.value)}
-              {node.endValue && ` 至 ${formatScheduleTime(node.endValue)}`} ·{" "}
-              {scheduleOverdue(node.endValue || node.value, now)
-                ? "已到期 · 待完成"
-                : scheduleCountdown(node.value, now)}
-            </span>
-          </Link>
-        ))}
+        <div className="campus-list">
+          {upcoming.map((node) => (
+            <Link
+              key={node.id}
+              href={
+                node.origin === "campus"
+                  ? node.href
+                  : `/me/schedule?${node.goalIds[0] ? `goal=${node.goalIds[0]}` : ""}`
+              }
+              className="campus-item"
+            >
+              <span className="line-clamp-2 font-medium">{node.title}</span>
+              <span className="mt-1 block text-xs text-muted-foreground">
+                {node.label} · {formatScheduleTime(node.value)}
+                {node.endValue && ` 至 ${formatScheduleTime(node.endValue)}`} ·{" "}
+                {scheduleOverdue(node.endValue || node.value, now)
+                  ? "已到期 · 待完成"
+                  : scheduleCountdown(node.value, now)}
+              </span>
+            </Link>
+          ))}
+        </div>
         {!upcoming.length && (
           <p className="text-sm text-muted-foreground">
             暂无近期有明确日期的待办。

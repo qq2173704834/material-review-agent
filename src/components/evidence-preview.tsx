@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { hasExactEvidence } from "@/lib/evidence-verification";
+import styles from "./review-execution.module.css";
 import { z } from "zod";
 import type { ReviewCheckEvidence, MaterialVersionPreview } from "@/domain/review";
 import type { ReactElement } from "react";
@@ -160,7 +161,10 @@ export function EvidencePane({
           ) : null}
           <ol className="space-y-3">
             {preview.segments.map((segment) => (
-              <li key={segment.segmentIndex} className="rounded bg-muted/40 p-2">
+              <li
+                key={segment.segmentIndex}
+                className={`rounded bg-muted/40 p-2 ${evidence.quotedText && segment.text.includes(evidence.quotedText) ? styles.citedSegment : ""}`}
+              >
                 <p className="text-xs text-muted-foreground">{segment.location}</p>
                 <p className="whitespace-pre-wrap break-words text-sm leading-6">
                   <Highlight text={segment.text} quote={evidence.quotedText} />
@@ -242,7 +246,7 @@ export function EvidencePreview({
           setIsOpen(false);
           trigger.current?.focus();
         }}
-        className="fixed inset-0 m-auto max-h-[90vh] w-[96vw] max-w-6xl overflow-auto rounded-lg border border-border bg-background p-5 text-foreground backdrop:bg-black/40"
+        className={`${styles.evidenceDialog} fixed inset-0 m-auto max-h-[90vh] w-[96vw] max-w-6xl overflow-auto backdrop:bg-black/40`}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
           <h3 className="font-semibold">执行证据原文对照</h3>

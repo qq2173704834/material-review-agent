@@ -1,0 +1,89 @@
+/* NAT-18: collapsed read-only assistant access with wrapped tokens and separated revoke. */
+.tokens:not(#\#):not(#\#) {
+  margin-top: 24px;
+  padding: 16px 20px;
+  border: 1px solid #e7e2fa;
+  border-radius: 14px;
+  background: #f7f5ff;
+  color: #1f1b3a;
+}
+
+.tokens summary:not(#\#):not(#\#) {
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.tokens > p:not(#\#):not(#\#) {
+  margin-top: 10px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #5e5878;
+}
+
+.tokens > button:first-of-type:not(#\#):not(#\#) {
+  margin-top: 12px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  color: #4b32a8;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tokenField:not(#\#):not(#\#) {
+  margin-top: 12px;
+  display: block;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.tokenField input:not(#\#):not(#\#) {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid #827c9a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 13px;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+}
+
+.tokenRow:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 24px;
+  margin-top: 12px;
+  padding: 10px 0;
+  border-top: 1px solid #e7e2fa;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+.revokeButton:not(#\#):not(#\#) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #ad344b;
+  border-radius: 10px;
+  background: #fff;
+  color: #ad344b;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tokenError:not(#\#):not(#\#) {
+  margin-top: 10px;
+  color: #ad344b;
+  font-size: 13px;
+  line-height: 20px;
+}

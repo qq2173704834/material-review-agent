@@ -1,0 +1,400 @@
+/* NAT-14 / NAT-27: 学习资源书架封面、卡片与操作局部样式。 */
+.card:not(#\#):not(#\#) {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  column-gap: 12px;
+  row-gap: 12px;
+  padding: 16px 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 6px 24px #33226012;
+  color: #1f1b3a;
+}
+
+.book:not(#\#):not(#\#) {
+  --cover: #f0eff5;
+  --back: #dddce7;
+  --spine: #77718f;
+  --edge: #e3e1ec;
+  position: relative;
+  grid-column: 1;
+  grid-row: 1;
+  width: 64px;
+  height: 84px;
+  margin: 6px 6px 6px 2px;
+  perspective: 650px;
+  transform: translateY(0);
+  transition: transform 160ms ease;
+}
+
+.bookBack:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: var(--back);
+  transform: translate(2px, 3px);
+}
+
+.paperBack:not(#\#):not(#\#),
+.paperFront:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  border-radius: 10px;
+  background: #fdfbf5;
+  box-shadow: 0 1px 2px #3322600d;
+}
+
+.paperBack:not(#\#):not(#\#) {
+  transform: translateX(1.5px);
+  transition: transform 160ms ease;
+}
+
+.paperFront:not(#\#):not(#\#) {
+  transform: translateX(3px);
+  transition: transform 160ms ease;
+}
+
+.bookTop:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  background: var(--cover);
+  transform-origin: left center;
+  transition: transform 160ms ease;
+}
+
+.bookTop:not(#\#):not(#\#)::after {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: #1f1b3a14;
+}
+
+.spine:not(#\#):not(#\#) {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  border-radius: 9px 0 0 9px;
+  background: var(--spine);
+}
+
+.bookIcon:not(#\#):not(#\#) {
+  position: absolute;
+  left: 11px;
+  top: 10px;
+  color: #1f1b3a;
+}
+
+.bookFormat:not(#\#):not(#\#) {
+  position: absolute;
+  left: 11px;
+  bottom: 10px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.bookmark:not(#\#):not(#\#) {
+  position: absolute;
+  right: 10px;
+  top: -2px;
+  width: 10px;
+  height: 20px;
+  background: #d86656;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+  transform: translateY(-10px);
+  opacity: 0;
+  transition:
+    transform 220ms ease,
+    opacity 220ms ease;
+}
+
+.bookmarkSaved:not(#\#):not(#\#) {
+  transform: translateY(0);
+  opacity: 1;
+}
+
+.bookmarkStatic:not(#\#):not(#\#) {
+  transform: translateY(0);
+  opacity: 1;
+  transition: none;
+}
+
+.language:not(#\#):not(#\#) {
+  --cover: #e0f5f1;
+  --back: #bfe5de;
+  --spine: #2f8f84;
+  --edge: #c8e8e2;
+}
+
+.code:not(#\#):not(#\#) {
+  --cover: #e6eefc;
+  --back: #c7d8f5;
+  --spine: #4167ac;
+  --edge: #d0dff8;
+}
+
+.finance:not(#\#):not(#\#) {
+  --cover: #fff4ea;
+  --back: #f2dfc8;
+  --spine: #c17832;
+  --edge: #f5e4d2;
+}
+
+.advance:not(#\#):not(#\#) {
+  --cover: #eee9ff;
+  --back: #d8cef7;
+  --spine: #755ad7;
+  --edge: #e0d7fa;
+}
+
+.publicBase:not(#\#):not(#\#) {
+  --cover: #f0eff5;
+  --back: #dddce7;
+  --spine: #77718f;
+  --edge: #e3e1ec;
+}
+
+.competition:not(#\#):not(#\#) {
+  --cover: #fbe8f0;
+  --back: #f2cedc;
+  --spine: #c2417a;
+  --edge: #f5d9e5;
+}
+
+.cardBody:not(#\#):not(#\#) {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+
+.cardCategory:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.cardTitle:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1f1b3a;
+  overflow-wrap: anywhere;
+}
+
+.cardTitle a:not(#\#):not(#\#) {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cardTitle a:hover:not(#\#):not(#\#),
+.cardTitle a:focus-visible:not(#\#):not(#\#) {
+  color: #4b32a8;
+  text-decoration: underline;
+}
+
+.cardSummary:not(#\#):not(#\#) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  max-height: 48px;
+  margin: 0;
+  overflow: hidden;
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+.cardMeta:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+.cardFooter:not(#\#):not(#\#) {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e7e2fa;
+}
+
+.viewLink:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: #6d4fd8;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.viewLink:hover:not(#\#):not(#\#) {
+  background: #4b32a8;
+}
+
+.viewLink:focus-visible:not(#\#):not(#\#),
+.actionButton:focus-visible:not(#\#):not(#\#) {
+  outline: 2px solid #6d4fd8;
+  outline-offset: 2px;
+}
+
+.actions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.actionButton:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #ffffff;
+  color: #1f1b3a;
+  font-size: 13px;
+  line-height: 20px;
+  cursor: pointer;
+}
+
+.actionButton:hover:not(:disabled):not(#\#):not(#\#) {
+  background: #f4f1ff;
+  color: #4b32a8;
+}
+
+.actionButton:disabled:not(#\#):not(#\#) {
+  color: #827c9a;
+  cursor: not-allowed;
+}
+
+.actionSelected:not(#\#):not(#\#) {
+  border-color: #d8cef7;
+  background: #eee9ff;
+  color: #4b32a8;
+  font-weight: 600;
+}
+
+.actionStatus:not(#\#):not(#\#) {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  margin: 0 0 4px;
+  border: 1px solid #e7e2fa;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 4px 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #1f1b3a;
+  box-shadow: 0 4px 12px #33226012;
+}
+
+.actionStatus:empty:not(#\#):not(#\#) {
+  display: none;
+}
+
+.preferences:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.preferencesSummary:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4b32a8;
+}
+
+@media (min-width: 860px) {
+  .card:not(#\#):not(#\#) {
+    grid-template-columns: 88px minmax(0, 1fr);
+    column-gap: 16px;
+    padding: 16px 24px;
+  }
+
+  .book:not(#\#):not(#\#) {
+    width: 88px;
+    height: 116px;
+    margin: 6px 6px 6px 0;
+  }
+
+  .bookIcon:not(#\#):not(#\#) {
+    left: 14px;
+    top: 12px;
+  }
+
+  .bookFormat:not(#\#):not(#\#) {
+    left: 14px;
+    bottom: 12px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .bookmark:not(#\#):not(#\#) {
+    right: 12px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .card:hover .book:not(#\#):not(#\#),
+  .card:focus-within .book:not(#\#):not(#\#) {
+    transform: translateY(-3px);
+  }
+
+  .card:hover .bookTop:not(#\#):not(#\#),
+  .card:focus-within .bookTop:not(#\#):not(#\#) {
+    transform: rotateY(-5deg);
+    transition-duration: 180ms;
+  }
+
+  .card:hover .paperFront:not(#\#):not(#\#),
+  .card:focus-within .paperFront:not(#\#):not(#\#) {
+    transform: translateX(5px);
+    transition-duration: 180ms;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .book:not(#\#):not(#\#),
+  .paperBack:not(#\#):not(#\#),
+  .paperFront:not(#\#):not(#\#),
+  .bookTop:not(#\#):not(#\#),
+  .bookmark:not(#\#):not(#\#) {
+    transition: none;
+  }
+}

@@ -1,39 +1,39 @@
 /* Keep the same layer order as Tailwind when PostCSS compiles this module separately. */
 @layer theme, base, components, utilities;
 
-.home,
-.full,
-.editor,
-.preview {
+.home:not(#\#):not(#\#),
+.full:not(#\#):not(#\#),
+.editor:not(#\#):not(#\#),
+.preview:not(#\#):not(#\#) {
   color: #20364a;
 }
 
-.home {
+.home:not(#\#):not(#\#) {
   position: relative;
   min-width: 0;
 }
 
-.full {
+.full:not(#\#):not(#\#) {
   padding: 1.5rem;
   border: 1px solid rgb(147 197 193 / 32%);
   border-radius: 1.75rem;
   background: linear-gradient(145deg, #eefafa, #f7fcfa 58%, #f5f2ff);
 }
 
-.editor {
+.editor:not(#\#):not(#\#) {
   padding: 1.25rem;
   border-radius: 1.25rem;
   background: rgb(235 249 247 / 74%);
 }
 
-.preview {
+.preview:not(#\#):not(#\#) {
   padding: 0.75rem;
   border: 1px solid rgb(255 255 255 / 78%);
   border-radius: 1.5rem;
   background: rgb(255 255 255 / 55%);
 }
 
-.heading {
+.heading:not(#\#):not(#\#) {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -42,7 +42,7 @@
   margin-bottom: 0.75rem;
 }
 
-.home .heading {
+.home .heading:not(#\#):not(#\#) {
   position: absolute;
   flex-wrap: nowrap;
   z-index: 3;
@@ -53,34 +53,34 @@
   pointer-events: none;
 }
 
-.home .heading > :not(h2) {
+.home .heading > :not(h2):not(#\#):not(#\#) {
   pointer-events: auto;
 }
 
-.heading h2 {
+.heading h2:not(#\#):not(#\#) {
   margin: 0;
   font-size: 1.25rem;
   font-weight: 650;
 }
 
-.toolbar,
-.segment {
+.toolbar:not(#\#):not(#\#),
+.segment:not(#\#):not(#\#) {
   display: flex;
   align-items: center;
   gap: 0.4rem;
 }
 
-.toolbar {
+.toolbar:not(#\#):not(#\#) {
   flex-wrap: wrap;
   justify-content: flex-end;
   margin-left: auto;
 }
 
-.home .toolbar {
+.home .toolbar:not(#\#):not(#\#) {
   flex: none;
 }
 
-.segment {
+.segment:not(#\#):not(#\#) {
   gap: 0.125rem;
   padding: 0.125rem;
   border: 1px solid rgb(73 121 133 / 20%);
@@ -89,8 +89,8 @@
   backdrop-filter: blur(8px);
 }
 
-.segment button,
-.overviewLink {
+.segment button:not(#\#):not(#\#),
+.overviewLink:not(#\#):not(#\#) {
   min-height: 2.75rem;
   padding: 0.45rem 0.85rem;
   line-height: 1.4;
@@ -102,24 +102,24 @@
   font-weight: 600;
 }
 
-.segment button[aria-pressed="true"] {
+.segment button[aria-pressed="true"]:not(#\#):not(#\#) {
   background: #6046c5;
   color: #fff;
   box-shadow: 0 2px 8px rgb(27 58 73 / 10%);
 }
 
-.overviewLink {
+.overviewLink:not(#\#):not(#\#) {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
   background: rgb(255 255 255 / 75%);
 }
 
-.mobileMarkers {
+.mobileMarkers:not(#\#):not(#\#) {
   display: none;
 }
 
-.map {
+.map:not(#\#):not(#\#) {
   position: relative;
   min-height: 27rem;
   overflow: hidden;
@@ -133,17 +133,17 @@
     0 1.25rem 3rem rgb(41 109 119 / 10%);
 }
 
-.home .map {
+.home .map:not(#\#):not(#\#) {
   min-height: 26.25rem;
 }
 
 @media (min-width: 768px) and (max-height: 760px) {
-  .home .map {
+  .home .map:not(#\#):not(#\#) {
     min-height: 22.5rem;
   }
 }
 
-.map::after {
+.map:not(#\#):not(#\#)::after {
   position: absolute;
   z-index: -1;
   right: -8%;
@@ -155,17 +155,17 @@
   content: "";
 }
 
-.mapCanvas {
+.mapCanvas:not(#\#):not(#\#) {
   position: absolute;
   inset: 0;
 }
 
-.mapCanvas > svg {
+.mapCanvas > svg:not(#\#):not(#\#) {
   width: 100%;
   height: 100%;
 }
 
-.mapCopy {
+.mapCopy:not(#\#):not(#\#) {
   position: absolute;
   z-index: 2;
   right: 1rem;
@@ -177,7 +177,7 @@
   pointer-events: none;
 }
 
-.hoverLabel {
+.hoverLabel:not(#\#):not(#\#) {
   position: absolute;
   z-index: 2;
   top: 1rem;
@@ -196,11 +196,11 @@
   pointer-events: none;
 }
 
-.home .hoverLabel {
+.home .hoverLabel:not(#\#):not(#\#) {
   top: 4.5rem;
 }
 
-.whaleMarker {
+.whaleMarker:not(#\#):not(#\#) {
   position: absolute;
   z-index: 2;
   top: 58%;
@@ -215,11 +215,11 @@
   pointer-events: none;
 }
 
-.campusPort {
+.campusPort:not(#\#):not(#\#) {
   min-width: 0;
 }
 
-.campusPort summary {
+.campusPort summary:not(#\#):not(#\#) {
   display: flex;
   width: fit-content;
   max-width: 100%;
@@ -237,26 +237,26 @@
   list-style: none;
 }
 
-.campusPort summary::after {
+.campusPort summary:not(#\#):not(#\#)::after {
   content: none;
 }
 
-.campusPort summary svg {
+.campusPort summary svg:not(#\#):not(#\#) {
   flex-shrink: 0;
   color: #5840a8;
 }
 
-.campusPort[open] summary svg:last-child {
+.campusPort[open] summary svg:last-child:not(#\#):not(#\#) {
   transform: rotate(180deg);
 }
 
-.campusPort summary span {
+.campusPort summary span:not(#\#):not(#\#) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.campusMenu {
+.campusMenu:not(#\#):not(#\#) {
   position: absolute;
   top: 100%;
   left: 0;
@@ -274,12 +274,12 @@
   box-shadow: 0 12px 30px rgb(24 57 70 / 16%);
 }
 
-.campusMenu > strong {
+.campusMenu > strong:not(#\#):not(#\#) {
   color: #293f54;
   font-size: 0.9rem;
 }
 
-.campusMenu ul {
+.campusMenu ul:not(#\#):not(#\#) {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 0.4rem;
@@ -288,8 +288,8 @@
   list-style: none;
 }
 
-.campusMenu li a,
-.campusMenu > a {
+.campusMenu li a:not(#\#):not(#\#),
+.campusMenu > a:not(#\#):not(#\#) {
   display: flex;
   min-height: 2.75rem;
   align-items: center;
@@ -299,22 +299,22 @@
   font-size: 0.82rem;
 }
 
-.campusMenu li span {
+.campusMenu li span:not(#\#):not(#\#) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.campusMenu small,
-.campusMenu p {
+.campusMenu small:not(#\#):not(#\#),
+.campusMenu p:not(#\#):not(#\#) {
   flex: 0 0 auto;
   color: #6a8189;
   font-size: 0.72rem;
 }
 
-.deadline,
-.reef,
-.review {
+.deadline:not(#\#):not(#\#),
+.reef:not(#\#):not(#\#),
+.review:not(#\#):not(#\#) {
   display: flex;
   flex: 0 1 14rem;
   min-width: 0;
@@ -333,53 +333,53 @@
   font-size: 0.85rem;
 }
 
-.deadline strong,
-.reef strong,
-.review strong,
-.deadline small,
-.reef small,
-.review small {
+.deadline strong:not(#\#):not(#\#),
+.reef strong:not(#\#):not(#\#),
+.review strong:not(#\#):not(#\#),
+.deadline small:not(#\#):not(#\#),
+.reef small:not(#\#):not(#\#),
+.review small:not(#\#):not(#\#) {
   display: block;
 }
 
-.deadline small,
-.reef small,
-.review small {
+.deadline small:not(#\#):not(#\#),
+.reef small:not(#\#):not(#\#),
+.review small:not(#\#):not(#\#) {
   margin-top: 0.15rem;
   color: #58717b;
   font-size: 0.75rem;
 }
 
-.mapCopy a:hover,
-.overviewLink:hover,
-.campusPort summary:hover {
+.mapCopy a:hover:not(#\#):not(#\#),
+.overviewLink:hover:not(#\#):not(#\#),
+.campusPort summary:hover:not(#\#):not(#\#) {
   background: #fff;
 }
 
-.mapCopy svg {
+.mapCopy svg:not(#\#):not(#\#) {
   flex: none;
   color: #6046c5;
 }
 
-.mapCopy .deadline svg {
+.mapCopy .deadline svg:not(#\#):not(#\#) {
   color: #b44a34;
 }
 
-.mapCopy .review svg {
+.mapCopy .review svg:not(#\#):not(#\#) {
   color: #a85a0e;
 }
 
-.mapCopy a > span {
+.mapCopy a > span:not(#\#):not(#\#) {
   min-width: 0;
 }
 
-.mapCopy strong {
+.mapCopy strong:not(#\#):not(#\#) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.stageList {
+.stageList:not(#\#):not(#\#) {
   display: flex;
   gap: 0.45rem;
   overflow-x: auto;
@@ -387,7 +387,7 @@
   list-style: none;
 }
 
-.stageList button {
+.stageList button:not(#\#):not(#\#) {
   display: flex;
   min-height: 2.75rem;
   align-items: center;
@@ -401,46 +401,46 @@
   white-space: nowrap;
 }
 
-.stageList button[aria-pressed="true"] {
+.stageList button[aria-pressed="true"]:not(#\#):not(#\#) {
   border-color: #8872d2;
   background: #f4f0ff;
   color: #513ba4;
 }
 
-.completeDot,
-.currentDot,
-.stageDot {
+.completeDot:not(#\#):not(#\#),
+.currentDot:not(#\#):not(#\#),
+.stageDot:not(#\#):not(#\#) {
   width: 0.65rem;
   height: 0.65rem;
   flex: 0 0 auto;
   border-radius: 50%;
 }
 
-.completeDot {
+.completeDot:not(#\#):not(#\#) {
   background: #168b73;
 }
 
-.currentDot {
+.currentDot:not(#\#):not(#\#) {
   background: #7054c7;
   box-shadow: 0 0 0 3px rgb(112 84 199 / 16%);
 }
 
-.stageDot {
+.stageDot:not(#\#):not(#\#) {
   border: 2px solid #a9a0cb;
 }
 
-.stageName {
+.stageName:not(#\#):not(#\#) {
   max-width: 12rem;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.stageProgress {
+.stageProgress:not(#\#):not(#\#) {
   color: #506971;
   font-size: 0.8rem;
 }
 
-.taskPanel {
+.taskPanel:not(#\#):not(#\#) {
   margin-top: 0.25rem;
   padding: 1rem 1.125rem;
   border: 1px solid rgb(84 141 143 / 15%);
@@ -448,37 +448,37 @@
   background: rgb(255 255 255 / 77%);
 }
 
-.taskHeading,
-.taskHeading > div {
+.taskHeading:not(#\#):not(#\#),
+.taskHeading > div:not(#\#):not(#\#) {
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
   gap: 0.25rem 0.75rem;
 }
 
-.taskHeading {
+.taskHeading:not(#\#):not(#\#) {
   justify-content: space-between;
 }
 
-.taskHeading h3 {
+.taskHeading h3:not(#\#):not(#\#) {
   font-size: 1rem;
   font-weight: 650;
 }
 
-.taskHeading span {
+.taskHeading span:not(#\#):not(#\#) {
   color: #506971;
   font-size: 0.85rem;
 }
 
-.taskHeading > a,
-.taskHeading > button {
+.taskHeading > a:not(#\#):not(#\#),
+.taskHeading > button:not(#\#):not(#\#) {
   min-height: 2.75rem;
   padding: 0.45rem 0.7rem;
   color: #503c9b;
   font-size: 0.85rem;
 }
 
-.mergedStages {
+.mergedStages:not(#\#):not(#\#) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.45rem;
@@ -487,7 +487,7 @@
   list-style: none;
 }
 
-.mergedStages button {
+.mergedStages button:not(#\#):not(#\#) {
   display: flex;
   min-height: 2.75rem;
   align-items: center;
@@ -499,18 +499,18 @@
   color: #345360;
 }
 
-.mergedStages button[aria-pressed="true"] {
+.mergedStages button[aria-pressed="true"]:not(#\#):not(#\#) {
   border-color: #8872d2;
   background: #f4f0ff;
   color: #513ba4;
 }
 
-.mergedStages button span:last-child {
+.mergedStages button span:last-child:not(#\#):not(#\#) {
   color: #506971;
   font-size: 0.8rem;
 }
 
-.tasks {
+.tasks:not(#\#):not(#\#) {
   display: grid;
   gap: 0.4rem;
   margin: 0.75rem 0 0;
@@ -518,7 +518,7 @@
   list-style: none;
 }
 
-.tasks li {
+.tasks li:not(#\#):not(#\#) {
   display: flex;
   min-height: 2.75rem;
   align-items: center;
@@ -527,29 +527,29 @@
   border-radius: 0.75rem;
 }
 
-.tasks li[data-proposal="true"] {
+.tasks li[data-proposal="true"]:not(#\#):not(#\#) {
   background: #fff3df;
 }
 
-.taskTitle {
+.taskTitle:not(#\#):not(#\#) {
   min-width: 0;
   flex: 1 1 auto;
 }
 
-.taskMeta {
+.taskMeta:not(#\#):not(#\#) {
   color: #506971;
   font-size: 0.85rem;
 }
 
 @media (min-width: 768px) {
-  .home .tasks li {
+  .home .tasks li:not(#\#):not(#\#) {
     display: grid;
     grid-template-columns: 1.2rem minmax(0, max-content) minmax(max-content, 1fr);
   }
 }
 
-.taskDot,
-.check {
+.taskDot:not(#\#):not(#\#),
+.check:not(#\#):not(#\#) {
   width: 1.2rem;
   height: 1.2rem;
   display: grid;
@@ -560,17 +560,17 @@
   color: white;
 }
 
-.check {
+.check:not(#\#):not(#\#) {
   border-color: #178e76;
   background: #178e76;
 }
 
-.emptyTask,
-.emptyVoyage {
+.emptyTask:not(#\#):not(#\#),
+.emptyVoyage:not(#\#):not(#\#) {
   color: #526c75;
 }
 
-.deadlineList {
+.deadlineList:not(#\#):not(#\#) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
@@ -579,7 +579,7 @@
   list-style: none;
 }
 
-.deadlineList a {
+.deadlineList a:not(#\#):not(#\#) {
   display: inline-flex;
   min-height: 2.75rem;
   align-items: center;
@@ -591,7 +591,7 @@
   font-size: 0.85rem;
 }
 
-.emptyVoyage {
+.emptyVoyage:not(#\#):not(#\#) {
   display: grid;
   min-height: 15rem;
   place-content: center;
@@ -602,17 +602,17 @@
   text-align: center;
 }
 
-.emptyVoyage > span {
+.emptyVoyage > span:not(#\#):not(#\#) {
   color: #638f91;
   font-size: 2rem;
 }
 
-.emptyVoyage a {
+.emptyVoyage a:not(#\#):not(#\#) {
   color: #513ba4;
   font-weight: 600;
 }
 
-.loading {
+.loading:not(#\#):not(#\#) {
   width: 2rem;
   height: 2rem;
   margin: 9rem auto;
@@ -629,64 +629,64 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .loading {
+  .loading:not(#\#):not(#\#) {
     animation: none;
   }
 }
 
 @media (max-width: 767px) {
-  .full,
-  .editor,
-  .preview,
-  .taskPanel {
+  .full:not(#\#):not(#\#),
+  .editor:not(#\#):not(#\#),
+  .preview:not(#\#):not(#\#),
+  .taskPanel:not(#\#):not(#\#) {
     padding: 0.875rem;
   }
 
-  .home .heading {
+  .home .heading:not(#\#):not(#\#) {
     top: 0.5rem;
     right: 0.5rem;
     left: 0.5rem;
     gap: 0.375rem;
   }
 
-  .home .map {
+  .home .map:not(#\#):not(#\#) {
     min-height: 13.75rem;
     border-radius: 1.25rem;
   }
 
-  .map {
+  .map:not(#\#):not(#\#) {
     min-height: 18rem;
   }
 
-  .segment button,
-  .overviewLink {
+  .segment button:not(#\#):not(#\#),
+  .overviewLink:not(#\#):not(#\#) {
     min-width: 2.75rem;
     padding: 0.375rem 0.5rem;
     font-size: 0.8125rem;
   }
 
-  .campusPort summary {
+  .campusPort summary:not(#\#):not(#\#) {
     gap: 0.25rem;
     padding: 0.375rem 0.5rem;
     font-size: 0.75rem;
   }
 
-  .overviewLink svg {
+  .overviewLink svg:not(#\#):not(#\#) {
     display: none;
   }
 
-  .mapCopy {
+  .mapCopy:not(#\#):not(#\#) {
     display: none;
   }
 
-  .mobileMarkers:not(:empty) {
+  .mobileMarkers:not(:empty):not(#\#):not(#\#) {
     display: flex;
     flex-wrap: wrap;
     gap: 0.4rem;
     padding-top: 0.75rem;
   }
 
-  .mobileMarkers a {
+  .mobileMarkers a:not(#\#):not(#\#) {
     display: inline-flex;
     min-height: 2.75rem;
     align-items: center;
@@ -698,56 +698,654 @@
     font-size: 0.8125rem;
   }
 
-  .stageList {
+  .stageList:not(#\#):not(#\#) {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     padding-inline: 0;
     overflow: visible;
   }
 
-  .stageList button {
+  .stageList button:not(#\#):not(#\#) {
     width: 100%;
     border-radius: 0.875rem;
   }
 
-  .stageName {
+  .stageName:not(#\#):not(#\#) {
     max-width: none;
   }
 
-  .stageProgress {
+  .stageProgress:not(#\#):not(#\#) {
     margin-left: auto;
   }
 
-  .tasks li {
+  .tasks li:not(#\#):not(#\#) {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     gap: 0.125rem 0.625rem;
   }
 
-  .taskDot,
-  .check {
+  .taskDot:not(#\#):not(#\#),
+  .check:not(#\#):not(#\#) {
     align-self: start;
     margin-top: 0.25rem;
   }
 
-  .taskMeta {
+  .taskMeta:not(#\#):not(#\#) {
     grid-column: 2;
   }
 }
 
 @media (max-width: 359px) {
-  .home .heading {
+  .home .heading:not(#\#):not(#\#) {
     position: relative;
     flex-wrap: wrap;
     inset: auto;
     margin-bottom: 0.5rem;
   }
 
-  .campusPort {
+  .campusPort:not(#\#):not(#\#) {
     max-width: 100%;
   }
 
-  .home .hoverLabel {
+  .home .hoverLabel:not(#\#):not(#\#) {
     top: 0.5rem;
+  }
+}
+
+/* NAT-28–35: unified home bay with the summary aligned to the sea only. */
+.routeBody:not(#\#):not(#\#) {
+  display: contents;
+}
+
+.bay:not(#\#):not(#\#) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 32% minmax(0, 68%);
+  grid-template-rows: auto auto;
+  align-items: stretch;
+  border-radius: 24px;
+  box-shadow: 0 6px 24px #33226012;
+  overflow: hidden;
+}
+
+.bay > .heading:not(#\#):not(#\#) {
+  position: absolute;
+  z-index: 4;
+  top: 16px;
+  right: 16px;
+  left: auto;
+  margin: 0;
+  pointer-events: none;
+}
+
+.bay .campusPort:not(#\#):not(#\#) {
+  position: relative;
+}
+
+.bay .campusMenu:not(#\#):not(#\#) {
+  right: 0;
+  left: auto;
+}
+
+.bay .map:not(#\#):not(#\#) {
+  grid-column: 2;
+  grid-row: 1;
+  height: 420px;
+  min-height: 420px;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.bay .map:not(#\#):not(#\#)::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 32px;
+  background: linear-gradient(90deg, #d9f5f2 0%, rgb(217 245 242 / 0%) 100%);
+  pointer-events: none;
+}
+
+.bay .mapCopy:not(#\#):not(#\#) {
+  right: 16px;
+  bottom: 16px;
+  left: auto;
+  z-index: 2;
+}
+
+.bay .routeBody:not(#\#):not(#\#) {
+  display: block;
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  border-top: 1px solid #e7e2fa;
+  background: #fff;
+}
+
+.bay .stageList:not(#\#):not(#\#) {
+  padding-top: 16px;
+}
+
+.bay .taskPanel:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #faf9ff;
+}
+
+@media (min-width: 1248px) and (max-height: 760px) {
+  .bay .map:not(#\#):not(#\#) {
+    height: 360px;
+    min-height: 360px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1247px) {
+  .bay:not(#\#):not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto;
+  }
+
+  .bay > .heading:not(#\#):not(#\#) {
+    position: relative;
+    grid-column: 1;
+    grid-row: 2;
+    top: auto;
+    right: auto;
+    left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 8px 0 4px;
+  }
+
+  .bay .map:not(#\#):not(#\#) {
+    grid-column: 1;
+    grid-row: 3;
+    height: 320px;
+    min-height: 320px;
+  }
+
+  .bay .map:not(#\#):not(#\#)::before {
+    display: none;
+  }
+
+  .bay .routeBody:not(#\#):not(#\#) {
+    grid-row: 4;
+  }
+}
+
+@media (max-width: 767px) {
+  .bay:not(#\#):not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto auto auto;
+    border-radius: 20px;
+  }
+
+  .bay > .heading:not(#\#):not(#\#) {
+    position: relative;
+    grid-column: 1;
+    grid-row: 2;
+    top: auto;
+    right: auto;
+    left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding: 4px 0;
+  }
+
+  .bay .campusMenu:not(#\#):not(#\#) {
+    right: auto;
+    left: 0;
+    width: min(22rem, calc(100vw - 32px));
+  }
+
+  .bay .map:not(#\#):not(#\#) {
+    grid-column: 1;
+    grid-row: 3;
+    height: 220px;
+    min-height: 220px;
+    border-radius: 12px;
+  }
+
+  .bay .map:not(#\#):not(#\#)::before {
+    display: none;
+  }
+
+  .bay .mobileMarkers:not(:empty):not(#\#):not(#\#) {
+    grid-column: 1;
+    grid-row: 4;
+  }
+
+  .bay .routeBody:not(#\#):not(#\#) {
+    grid-row: 5;
+  }
+}
+
+/* D04: stage hover and keyboard focus lift, interruptible within 160ms. */
+.stageList button:not(#\#):not(#\#) {
+  transition:
+    transform 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.stageList button:hover:not(#\#):not(#\#),
+.stageList button:focus-visible:not(#\#):not(#\#) {
+  transform: translateY(-4px);
+}
+
+.stageList button:focus-visible:not(#\#):not(#\#) {
+  outline: 2px solid #6d4fd8;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stageList button:not(#\#):not(#\#) {
+    transition: none;
+  }
+  .stageList button:hover:not(#\#):not(#\#),
+  .stageList button:focus-visible:not(#\#):not(#\#) {
+    transform: none;
+  }
+}
+
+/* NAT-06·21·30 D06: the review result turns into a reroutable sea chart. */
+.reroute:not(#\#):not(#\#) {
+  position: relative;
+  min-width: 0;
+}
+
+.reroute[data-leaving="true"]:not(#\#):not(#\#) {
+  animation: rerouteRetract 200ms ease-in both;
+}
+
+.rerouteSvg:not(#\#):not(#\#) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rerouteSavedChip:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: #e0f5f1;
+  color: #0b6e61;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.rerouteLegend:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 18px;
+  padding: 0 4px 10px;
+  color: #5e5878;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.rerouteLegendItem:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.rerouteLegendItem[data-muted="true"]:not(#\#):not(#\#) {
+  opacity: 0.42;
+}
+
+.rerouteLegendDots:not(#\#):not(#\#) {
+  display: inline-block;
+  width: 26px;
+  height: 8px;
+  background-image: radial-gradient(circle, #506687 1.7px, transparent 2px);
+  background-position: 3px 50%;
+  background-size: 8px 8px;
+}
+
+.rerouteLegendDash:not(#\#):not(#\#) {
+  display: inline-block;
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background-image: repeating-linear-gradient(90deg, #6d4fd8 0 9px, transparent 9px 14px);
+}
+
+.rerouteLegendSolid:not(#\#):not(#\#) {
+  display: inline-block;
+  width: 26px;
+  height: 3px;
+  border-radius: 2px;
+  background: #6d4fd8;
+}
+
+.rerouteLegendFlag:not(#\#):not(#\#) {
+  display: inline-block;
+  width: 12px;
+  height: 14px;
+}
+
+.rerouteCanvas:not(#\#):not(#\#) {
+  position: relative;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  background:
+    radial-gradient(ellipse at 72% 12%, rgb(255 255 255 / 58%), transparent 46%),
+    linear-gradient(160deg, #e7fbf9 0%, #cdf1ef 52%, #b9e8ec 100%);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 55%);
+}
+
+.rerouteCanvas > svg:not(#\#):not(#\#) {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.rerouteSelected:not(#\#):not(#\#) {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-opacity: 0.8;
+}
+
+.rerouteBaseLine:not(#\#):not(#\#) {
+  opacity: 0.95;
+}
+
+.rerouteChangeLine:not(#\#):not(#\#),
+.rerouteSolidLine:not(#\#):not(#\#) {
+  filter: drop-shadow(0 2px 2px rgb(75 50 168 / 18%));
+}
+
+.rerouteDetails:not(#\#):not(#\#) {
+  margin-top: 12px;
+  padding: 12px 16px 14px;
+  border: 1px solid #e7e2fa;
+  border-radius: 1.25rem;
+  background: #fbfaff;
+}
+
+.rerouteDetailsHead:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  color: #4b32a8;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 20px;
+}
+
+.rerouteDetailsNote:not(#\#):not(#\#) {
+  color: #5e5878;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.rerouteList:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rerouteRow:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 0;
+  border-top: 1px solid #ece8fb;
+  min-width: 0;
+}
+
+.rerouteRow:first-child:not(#\#):not(#\#) {
+  padding-top: 4px;
+  border-top: none;
+}
+
+.rerouteRowHead:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.rerouteAction:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: #eee9ff;
+  color: #4b32a8;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.rerouteRow[data-action="add"] .rerouteAction:not(#\#):not(#\#) {
+  background: #e0f5f1;
+  color: #0b6e61;
+}
+
+.rerouteRow[data-action="remove"] .rerouteAction:not(#\#):not(#\#) {
+  background: #ffe9e4;
+  color: #ad344b;
+}
+
+.rerouteStage:not(#\#):not(#\#) {
+  min-width: 0;
+  color: #1f1b3a;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.rerouteAdopted:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: #e0f5f1;
+  color: #0b6e61;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.rerouteValue:not(#\#):not(#\#) {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  min-width: 0;
+  color: #3b3558;
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+.rerouteLabel:not(#\#):not(#\#) {
+  flex: none;
+  width: 30px;
+  color: #5e5878;
+  font-size: 12px;
+  line-height: 20px;
+}
+
+.rerouteOriginal:not(#\#):not(#\#) {
+  min-width: 0;
+  color: #5e5878;
+}
+
+.rerouteNext:not(#\#):not(#\#) {
+  min-width: 0;
+  color: #1f1b3a;
+  font-weight: 600;
+}
+
+.rerouteReason:not(#\#):not(#\#) {
+  margin: 0;
+  color: #5e5878;
+  font-size: 12px;
+  line-height: 18px;
+  overflow-wrap: anywhere;
+}
+
+.rerouteEmpty:not(#\#):not(#\#) {
+  margin: 8px 0 0;
+  color: #5e5878;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.rerouteMask:not(#\#):not(#\#),
+.rerouteMaskChange:not(#\#):not(#\#),
+.rerouteMaskSettle:not(#\#):not(#\#) {
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 0;
+}
+
+.reroute:not([data-quick="true"]) .rerouteMask:not(#\#):not(#\#) {
+  animation: rerouteBaseDraw 160ms linear both;
+}
+
+.reroute:not([data-quick="true"]) .rerouteMaskChange:not(#\#):not(#\#) {
+  animation: rerouteChangeDraw 450ms cubic-bezier(0.22, 0.75, 0.25, 1) 160ms both;
+}
+
+.reroute:not([data-quick="true"]) .rerouteFlag:not(#\#):not(#\#),
+.reroute:not([data-quick="true"]) .rerouteFloat:not(#\#):not(#\#) {
+  animation: rerouteFlagGrow 280ms cubic-bezier(0.22, 1, 0.36, 1) 450ms both;
+}
+
+.reroute[data-quick="true"] .rerouteMaskChange:not(#\#):not(#\#) {
+  animation: rerouteChangeQuick 180ms ease-out both;
+}
+
+.reroute[data-quick="true"] .rerouteFlag:not(#\#):not(#\#),
+.reroute[data-quick="true"] .rerouteFloat:not(#\#):not(#\#),
+.reroute[data-quick="true"] .rerouteRow:not(#\#):not(#\#) {
+  animation: rerouteRefresh 180ms ease-out both;
+}
+
+.rerouteMaskSettle:not(#\#):not(#\#) {
+  animation: rerouteSettleDraw 300ms ease-out both;
+}
+
+.reroute[data-paused="true"] .rerouteMask:not(#\#):not(#\#),
+.reroute[data-paused="true"] .rerouteMaskChange:not(#\#):not(#\#),
+.reroute[data-paused="true"] .rerouteMaskSettle:not(#\#):not(#\#),
+.reroute[data-paused="true"] .rerouteFlag:not(#\#):not(#\#),
+.reroute[data-paused="true"] .rerouteFloat:not(#\#):not(#\#),
+.reroute[data-paused="true"] .rerouteRow:not(#\#):not(#\#) {
+  animation-play-state: paused !important;
+}
+
+@keyframes rerouteBaseDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rerouteChangeDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rerouteChangeQuick {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rerouteSettleDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes rerouteFlagGrow {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rerouteRefresh {
+  from {
+    opacity: 0.3;
+    transform: translateY(2px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes rerouteRetract {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (max-width: 767px) {
+  .rerouteLegend:not(#\#):not(#\#) {
+    gap: 4px 12px;
+    padding-bottom: 8px;
+  }
+
+  .rerouteCanvas:not(#\#):not(#\#) {
+    border-radius: 1.15rem;
+  }
+
+  .rerouteDetails:not(#\#):not(#\#) {
+    padding: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reroute:not(#\#):not(#\#),
+  .reroute [class]:not(#\#):not(#\#) {
+    animation: none !important;
   }
 }

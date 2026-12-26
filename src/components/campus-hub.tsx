@@ -22,8 +22,10 @@ import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
+  Bookmark,
   CalendarDays,
   GraduationCap,
+  List,
   Plus,
   Bell,
   Check,
@@ -34,6 +36,8 @@ import {
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
+import noticeStyles from "./campus-notices.module.css";
+import scheduleStyles from "./campus-schedule.module.css";
 import type { ReactElement, FormEvent } from "react";
 import {
   CAMPUS_KINDS,
@@ -63,6 +67,54 @@ function countdownLabel(value: string, now: number): string {
         value.length > 10 && !/[Z+]/u.test(value) ? `${value}:00+08:00` : value,
         now,
       );
+}
+
+/** D12: generic isometric campus illustration; roof tone only reflects existing sspu identity. */
+function CampusIslandIllustration({ isSspu }: { isSspu: boolean }): ReactElement {
+  const roof = isSspu ? "#377A92" : "#B77954";
+  return (
+    <svg
+      viewBox="0 0 172 102"
+      width="172"
+      height="102"
+      role="presentation"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M16 22c4-5 11-5 15 0 4-6 13-5 16 1z" fill="#fff" opacity="0.9" />
+      <path d="M126 16c4-5 11-5 15 0 4-6 12-5 15 1z" fill="#fff" opacity="0.85" />
+      <path d="M0 78q43-8 86 0t86 0v24H0z" fill="#D9F5F2" />
+      <path d="M86 42 162 68 86 94 10 68z" fill="#9CD9BA" />
+      <path d="M10 68 86 94 86 100 10 74z" fill="#5F9F90" />
+      <path d="M86 94 162 68 162 74 86 100z" fill="#5F9F90" />
+      <path d="M70 84 92 92 84 98 62 90z" fill="#B77954" />
+      <path d="M52 56 70 62 70 76 52 70z" fill="#F0DFBC" />
+      <path d="M52 56 61 52 79 58 70 62z" fill={roof} />
+      <path d="M70 62 79 58 79 72 70 76z" fill="#E2CDA6" />
+      <path d="M70 47 92 54 92 74 70 67z" fill="#F0DFBC" />
+      <path d="M70 47 81 42 103 49 92 54z" fill={roof} />
+      <path d="M92 54 103 49 103 69 92 74z" fill="#E2CDA6" />
+      <path d="M103 54 121 60 121 74 103 68z" fill="#F0DFBC" />
+      <path d="M103 54 112 50 130 56 121 60z" fill={roof} />
+      <path d="M121 60 130 56 130 70 121 74z" fill="#E2CDA6" />
+      <g fill="#6FA8C9">
+        <rect x="56" y="61" width="3" height="5" rx="0.5" />
+        <rect x="62" y="63" width="3" height="5" rx="0.5" />
+        <rect x="75" y="54" width="3" height="6" rx="0.5" />
+        <rect x="82" y="56" width="3" height="6" rx="0.5" />
+        <rect x="75" y="64" width="3" height="6" rx="0.5" />
+        <rect x="82" y="66" width="3" height="6" rx="0.5" />
+        <rect x="108" y="59" width="3" height="5" rx="0.5" />
+        <rect x="114" y="61" width="3" height="5" rx="0.5" />
+      </g>
+      <path d="M29 66v9" stroke="#8E6A4F" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="29" cy="62" r="7" fill="#5F9F90" />
+      <circle cx="33" cy="64" r="4" fill="#9CD9BA" />
+      <path d="M138 70v9" stroke="#8E6A4F" strokeWidth="2.5" strokeLinecap="round" />
+      <circle cx="138" cy="66" r="7" fill="#5F9F90" />
+      <circle cx="142" cy="68" r="4" fill="#9CD9BA" />
+    </svg>
+  );
 }
 
 const fieldClass =
@@ -194,6 +246,39 @@ export function CampusHub({
       new Date(initialNow).toLocaleDateString("sv-SE", { timeZone: "Asia/Shanghai" }).slice(0, 7),
     );
   const [view, setView] = useState<"list" | "month">("list");
+  const [justSwitchedSchool, setJustSwitchedSchool] = useState(false);
+  const [justCompletedId, setJustCompletedId] = useState("");
+  const [monthDirection, setMonthDirection] = useState<"" | "prev" | "next">("");
+  const switchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const checkTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flipTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dayFrame = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (switchTimer.current) clearTimeout(switchTimer.current);
+      if (checkTimer.current) clearTimeout(checkTimer.current);
+      if (flipTimer.current) clearTimeout(flipTimer.current);
+      if (dayFrame.current !== null) cancelAnimationFrame(dayFrame.current);
+    },
+    [],
+  );
+  function selectDay(date: string): void {
+    if (dayFrame.current !== null) cancelAnimationFrame(dayFrame.current);
+    dayFrame.current = requestAnimationFrame(() => {
+      dayFrame.current = null;
+      setDay(date);
+    });
+  }
+  function changeMonth(delta: -1 | 1): void {
+    const date = new Date(`${month}-01T00:00:00Z`);
+    date.setUTCMonth(date.getUTCMonth() + delta);
+    const value = date.toISOString().slice(0, 7);
+    setMonthDirection(delta < 0 ? "prev" : "next");
+    if (flipTimer.current) clearTimeout(flipTimer.current);
+    flipTimer.current = setTimeout(() => setMonthDirection(""), 180);
+    setMonth(value);
+    selectDay(`${value}-01`);
+  }
   const clearDirty = useUnsavedChanges(isImportOpen && (!!text || drafts.length > 0), true);
   const contextKey = JSON.stringify([initialEditor?.id, initialProposal, initialNoticeId]);
   const [previousContext, setPreviousContext] = useState(contextKey);
@@ -223,6 +308,30 @@ export function CampusHub({
       if (!response.ok) throw new Error(result.error || "保存失败。");
       setState(result.state);
       setNotices(result.notices);
+      if (command.action === "preferences" && result.state?.preferences?.schoolId) {
+        const preferredSchoolId = result.state.preferences.schoolId as string;
+        if (preferredSchoolId !== state.preferences.schoolId) {
+          setJustSwitchedSchool(true);
+          if (switchTimer.current) clearTimeout(switchTimer.current);
+          switchTimer.current = setTimeout(() => setJustSwitchedSchool(false), 240);
+        }
+      }
+      if (command.action === "save" && Array.isArray(command.events)) {
+        const completed = command.events.find(
+          (item) =>
+            typeof item === "object" &&
+            item !== null &&
+            "done" in item &&
+            item.done === true &&
+            "id" in item &&
+            typeof item.id === "string",
+        );
+        if (completed && typeof completed === "object" && "id" in completed) {
+          setJustCompletedId(String(completed.id));
+          if (checkTimer.current) clearTimeout(checkTimer.current);
+          checkTimer.current = setTimeout(() => setJustCompletedId(""), 180);
+        }
+      }
       setMessage("已保存");
       notifyScheduleChanged();
       router.refresh();
@@ -333,173 +442,205 @@ export function CampusHub({
   const pendingNodes = nodes.filter((node) => !scheduleDate(node.value));
   const renderNode = (node: ScheduleNode): ReactElement =>
     node.event ? renderEvent(node.event) : <ScheduleExamCard key={node.id} node={node} now={now} />;
-  const renderEvent = (event: CampusEvent): ReactElement => (
-    <article
-      data-schedule-group={scheduleGroup(event.kind)}
-      id={`event-${event.id}`}
-      key={event.id}
-      aria-label={event.title}
-      className="rounded-2xl border border-border bg-card p-4 shadow-sm"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-xs text-primary">
-            {event.kind}
-            {event.course ? ` · ${event.course}` : ""}
-            {event.semester ? ` · ${event.semester}` : ""}
-          </p>
-          <h3
-            className={`mt-2 break-words font-semibold ${event.done ? "text-muted-foreground line-through" : ""}`}
-          >
-            {event.title}
-          </h3>
-        </div>
-        <span className="rounded-full bg-muted px-3 py-1 text-xs">
-          {event.done
-            ? "已完成"
-            : scheduleOverdue(event.kind === "考试" ? event.start : event.end || event.start, now)
-              ? "已到期 · 待完成"
-              : countdownLabel(event.kind === "考试" ? event.start : event.end || event.start, now)}
-        </span>
-      </div>
-      {event.sourceId &&
-        [...sourceNotices, ...notices].some(
-          (notice) =>
-            notice.id === event.sourceId &&
-            (notice.withdrawn || notice.digest !== event.sourceDigest),
-        ) && (
-          <p className="mt-3 text-sm text-amber-700">通知已更新，请核对安排。你的编辑已保留。</p>
-        )}
-      {(event.start || event.end || event.location) && (
-        <p className="mt-3 text-sm text-muted-foreground">
-          {event.start.replace("T", " ") || (event.end ? "" : "时间待定")}
-          {event.end
-            ? `${event.kind === "考试" ? " — " : "截止："}${event.end.replace("T", " ")}`
-            : ""}
-          {event.location ? ` · ${event.location}` : ""}
-        </p>
-      )}
-      {conflicts.some((pair) => pair.includes(event.id)) && (
-        <p className="mt-2 text-sm text-amber-700">与另一场考试时间重叠</p>
-      )}
-      {event.sourceId &&
-        [...sourceNotices, ...notices].some(
-          (notice) => notice.id === event.sourceId && notice.digest !== event.sourceDigest,
-        ) && <p className="mt-2 text-sm text-amber-700">原通知有更新，请核对日程。</p>}
-      {event.note && (
-        <details className="mt-2 text-sm">
-          <summary>备注与来源</summary>
-          <p className="mt-2 whitespace-pre-wrap">{event.note}</p>
-          {event.sourceUrl && (
-            <a
-              href={event.sourceUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-primary underline"
-            >
-              查看原通知
-            </a>
+  const renderEvent = (event: CampusEvent): ReactElement => {
+    const timeLabel = event.start
+      ? event.start.replace("T", " ").slice(5, 16)
+      : event.end
+        ? `截止 ${event.end.replace("T", " ").slice(5, 16)}`
+        : "时间待定";
+    return (
+      <article
+        data-schedule-group={scheduleGroup(event.kind)}
+        id={`event-${event.id}`}
+        key={event.id}
+        aria-label={event.title}
+        className={scheduleStyles.eventCard}
+      >
+        <span className={scheduleStyles.eventTime}>{timeLabel}</span>
+        <span className={scheduleStyles.eventLine} aria-hidden="true" />
+        <div className={scheduleStyles.eventBody}>
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-xs text-primary">
+                {event.kind}
+                {event.course ? ` · ${event.course}` : ""}
+                {event.semester ? ` · ${event.semester}` : ""}
+              </p>
+              <h3
+                className={`mt-2 break-words font-semibold ${event.done ? "text-muted-foreground line-through" : ""}`}
+              >
+                {event.title}
+              </h3>
+            </div>
+            <span className={scheduleStyles.eventStatus}>
+              {event.done
+                ? "已完成"
+                : scheduleOverdue(
+                      event.kind === "考试" ? event.start : event.end || event.start,
+                      now,
+                    )
+                  ? "已到期 · 待完成"
+                  : countdownLabel(
+                      event.kind === "考试" ? event.start : event.end || event.start,
+                      now,
+                    )}
+            </span>
+          </div>
+          {event.sourceId &&
+            [...sourceNotices, ...notices].some(
+              (notice) =>
+                notice.id === event.sourceId &&
+                (notice.withdrawn || notice.digest !== event.sourceDigest),
+            ) && (
+              <p className="mt-3 text-sm text-amber-700">
+                通知已更新，请核对安排。你的编辑已保留。
+              </p>
+            )}
+          {(event.start || event.end || event.location) && (
+            <p className="mt-3 text-sm text-muted-foreground">
+              {event.start.replace("T", " ") || (event.end ? "" : "时间待定")}
+              {event.end
+                ? `${event.kind === "考试" ? " — " : "截止："}${event.end.replace("T", " ")}`
+                : ""}
+              {event.location ? ` · ${event.location}` : ""}
+            </p>
           )}
-        </details>
-      )}
-      {event.resourceIds?.map((id) => (
-        <Link
-          key={id}
-          href={`/learn/${id}?returnTo=${encodeURIComponent(`/me/schedule?edit=${event.id}`)}`}
-          className="mt-2 block text-sm text-primary underline"
-        >
-          学习资料：{resources.find((resource) => resource.id === id)?.title || "查看关联资料"}
-        </Link>
-      ))}
-      {event.sourceId &&
-        [...sourceNotices, ...notices]
-          .filter(
-            (notice) =>
-              notice.id === event.sourceId &&
-              !notice.withdrawn &&
-              /(?:提交|上传|报送|提供)[^。\n]{0,60}(?:申请表|证明|报告|附件|材料)/u.test(
-                notice.text,
-              ),
-          )
-          .map((notice) => (
-            <button
-              key={notice.id}
-              className={`${buttonClass} mt-3`}
-              disabled={busy}
-              onClick={() => void startMaterialReview(notice)}
+          {conflicts.some((pair) => pair.includes(event.id)) && (
+            <p className="mt-2 text-sm text-amber-700">与另一场考试时间重叠</p>
+          )}
+          {event.sourceId &&
+            [...sourceNotices, ...notices].some(
+              (notice) => notice.id === event.sourceId && notice.digest !== event.sourceDigest,
+            ) && <p className="mt-2 text-sm text-amber-700">原通知有更新，请核对日程。</p>}
+          {event.note && (
+            <details className="mt-2 text-sm">
+              <summary>备注与来源</summary>
+              <p className="mt-2 whitespace-pre-wrap">{event.note}</p>
+              {event.sourceUrl && (
+                <a
+                  href={event.sourceUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary underline"
+                >
+                  查看原通知
+                </a>
+              )}
+            </details>
+          )}
+          {event.resourceIds?.map((id) => (
+            <Link
+              key={id}
+              href={`/learn/${id}?returnTo=${encodeURIComponent(`/me/schedule?edit=${event.id}`)}`}
+              className="mt-2 block text-sm text-primary underline"
             >
-              检查申请材料
-            </button>
+              学习资料：{resources.find((resource) => resource.id === id)?.title || "查看关联资料"}
+            </Link>
           ))}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <button
-          disabled={busy}
-          className={buttonClass}
-          onClick={() =>
-            void mutate({
-              action: "save",
-              events: [
-                {
-                  ...(state.events.find((item) => item.id === event.id) || event),
-                  done: !event.done,
-                },
-              ],
-            })
-          }
-        >
-          <Check className="size-4" />
-          {event.done ? "恢复待办" : "完成"}
-        </button>
-        <button
-          className={buttonClass}
-          onClick={() => openEditor(state.events.find((item) => item.id === event.id) || event)}
-        >
-          <Pencil className="size-4" />
-          编辑
-        </button>
-        <button
-          disabled={busy}
-          className={buttonClass}
-          onClick={() => {
-            if (window.confirm(`删除“${event.title}”？`))
-              void mutate({ action: "delete", id: event.id });
-          }}
-        >
-          <Trash2 className="size-4" />
-          删除
-        </button>
-      </div>
-    </article>
-  );
+          {event.sourceId &&
+            [...sourceNotices, ...notices]
+              .filter(
+                (notice) =>
+                  notice.id === event.sourceId &&
+                  !notice.withdrawn &&
+                  /(?:提交|上传|报送|提供)[^。\n]{0,60}(?:申请表|证明|报告|附件|材料)/u.test(
+                    notice.text,
+                  ),
+              )
+              .map((notice) => (
+                <button
+                  key={notice.id}
+                  className={`${buttonClass} mt-3`}
+                  disabled={busy}
+                  onClick={() => void startMaterialReview(notice)}
+                >
+                  检查申请材料
+                </button>
+              ))}
+          <div className={`${scheduleStyles.eventActions} mt-4 flex flex-wrap gap-2`}>
+            <button
+              disabled={busy}
+              className={buttonClass}
+              onClick={() =>
+                void mutate({
+                  action: "save",
+                  events: [
+                    {
+                      ...(state.events.find((item) => item.id === event.id) || event),
+                      done: !event.done,
+                    },
+                  ],
+                })
+              }
+            >
+              <Check
+                className={`size-4 ${justCompletedId === event.id ? scheduleStyles.checkDraw : ""}`}
+              />
+              {event.done ? "恢复待办" : "完成"}
+            </button>
+            <button
+              className={buttonClass}
+              onClick={() => openEditor(state.events.find((item) => item.id === event.id) || event)}
+            >
+              <Pencil className="size-4" />
+              编辑
+            </button>
+            <button
+              disabled={busy}
+              className={buttonClass}
+              onClick={() => {
+                if (window.confirm(`删除“${event.title}”？`))
+                  void mutate({ action: "delete", id: event.id });
+              }}
+            >
+              <Trash2 className="size-4" />
+              删除
+            </button>
+          </div>
+        </div>
+      </article>
+    );
+  };
   return (
-    <section className="space-y-6" aria-label={mode === "notices" ? "校园通知" : "我的日程"}>
+    <section
+      className={`${mode === "notices" ? noticeStyles.notices : scheduleStyles.schedule} space-y-6`}
+      aria-label={mode === "notices" ? "校园通知" : "我的日程"}
+    >
       <BrowsePosition identity={`campus-${mode}`} />
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="mt-2 flex items-center gap-2 text-2xl font-semibold">
-            <GraduationCap className="size-7" />
+          <h1 className={`${mode === "notices" ? noticeStyles.title : scheduleStyles.title} mt-2`}>
+            <GraduationCap aria-hidden="true" />
             {mode === "schedule" ? "我的日程" : school?.name || "校园通知"}
           </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
+          <p
+            className={`${mode === "notices" ? noticeStyles.subtitle : scheduleStyles.subtitle} mt-2`}
+          >
             {mode === "schedule" ? "考试、学习与作业，一目了然。" : "查看本校通知，收藏重要安排。"}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {mode === "schedule" ? (
             <>
-              <button className={buttonClass} onClick={() => openEditor(blankEvent())}>
-                <Plus className="size-4" />
+              <button
+                className={scheduleStyles.secondaryButton}
+                onClick={() => openEditor(blankEvent())}
+              >
+                <Plus className="size-4" aria-hidden="true" />
                 添加日程
               </button>
-              <button className={buttonClass} onClick={() => setIsImportOpen(!isImportOpen)}>
-                <Upload className="size-4" />
+              <button
+                className={scheduleStyles.secondaryButton}
+                onClick={() => setIsImportOpen(!isImportOpen)}
+              >
+                <Upload className="size-4" aria-hidden="true" />
                 导入通知
               </button>
             </>
           ) : (
             <>
               <button
-                className={buttonClass}
+                className={noticeStyles.secondaryButton}
                 aria-expanded={isSettingsOpen}
                 onClick={() => {
                   const nextOpen = !isSettingsOpen;
@@ -512,7 +653,7 @@ export function CampusHub({
               >
                 {school ? "切换学校 / 修改关注" : "选择我的学校"}
               </button>
-              <Link href="/me/schedule" className={buttonClass}>
+              <Link href="/me/schedule" className={noticeStyles.secondaryButton}>
                 查看我的日程 →
               </Link>
             </>
@@ -520,54 +661,60 @@ export function CampusHub({
         </div>
       </div>
       {mode === "notices" && school && (
-        <section aria-label="学校信息与通知入口" className="rounded-2xl border bg-card px-5 py-3">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-            <div>
-              <h2 className="text-sm font-semibold">学校档案</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {school.province} · {school.city || "城市信息：名录未列"} · {school.level} ·
-                教育部学校代码 {school.code}
+        <section aria-label="学校信息与通知入口" className={`${noticeStyles.profileBanner}`}>
+          <div className={noticeStyles.profileBody}>
+            <div className={noticeStyles.profileTop}>
+              <div>
+                <h2 className={noticeStyles.profileHeading}>学校档案</h2>
+                <p className={noticeStyles.profileMeta}>
+                  {school.province} · {school.city || "城市信息：名录未列"} · {school.level} ·
+                  教育部学校代码 {school.code}
+                </p>
+              </div>
+              <a
+                href={school.url || CAMPUS_DIRECTORY_INFO.source}
+                target="_blank"
+                rel="noreferrer"
+                className={noticeStyles.profileLink}
+              >
+                {school.url ? "学校官网 ↗" : "教育部学校名录 ↗"}
+              </a>
+            </div>
+            <div className={noticeStyles.profileBottom}>
+              <p className={noticeStyles.noticeCount}>
+                学校通知
+                <span className={noticeStyles.countBadge}>{notices.length} 条</span>
               </p>
+              <div className={noticeStyles.sourceLinks}>
+                {schoolSources.map((source) => (
+                  <a
+                    key={source.id}
+                    href={source.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={noticeStyles.sourceLink}
+                  >
+                    {source.department}通知 ↗
+                  </a>
+                ))}
+                {!schoolSources.length && (
+                  <a
+                    href={`https://www.bing.com/search?q=${encodeURIComponent(`${school.name} 教务处 通知`)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={noticeStyles.sourceLink}
+                  >
+                    查找学校通知 ↗
+                  </a>
+                )}
+              </div>
             </div>
-            <a
-              href={school.url || CAMPUS_DIRECTORY_INFO.source}
-              target="_blank"
-              rel="noreferrer"
-              className="text-xs text-primary underline"
-            >
-              {school.url ? "学校官网 ↗" : "教育部学校名录 ↗"}
-            </a>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-muted-foreground">
-              学校通知
-              <span className="ml-2 inline-flex rounded-full bg-primary/10 px-2.5 py-1 text-xs text-primary">
-                {notices.length} 条
-              </span>
-            </p>
-            <div className="flex flex-wrap gap-2">
-              {schoolSources.map((source) => (
-                <a
-                  key={source.id}
-                  href={source.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonClass}
-                >
-                  {source.department}通知 ↗
-                </a>
-              ))}
-              {!schoolSources.length && (
-                <a
-                  href={`https://www.bing.com/search?q=${encodeURIComponent(`${school.name} 教务处 通知`)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className={buttonClass}
-                >
-                  查找学校通知 ↗
-                </a>
-              )}
-            </div>
+          <div
+            key={school.id}
+            className={`${noticeStyles.illustration} ${justSwitchedSchool ? noticeStyles.illustrationEnter : ""}`}
+          >
+            <CampusIslandIllustration isSspu={school.id === "sspu"} />
           </div>
         </section>
       )}
@@ -591,7 +738,7 @@ export function CampusHub({
       {isSettingsOpen && (
         <form
           id="campus-school-settings"
-          className="grid gap-4 rounded-2xl border bg-card p-5 sm:grid-cols-2"
+          className={`${noticeStyles.formPanel} grid gap-4 sm:grid-cols-2`}
           onSubmit={(event) => {
             event.preventDefault();
             void mutate({ action: "preferences", preferences }).then((ok) => {
@@ -972,6 +1119,21 @@ export function CampusHub({
               </label>
             </FilterSheet>
           </div>
+          {notices.length > 0 && (
+            <div className={noticeStyles.categoryRow} aria-label="通知分类快捷筛选">
+              {["", ...new Set(notices.map((notice) => notice.category))].map((item) => (
+                <button
+                  key={item || "all"}
+                  type="button"
+                  aria-pressed={category === item}
+                  className={noticeStyles.categoryChip}
+                  onClick={() => setCategory(item)}
+                >
+                  {item || "全部通知"}
+                </button>
+              ))}
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 items-center" aria-label="通知筛选结果">
             <span role="status">共 {visibleNotices.length} 条通知</span>
             {category && (
@@ -1054,15 +1216,20 @@ export function CampusHub({
                 <article
                   id={`notice-${notice.id}`}
                   key={notice.id}
-                  className="rounded-2xl border bg-card p-5"
+                  className={noticeStyles.noticeCard}
                 >
-                  <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <div className={noticeStyles.noticeMeta}>
                     <span>
                       {notice.department} · {notice.publishedAt}
                     </span>
-                    <span>{state.reads[notice.id] === notice.digest ? "已读" : "未读"}</span>
+                    <span className={noticeStyles.readState}>
+                      {state.reads[notice.id] !== notice.digest && (
+                        <span className={noticeStyles.unreadDot} aria-hidden="true" />
+                      )}
+                      {state.reads[notice.id] === notice.digest ? "已读" : "未读"}
+                    </span>
                   </div>
-                  <h2 className="mt-3 font-semibold leading-7">{notice.title}</h2>
+                  <h2 className={noticeStyles.noticeTitle}>{notice.title}</h2>
                   {notice.withdrawn && (
                     <p className="mt-2 text-sm text-amber-700">
                       该通知已撤回，请查看学校后续安排。
@@ -1087,7 +1254,7 @@ export function CampusHub({
                       ))}
                     </details>
                   )}
-                  <div className="mt-4 flex flex-wrap gap-2">
+                  <div className={`${noticeStyles.noticeActions} mt-4`}>
                     {notice.contentStatus !== "external_link" && (
                       <button
                         className={buttonClass}
@@ -1148,6 +1315,11 @@ export function CampusHub({
                         })
                       }
                     >
+                      <Bookmark
+                        className={noticeStyles.bookmarkIcon}
+                        aria-hidden="true"
+                        fill={state.favorites.includes(notice.id) ? "currentColor" : "none"}
+                      />
                       {state.favorites.includes(notice.id) ? "取消收藏" : "收藏"}
                     </button>
                     {notice.contentStatus !== "external_link" && (
@@ -1183,11 +1355,11 @@ export function CampusHub({
         </>
       ) : (
         <section className="space-y-4">
-          <nav className="flex flex-wrap gap-2" aria-label="日程分类">
+          <nav className={scheduleStyles.groupBar} aria-label="日程分类">
             {["", ...SCHEDULE_GROUPS].map((item) => (
               <button
                 key={item}
-                className={`rounded-full px-4 py-2 text-sm ${group === item ? "bg-primary text-primary-foreground" : "bg-muted hover:bg-primary/10"}`}
+                className={scheduleStyles.groupButton}
                 aria-pressed={group === item}
                 onClick={() => {
                   setGroup(item);
@@ -1227,180 +1399,174 @@ export function CampusHub({
               显示已完成
             </label>
             <button
-              className={buttonClass}
+              className={scheduleStyles.secondaryButton}
               onClick={() => setView(view === "list" ? "month" : "list")}
             >
-              <CalendarDays className="size-4" />
+              {view === "list" ? (
+                <CalendarDays className="size-4" aria-hidden="true" />
+              ) : (
+                <List className="size-4" aria-hidden="true" />
+              )}
               {view === "list" ? "切换日历" : "近期待办"}
             </button>
           </div>
-          {view === "month" && (
-            <div className="schedule-calendar mx-auto w-full max-w-3xl rounded-2xl border bg-card p-3 sm:p-5">
-              <div className="mb-3 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  className={buttonClass}
-                  aria-label="上个月"
-                  onClick={() => {
-                    const date = new Date(`${month}-01T00:00:00Z`);
-                    date.setUTCMonth(date.getUTCMonth() - 1);
-                    const value = date.toISOString().slice(0, 7);
-                    setMonth(value);
-                    setDay(`${value}-01`);
-                  }}
-                >
-                  <ChevronLeft className="size-4" />
-                </button>
-                <label className="text-sm">
-                  <span className="sr-only">月份</span>
-                  <CalendarInput
-                    type="month"
-                    value={month}
-                    onChange={(event) => {
-                      if (event.target.value) {
-                        setMonth(event.target.value);
-                        setDay(`${event.target.value}-01`);
-                      }
-                    }}
-                    className={`${fieldClass} max-w-44 text-center`}
-                  />
-                </label>
-                <button
-                  type="button"
-                  className={buttonClass}
-                  aria-label="下个月"
-                  onClick={() => {
-                    const date = new Date(`${month}-01T00:00:00Z`);
-                    date.setUTCMonth(date.getUTCMonth() + 1);
-                    const value = date.toISOString().slice(0, 7);
-                    setMonth(value);
-                    setDay(`${value}-01`);
-                  }}
-                >
-                  <ChevronRight className="size-4" />
-                </button>
-                <button
-                  type="button"
-                  className="hidden text-sm text-primary sm:block"
-                  onClick={() => {
-                    const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
-                    setMonth(today.slice(0, 7));
-                    setDay(today);
-                  }}
-                >
-                  今天
-                </button>
-              </div>
-              <div className="grid grid-cols-7 gap-1 sm:gap-2">
-                {["一", "二", "三", "四", "五", "六", "日"].map((day) => (
-                  <span key={day} className="text-center text-xs text-muted-foreground">
-                    {day}
-                  </span>
-                ))}
-                {Array.from(
-                  { length: (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7 },
-                  (_, i) => (
-                    <span key={`empty-${i}`} />
-                  ),
-                )}
-                {Array.from(
-                  {
-                    length: new Date(
-                      Number(month.slice(0, 4)),
-                      Number(month.slice(5)),
-                      0,
-                    ).getDate(),
-                  },
-                  (_, i) => {
-                    const date = `${month}-${String(i + 1).padStart(2, "0")}`;
-                    const items = dated.filter((node) => scheduleDate(node.value) === date);
-                    return (
-                      <button
-                        key={date}
-                        aria-label={`${date}，${items.length}项安排`}
-                        aria-pressed={day === date}
-                        onClick={() => setDay(date)}
-                        aria-current={
-                          date === new Date(now + 8 * 3600000).toISOString().slice(0, 10)
-                            ? "date"
-                            : undefined
+          <div className={view === "month" ? scheduleStyles.monthLayout : undefined}>
+            {view === "month" && (
+              <div className={`${scheduleStyles.calendarCard} schedule-calendar min-w-0`}>
+                <div className={scheduleStyles.monthHead}>
+                  <button
+                    type="button"
+                    className={scheduleStyles.secondaryButton}
+                    aria-label="上个月"
+                    onClick={() => changeMonth(-1)}
+                  >
+                    <ChevronLeft className="size-4" aria-hidden="true" />
+                  </button>
+                  <label className={`${scheduleStyles.monthTitleWrap} text-sm`}>
+                    <span className="sr-only">月份</span>
+                    <CalendarInput
+                      type="month"
+                      value={month}
+                      onChange={(event) => {
+                        if (event.target.value) {
+                          setMonthDirection("");
+                          setMonth(event.target.value);
+                          selectDay(`${event.target.value}-01`);
                         }
-                        className={`calendar-day min-w-0 h-12 rounded-xl p-1 text-center text-sm sm:h-16 ${day === date ? "bg-primary text-white shadow-sm" : items.length ? "bg-primary/7 text-primary hover:bg-primary/15" : "hover:bg-muted"}`}
-                      >
-                        <span
-                          className={
+                      }}
+                      className={`${fieldClass} max-w-44 text-center`}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`${scheduleStyles.flipEdge} ${monthDirection === "prev" ? scheduleStyles.flipPrev : monthDirection === "next" ? scheduleStyles.flipNext : ""}`}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    className={scheduleStyles.secondaryButton}
+                    aria-label="下个月"
+                    onClick={() => changeMonth(1)}
+                  >
+                    <ChevronRight className="size-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="hidden text-sm text-primary sm:block"
+                    onClick={() => {
+                      const today = new Date(now + 8 * 3600000).toISOString().slice(0, 10);
+                      setMonthDirection("");
+                      setMonth(today.slice(0, 7));
+                      selectDay(today);
+                    }}
+                  >
+                    今天
+                  </button>
+                </div>
+                <div className={scheduleStyles.weekGrid}>
+                  {["一", "二", "三", "四", "五", "六", "日"].map((day) => (
+                    <span key={day} className={scheduleStyles.weekday}>
+                      {day}
+                    </span>
+                  ))}
+                  {Array.from(
+                    { length: (new Date(`${month}-01T00:00:00Z`).getUTCDay() + 6) % 7 },
+                    (_, i) => (
+                      <span key={`empty-${i}`} />
+                    ),
+                  )}
+                  {Array.from(
+                    {
+                      length: new Date(
+                        Number(month.slice(0, 4)),
+                        Number(month.slice(5)),
+                        0,
+                      ).getDate(),
+                    },
+                    (_, i) => {
+                      const date = `${month}-${String(i + 1).padStart(2, "0")}`;
+                      const items = dated.filter((node) => scheduleDate(node.value) === date);
+                      return (
+                        <button
+                          key={date}
+                          aria-label={`${date}，${items.length}项安排`}
+                          aria-pressed={day === date}
+                          onClick={() => selectDay(date)}
+                          aria-current={
                             date === new Date(now + 8 * 3600000).toISOString().slice(0, 10)
-                              ? "font-bold underline decoration-2 underline-offset-4"
-                              : ""
+                              ? "date"
+                              : undefined
                           }
+                          className={`calendar-day ${scheduleStyles.dayButton}`}
                         >
-                          {i + 1}
-                        </span>
-                        {items.length > 0 && (
-                          <span className="mt-1 flex items-center justify-center gap-1 text-[10px]">
-                            {[...new Set(items.map((item) => item.group))].map((group) => (
-                              <span
-                                aria-hidden="true"
-                                key={group}
-                                data-schedule-group={group}
-                                className="calendar-mark"
-                              />
-                            ))}
-                            {items.length}项
-                          </span>
-                        )}
-                      </button>
-                    );
-                  },
-                )}
+                          <span>{i + 1}</span>
+                          {items.length > 0 && (
+                            <span className={scheduleStyles.dayCount}>{items.length}项</span>
+                          )}
+                        </button>
+                      );
+                    },
+                  )}
+                </div>
+                <p className="mt-3 text-center text-xs text-muted-foreground">
+                  点击日期查看当天安排
+                </p>
               </div>
-              <p className="mt-3 text-center text-xs text-muted-foreground">点击日期查看当天安排</p>
+            )}
+            <div
+              key={view === "month" ? day : "list"}
+              className={`${scheduleStyles.agendaPanel} ${view === "month" ? scheduleStyles.agendaFade : ""}`}
+            >
+              <h2 className={scheduleStyles.agendaTitle}>
+                {view === "month" ? `${day}的安排` : "近期待办"}
+              </h2>
+              <div className="grid gap-4 lg:grid-cols-2">
+                {(view === "month"
+                  ? dated.filter((node) => scheduleDate(node.value) === day)
+                  : dated
+                ).map(renderNode)}
+              </div>
+              {!(
+                view === "month" ? dated.filter((node) => scheduleDate(node.value) === day) : dated
+              ).length && (
+                <WhaleEmptyState
+                  message={
+                    view === "month"
+                      ? "这一天暂无安排。"
+                      : pendingNodes.length
+                        ? "暂无有明确日期的待办，可查看下方“时间待定”或添加日程。"
+                        : "暂无待办，可添加日程或选择考试目标。"
+                  }
+                >
+                  <button className="button-primary" onClick={() => openEditor(blankEvent())}>
+                    创建个人安排
+                  </button>
+                </WhaleEmptyState>
+              )}
+              {pendingNodes.length > 0 && (
+                <details
+                  id="pending"
+                  className="rounded-2xl border bg-card p-5"
+                  open={pendingOpen}
+                  onToggle={(event) => setPendingOpen(event.currentTarget.open)}
+                >
+                  <summary className="cursor-pointer font-medium">
+                    时间待定 · {pendingNodes.length}
+                  </summary>
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    选定考期或补充时间后，这些事项会按日期展示。
+                  </p>
+                  <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                    {pendingNodes.map(renderNode)}
+                  </div>
+                </details>
+              )}
+              {!nodes.length && (
+                <Link className="text-sm text-primary underline" href="/me">
+                  选择考试目标，或添加自己的课程与作业 →
+                </Link>
+              )}
             </div>
-          )}
-          <h2 className="font-semibold">{view === "month" ? `${day}的安排` : "近期待办"}</h2>
-          <div className="grid gap-4 lg:grid-cols-2">
-            {(view === "month"
-              ? dated.filter((node) => scheduleDate(node.value) === day)
-              : dated
-            ).map(renderNode)}
           </div>
-          {!(view === "month" ? dated.filter((node) => scheduleDate(node.value) === day) : dated)
-            .length && (
-            <WhaleEmptyState
-              message={
-                view === "month"
-                  ? "这一天暂无安排。"
-                  : pendingNodes.length
-                    ? "暂无有明确日期的待办，可查看下方“时间待定”或添加日程。"
-                    : "暂无待办，可添加日程或选择考试目标。"
-              }
-            >
-              <button className="button-primary" onClick={() => openEditor(blankEvent())}>
-                创建个人安排
-              </button>
-            </WhaleEmptyState>
-          )}
-          {pendingNodes.length > 0 && (
-            <details
-              id="pending"
-              className="rounded-2xl border bg-card p-5"
-              open={pendingOpen}
-              onToggle={(event) => setPendingOpen(event.currentTarget.open)}
-            >
-              <summary className="cursor-pointer font-medium">
-                时间待定 · {pendingNodes.length}
-              </summary>
-              <p className="mt-3 text-sm text-muted-foreground">
-                选定考期或补充时间后，这些事项会按日期展示。
-              </p>
-              <div className="mt-4 grid gap-4 lg:grid-cols-2">{pendingNodes.map(renderNode)}</div>
-            </details>
-          )}
-          {!nodes.length && (
-            <Link className="text-sm text-primary underline" href="/me">
-              选择考试目标，或添加自己的课程与作业 →
-            </Link>
-          )}
         </section>
       )}
     </section>

@@ -3,6 +3,8 @@ import { notifyScheduleChanged } from "@/components/schedule-refresh";
 import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
 import { useState } from "react";
+import styles from "./exams/exam-center.module.css";
+
 export function ExamActions({
   id,
   saved = false,
@@ -44,14 +46,17 @@ export function ExamActions({
     }
   }
   return (
-    <section className="space-y-4 rounded-xl border p-5">
-      <button
-        className="rounded border px-4 py-2"
-        disabled={busy}
-        onClick={() => void act(isSaved ? "unfavorite" : "favorite")}
-      >
-        {isSaved ? "取消收藏" : "收藏公告"}
-      </button>
+    <section className={styles.readingSection} aria-label="公告操作">
+      <div className={styles.readingActions}>
+        <button
+          type="button"
+          className={styles.secondaryLink}
+          disabled={busy}
+          onClick={() => void act(isSaved ? "unfavorite" : "favorite")}
+        >
+          {isSaved ? "取消收藏" : "收藏公告"}
+        </button>
+      </div>
       {!withdrawn && (
         <form
           onSubmit={(event) => {
@@ -64,32 +69,35 @@ export function ExamActions({
           }}
           className="flex flex-wrap items-end gap-3"
         >
-          <label>
+          <label className={styles.filterField}>
             预审阶段
-            <select name="stage" className="ml-2 rounded border p-2">
+            <select name="stage" className={styles.filterControl}>
               <option>报名</option>
               <option>资格复审</option>
               <option>其他</option>
             </select>
           </label>
-          <label>
+          <label className={`${styles.filterField} ${styles.filterFieldWide}`}>
             岗位 / 科目
             <input
               name="target"
               placeholder="不明确可填待确认"
               maxLength={200}
-              className="ml-2 rounded border p-2"
+              className={styles.filterControl}
             />
           </label>
-          <button disabled={busy} className="rounded bg-primary px-4 py-2 text-primary-foreground">
+          <button disabled={busy} className={styles.primaryLink}>
             报名前检查材料
           </button>
         </form>
       )}
-      <p role="status">{message}</p>
+      <p role="status" className={styles.deadlineNormal}>
+        {message}
+      </p>
     </section>
   );
 }
+
 export function LinkVersionActions({
   noticeId,
   taskId,
@@ -103,7 +111,7 @@ export function LinkVersionActions({
     <div className="space-y-2">
       <button
         disabled={busy}
-        className="rounded border p-2"
+        className={`${styles.secondaryLink} w-full`}
         onClick={async () => {
           setBusy(true);
           try {
@@ -123,7 +131,9 @@ export function LinkVersionActions({
       >
         已核对，采用新版作为补充来源
       </button>
-      <p role="status">{message}</p>
+      <p role="status" className={styles.deadlineNormal}>
+        {message}
+      </p>
     </div>
   );
 }

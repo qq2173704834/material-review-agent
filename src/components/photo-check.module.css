@@ -1,0 +1,47 @@
+/* NAT-10: aligned requirement / actual / verdict columns. */
+.photoCheck:not(#\#):not(#\#) {
+  color: var(--foreground);
+}
+
+.photoCheck .resultList:not(#\#):not(#\#) {
+  display: grid;
+  gap: 0;
+  margin: 12px 0;
+  border: 1px solid #e7e2fa;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.photoCheck .resultRow:not(#\#):not(#\#) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-bottom: 1px solid #e7e2fa;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.photoCheck .resultRow:last-child:not(#\#):not(#\#) {
+  border-bottom: 0;
+}
+
+.photoCheck .verdict:not(#\#):not(#\#) {
+  font-weight: 600;
+  color: #1f1b3a;
+  white-space: nowrap;
+}
+
+@media (max-width: 639px) {
+  .photoCheck .resultRow:not(#\#):not(#\#) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .photoCheck .resultRow > :nth-child(2):not(#\#):not(#\#) {
+    grid-column: 1 / -1;
+    order: 3;
+    color: #5e5878;
+  }
+}

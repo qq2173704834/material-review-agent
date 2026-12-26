@@ -1,4 +1,5 @@
 "use client";
+import styles from "./account-read-tokens.module.css";
 import { useState, type ReactElement } from "react";
 import { useRouter } from "next/navigation";
 export function AccountReadTokens({
@@ -32,27 +33,33 @@ export function AccountReadTokens({
     }
   }
   return (
-    <details className="surface mt-5">
+    <details className={styles.tokens}>
       <summary className="min-h-11">外部助手只读访问</summary>
       <p>授权后，持有令牌的助手可读取你的目标、日程、错题和公开资料。</p>
-      <button disabled={busy} className="button-secondary min-h-11" onClick={() => void act()}>
+      <button disabled={busy} onClick={() => void act()}>
         生成只读令牌
       </button>
       {token && (
-        <label className="block">
+        <label className={styles.tokenField}>
           请复制保存，本次仅显示一次
-          <input readOnly className="w-full p-2" value={token} onFocus={(e) => e.target.select()} />
+          <input readOnly value={token} onFocus={(e) => e.target.select()} />
         </label>
       )}
       {tokens.map((t) => (
-        <div key={t.id}>
-          创建于 {t.created_at.slice(0, 10)} · 最近使用 {t.last_used || "尚未使用"}{" "}
-          <button className="min-h-11 underline" disabled={busy} onClick={() => void act(t.id)}>
+        <div key={t.id} className={styles.tokenRow}>
+          <span>
+            创建于 {t.created_at.slice(0, 10)} · 最近使用 {t.last_used || "尚未使用"}
+          </span>
+          <button className={styles.revokeButton} disabled={busy} onClick={() => void act(t.id)}>
             撤销
           </button>
         </div>
       ))}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p role="alert" className={styles.tokenError}>
+          {error}
+        </p>
+      )}
     </details>
   );
 }

@@ -158,21 +158,27 @@ export function AccountMenu(): ReactElement {
             aria-label={`账号设置：${account.username}`}
             title={account.username}
           >
-            <span className="account-avatar">
-              <UserRound size={17} aria-hidden="true" />
+            <span className="account-avatar" aria-hidden="true">
+              <UserRound size={18} strokeWidth={1.8} aria-hidden="true" />
             </span>
             <span className="account-username">{account.username}</span>
           </Link>
           <button
             type="button"
             className="account-logout"
+            title={busy ? "退出中…" : "退出登录"}
             disabled={busy}
             onClick={() => void logout()}
           >
             {busy ? (
-              <LoaderCircle size={16} className="animate-spin" aria-hidden="true" />
+              <LoaderCircle
+                size={18}
+                strokeWidth={1.8}
+                className="animate-spin"
+                aria-hidden="true"
+              />
             ) : (
-              <LogOut size={16} aria-hidden="true" />
+              <LogOut size={18} strokeWidth={1.8} aria-hidden="true" />
             )}
             {busy ? "退出中…" : "退出登录"}
           </button>

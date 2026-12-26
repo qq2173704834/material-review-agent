@@ -128,7 +128,7 @@ export default async function Home({
     .sort((a, b) => a.node.value.localeCompare(b.node.value))[0];
   return (
     <AppShell activePage="home">
-      <div className="space-y-8">
+      <div className="home-page space-y-8">
         <HomeProgress now={now} />
         <CampusSummary now={now} />
         {nextEvent && (
@@ -144,14 +144,14 @@ export default async function Home({
             <ArrowUpRight size={19} />
           </Link>
         )}
-        <section className="space-y-5" aria-label="近期考试">
+        <section className="exam-section space-y-5" aria-label="近期考试">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-xl font-semibold">近期考试</h2>
             <Link href="/exams" className="shrink-0 text-sm text-primary hover:underline">
               全部考试 →
             </Link>
           </div>
-          <nav aria-label="考试状态筛选" className="flex flex-wrap gap-2 border-b pb-3">
+          <nav aria-label="考试状态筛选" className="exam-filter flex flex-wrap gap-2 border-b pb-3">
             {sections.map((section) => (
               <Link
                 key={section.id}

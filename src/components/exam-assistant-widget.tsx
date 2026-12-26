@@ -11,6 +11,7 @@ import Link from "next/link";
 import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import type { ExamCategoryId } from "@/domain/exam-catalog";
 import { usePathname } from "next/navigation";
+import { CircleAlert, CircleCheck, LoaderCircle, Minus, SendHorizontal } from "lucide-react";
 import type { ReactElement } from "react";
 import type { AssistantAnswer, AssistantSafetyChecks } from "@/domain/assistant";
 import type { AgentCardState } from "@/domain/agent-result-card";
@@ -160,7 +161,11 @@ function AssistantPanel(): ReactElement {
     setPartial("");
     setActiveStep(null);
     setFinishedSteps([]);
-    trigger.current?.focus();
+    if (trigger.current && getComputedStyle(trigger.current).display !== "none") {
+      trigger.current.focus();
+    } else {
+      window.dispatchEvent(new Event("exam-assistant:focus-return"));
+    }
   }, []);
   useEffect(() => {
     if (!open) return;
@@ -341,7 +346,7 @@ function AssistantPanel(): ReactElement {
           if (open) close();
           else setOpen(true);
         }}
-        className={`assistant-trigger flex items-center gap-2 rounded-full border bg-card p-3 shadow-lg${open ? " invisible pointer-events-none" : ""}`}
+        className={`assistant-trigger items-center gap-2 rounded-full border bg-card p-3 shadow-lg${open ? " invisible pointer-events-none" : ""}`}
       >
         <AssistantMascot thinking={busy && assistantMood === "thinking"} mood={assistantMood} />
         <span className="hidden sm:inline">考试学习助手</span>
@@ -350,31 +355,28 @@ function AssistantPanel(): ReactElement {
         <section
           role="dialog"
           aria-label="考试学习AI助手"
-          className="assistant-panel absolute right-0 bottom-20 flex w-[min(56rem,calc(100vw-1.5rem))] flex-col gap-4 overflow-hidden rounded-2xl border bg-card p-5 shadow-xl"
+          className="assistant-panel assistant-dialog absolute right-0 bottom-20 flex flex-col overflow-hidden rounded-[20px] border bg-card shadow-xl"
         >
-          <div className="flex shrink-0 items-center justify-between gap-3 border-b pb-3">
-            <div className="flex items-center gap-2">
+          <div className="assistant-head flex shrink-0 items-center justify-between gap-3 border-b">
+            <div className="flex items-center gap-3">
               <AssistantMascot
                 size={56}
+                panel
                 thinking={busy && assistantMood === "thinking"}
                 mood={assistantMood}
               />
               <div>
-                <h2 className="text-base font-semibold">考试学习AI助手</h2>
-                <p className="text-xs text-muted-foreground">
+                <h2 className="assistant-head-title">考试学习AI助手</h2>
+                <p className="assistant-head-sub">
                   {busy ? "正在认真思考…" : error ? "暂时没有回答，可以重试" : "陪你安排每一步备考"}
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              className="rounded-lg px-3 text-sm text-muted-foreground"
-              onClick={close}
-            >
+            <button type="button" className="assistant-close" onClick={close}>
               关闭
             </button>
           </div>
-          <div className="grid min-h-0 flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_14rem]">
+          <div className="assistant-body grid min-h-0 flex-1 gap-4 xl:grid-cols-[minmax(0,1fr)_224px]">
             <div className="flex min-h-0 flex-col gap-3">
               <div
                 ref={scrollArea}
@@ -395,7 +397,7 @@ function AssistantPanel(): ReactElement {
                     助手暂不可用，你仍可浏览考试与资料。
                   </p>
                 )}
-                <details className="text-sm">
+                <details className="assistant-fold">
                   <summary>历史会话</summary>
                   <label>
                     私有会话
@@ -467,7 +469,11 @@ function AssistantPanel(): ReactElement {
                 </details>
                 <div className="space-y-4" aria-live="polite">
                   {state?.messages.map((message, index) => (
-                    <article key={index} className="rounded border p-3 text-sm">
+                    <article
+                      key={index}
+                      data-role={message.role === "user" ? "user" : "assistant"}
+                      className="assistant-message"
+                    >
                       <strong>
                         {message.payload.cardEvent
                           ? "卡片操作"
@@ -622,7 +628,7 @@ function AssistantPanel(): ReactElement {
                     重试回答
                   </button>
                 )}
-                <div className="flex flex-wrap gap-2" aria-label="快捷提问">
+                <div className="assistant-suggestions" aria-label="快捷提问">
                   {(goal
                     ? ["安排本周复习", "听力怎么提分", "查报名截止时间", "报名材料怎么准备"]
                     : ["查询近期考试", "安排本周复习", "学习资料在哪里", "准备报名材料"]
@@ -644,7 +650,7 @@ function AssistantPanel(): ReactElement {
                     </button>
                   ))}
                 </div>
-                <details>
+                <details className="assistant-fold">
                   <summary>回答设置</summary>
                   <div className="mt-3 space-y-3">
                     <label className="flex items-start gap-2 text-sm">
@@ -735,7 +741,7 @@ function AssistantPanel(): ReactElement {
                       editRevision.current++;
                       setQuestion(event.target.value);
                     }}
-                    className="mt-2 h-20 min-h-16 w-full resize-none rounded-xl border p-3 text-sm"
+                    className="assistant-input mt-2 w-full resize-none rounded-[10px] border p-3 text-sm"
                     placeholder="例如：本考期的报名条件是什么？"
                   />
                 </label>
@@ -744,8 +750,9 @@ function AssistantPanel(): ReactElement {
                     disabled={
                       busy || historyLoading || !state || !state.policy.enabled || !question.trim()
                     }
-                    className="button-primary"
+                    className="assistant-send button-primary inline-flex items-center gap-2"
                   >
+                    <SendHorizontal size={18} strokeWidth={1.8} aria-hidden="true" />
                     {busy ? "正在回答…" : "发送"}
                   </button>
                   {busy && (
@@ -814,26 +821,30 @@ function AgentStepRow({
   step: AgentStep;
   running?: boolean;
 }): ReactElement {
+  const isSkipped = !running && !step.failed && /跳过/u.test(step.summary);
   return (
-    <li className="flex min-w-0 items-start gap-2 rounded-lg border bg-background p-2.5">
-      <span
-        aria-hidden="true"
-        className={
-          "mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold " +
-          (running
-            ? "bg-violet-100 text-violet-800 motion-safe:animate-pulse motion-reduce:animate-none"
-            : step.failed
-              ? "bg-red-100 text-red-800"
-              : "bg-emerald-100 text-emerald-800")
-        }
-      >
-        {running ? "…" : step.failed ? "!" : "✓"}
+    <li
+      data-step-state={
+        running ? "running" : step.failed ? "failed" : isSkipped ? "skipped" : "done"
+      }
+      className="assistant-step flex min-w-0 items-start gap-2"
+    >
+      <span aria-hidden="true" className="assistant-step-node">
+        {running ? (
+          <LoaderCircle size={18} strokeWidth={1.8} className="motion-safe:animate-spin" />
+        ) : step.failed ? (
+          <CircleAlert size={18} strokeWidth={1.8} />
+        ) : isSkipped ? (
+          <Minus size={18} strokeWidth={1.8} />
+        ) : (
+          <CircleCheck size={18} strokeWidth={1.8} />
+        )}
       </span>
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <strong>{step.label}</strong>
           <span className="text-xs text-muted-foreground">
-            {running ? "进行中" : step.failed ? "未完成" : "已完成"}
+            {running ? "进行中" : step.failed ? "未完成" : isSkipped ? "已跳过" : "已完成"}
           </span>
         </div>
         {step.parameterSummary && (

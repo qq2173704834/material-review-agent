@@ -7,6 +7,7 @@ import { normalizeSearchFilters } from "@/lib/search-filters";
 import { SearchFilters, type SearchField } from "@/components/search-filters";
 import { ExamDirectory } from "@/components/exam-directory";
 import { ExamStatus, RegistrationDeadline } from "@/components/registration-deadline";
+import { ExamCategoryIcon } from "@/components/exams/exam-category-icon";
 import { requestTime } from "@/lib/server/request-time";
 import { matchesExamSearch } from "@/lib/exam-discovery";
 import { matchesExamDimensions } from "@/lib/exam-dimensions";
@@ -16,6 +17,7 @@ import provincialSources from "@/domain/provincial-exam-sources.json";
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { AppShell } from "@/components/app-shell";
+import { ArrowUpRight, ChevronRight, Compass } from "lucide-react";
 import {
   CATEGORY_LABELS,
   EXAM_CATEGORIES,
@@ -23,7 +25,13 @@ import {
   EXAM_REGIONS,
   EXAM_STAGES,
 } from "@/domain/exam-catalog";
-import { listNotices, matchesExamCategory, sources } from "@/lib/server/exam-store";
+import {
+  listNotices,
+  matchesExamCategory,
+  sources,
+  type ExamSource,
+} from "@/lib/server/exam-store";
+import styles from "@/components/exams/exam-center.module.css";
 export const dynamic = "force-dynamic";
 export default async function Page({
   searchParams,
@@ -108,11 +116,35 @@ export default async function Page({
     if (values.length || filters[name]) extra.push({ name, label, options: options(values) });
   }
   const returnTo = encodeURIComponent(pageUrl(page));
+  const officialSources = sourceList.filter(
+    (source) =>
+      !provincialSources.some(
+        (item) => item.referenceUrl.replace(/\/$/, "") === source.url.replace(/\/$/, ""),
+      ) &&
+      (!filters.region || source.region === filters.region) &&
+      (!filters.category || source.category === filters.category),
+  );
+  const groupedSources = new Map<string, ExamSource[]>();
+  for (const source of officialSources) {
+    const group =
+      (source.category && CATEGORY_LABELS[source.category]) || source.region || "其他入口";
+    const bucket = groupedSources.get(group) ?? [];
+    bucket.push(source);
+    groupedSources.set(group, bucket);
+  }
   return (
     <AppShell activePage="exams">
-      <div className="space-y-7">
-        <header className="page-heading">
-          <h1 className="text-3xl font-semibold">考试中心</h1>
+      <div className={styles.page}>
+        <header className={styles.pageHeader}>
+          <div className={styles.titleGroup}>
+            <span className={styles.titleMark} aria-hidden="true">
+              <Compass size={24} strokeWidth={1.8} />
+            </span>
+            <h1 className={styles.title}>考试中心</h1>
+          </div>
+          <p role="status" className={styles.resultCount}>
+            找到{results.length}条公告 · 第{page}页
+          </p>
         </header>
         {account && <BrowsePosition identity={account.id} />}
         <SearchFilters
@@ -122,9 +154,6 @@ export default async function Page({
           extra={extra}
           submit="查找考试"
         />
-        <p role="status">
-          找到{results.length}条公告 · 第{page}页
-        </p>
         {!results.length && (
           <WhaleEmptyState message={all.length ? "没有匹配的考试公告" : "考试公告正在整理中"}>
             <Link href={all.length ? "/exams" : "#exam-directory"} className="button-primary">
@@ -132,104 +161,126 @@ export default async function Page({
             </Link>
           </WhaleEmptyState>
         )}
-        <div className="grid gap-4">
+        <div className={styles.noticeList}>
           {results.slice((page - 1) * 20, page * 20).map((item) => (
-            <article key={item.id} className="surface space-y-2">
-              <p className="text-xs text-primary">
-                {CATEGORY_LABELS[item.content.category]} · {item.content.region} ·{" "}
-                {item.content.edition} · {item.content.stage}
-              </p>
-              <h2 className="text-lg font-semibold">
-                <Link className="hover:underline" href={`/exams/${item.id}?returnTo=${returnTo}`}>
-                  {item.content.title}
-                </Link>
-              </h2>
-              <ExamStatus
-                title={item.content.title}
-                disposition={item.content.disposition}
-                timeline={examTimeline(item.content)}
-                stage={item.content.stage}
-                initialNow={now}
-              />
-              <RegistrationDeadline
-                disposition={item.content.disposition}
-                timeline={examTimeline(item.content)}
-                stage={item.content.stage}
-                initialNow={now}
-              />
-              <p className="text-xs text-muted-foreground">
-                发布：{item.content.publishedAt || "日期未收录"} · {item.source_name}
-              </p>
+            <article key={item.id} className={styles.noticeRow}>
+              <div className={styles.noticeDate}>
+                <ExamCategoryIcon category={item.content.category} size={36} />
+                <span>
+                  <span className={styles.noticeDateLabel}>发布</span>
+                  <span className={styles.noticeDateValue}>
+                    {item.content.publishedAt || "日期未收录"}
+                  </span>
+                </span>
+              </div>
+              <div className={styles.noticeMain}>
+                <p className={styles.noticeMeta}>
+                  {CATEGORY_LABELS[item.content.category]} · {item.content.region} ·{" "}
+                  {item.content.edition} · {item.content.stage}
+                </p>
+                <h2 className={styles.noticeTitle}>
+                  <Link href={`/exams/${item.id}?returnTo=${returnTo}`}>{item.content.title}</Link>
+                </h2>
+                <p className={styles.noticeSource}>{item.source_name}</p>
+              </div>
+              <div className={styles.noticeAside}>
+                <div className={styles.noticeState}>
+                  <ExamStatus
+                    title={item.content.title}
+                    disposition={item.content.disposition}
+                    timeline={examTimeline(item.content)}
+                    stage={item.content.stage}
+                    initialNow={now}
+                  />
+                </div>
+                <div className={styles.noticeDeadline}>
+                  <RegistrationDeadline
+                    disposition={item.content.disposition}
+                    timeline={examTimeline(item.content)}
+                    stage={item.content.stage}
+                    initialNow={now}
+                  />
+                </div>
+                <ChevronRight size={18} className={styles.noticeChevron} aria-hidden="true" />
+              </div>
             </article>
           ))}
         </div>
-        <nav aria-label="公告分页" className="flex gap-5">
+        <nav aria-label="公告分页" className={styles.pagination}>
           {page > 1 && <Link href={pageUrl(page - 1)}>上一页</Link>}
           <span>第{page}页</span>
           {page * 20 < results.length && <Link href={pageUrl(page + 1)}>下一页</Link>}
         </nav>
-        <ExamDirectory
-          query={filters.q}
-          group={filters.group}
-          category={filters.category}
-          region={filters.region}
-          sourceList={sourceList}
-          notices={all}
-        />
-        <details className="surface">
-          <summary className="goal-summary font-medium">各省考试院</summary>
-          <ul className="grid gap-3 sm:grid-cols-2 mt-4">
-            {provincialSources
-              .filter(
-                (source) =>
-                  !filters.region || filters.region === "全国" || source.region === filters.region,
-              )
-              .map((source) => (
-                <li className="rounded-xl border p-4" key={source.region}>
-                  <h3 className="font-medium">
-                    {source.region} · {source.name}
-                  </h3>
-                  <a
-                    className="button-secondary mt-3"
-                    href={source.referenceUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    进入官网 ↗
-                  </a>
-                </li>
-              ))}
-          </ul>
-        </details>
-        <section className="space-y-3">
-          <h2 className="text-xl font-semibold">官方入口</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            {sourceList
-              .filter(
-                (source) =>
-                  !provincialSources.some(
-                    (item) =>
-                      item.referenceUrl.replace(/\/$/, "") === source.url.replace(/\/$/, ""),
-                  ) &&
-                  (!filters.region || source.region === filters.region) &&
-                  (!filters.category || source.category === filters.category),
-              )
-              .map((source) => (
-                <article key={source.id} className="surface">
-                  <h3 className="font-medium">{source.name}</h3>
-                  <p className="text-sm text-muted-foreground mt-2">{source.region}</p>
-                  <a
-                    href={source.url}
-                    className="button-secondary mt-3"
-                    target="_blank"
-                    rel="noreferrer"
-                  >
-                    进入官网 ↗
-                  </a>
-                </article>
-              ))}
-          </div>
-        </section>
+        <div className={styles.sections}>
+          <ExamDirectory
+            query={filters.q}
+            group={filters.group}
+            category={filters.category}
+            region={filters.region}
+            sourceList={sourceList}
+            notices={all}
+          />
+          <details className={styles.compactSection}>
+            <summary className={styles.compactSummary}>各省考试院</summary>
+            <ul className={styles.portalList}>
+              {provincialSources
+                .filter(
+                  (source) =>
+                    !filters.region ||
+                    filters.region === "全国" ||
+                    source.region === filters.region,
+                )
+                .map((source) => (
+                  <li key={source.region}>
+                    <a
+                      className={styles.portalRow}
+                      href={source.referenceUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      <span className={styles.portalName}>
+                        {source.region} · {source.name}
+                      </span>
+                      <ArrowUpRight size={18} aria-hidden="true" />
+                    </a>
+                  </li>
+                ))}
+            </ul>
+          </details>
+          <section className={styles.compactSection} aria-label="官方入口">
+            <h2 className={styles.sectionHeading}>官方入口</h2>
+            {[...groupedSources.entries()].map(([group, entries]) => (
+              <details
+                key={group}
+                className={styles.portalGroup}
+                open={!!filters.category || groupedSources.size === 1}
+              >
+                <summary className={styles.portalGroupSummary}>
+                  <span>{group}</span>
+                  <span>{entries.length} 个入口</span>
+                </summary>
+                <ul className={styles.portalList}>
+                  {entries.map((source) => (
+                    <li key={source.id}>
+                      <a
+                        className={styles.portalRow}
+                        href={source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <span className={styles.portalName}>
+                          {source.name}
+                          <span className={styles.portalRegion}>{source.region}</span>
+                        </span>
+                        <ArrowUpRight size={18} aria-hidden="true" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            ))}
+          </section>
+        </div>
       </div>
     </AppShell>
   );

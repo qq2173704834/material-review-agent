@@ -1,0 +1,171 @@
+/* D11: paper stack file queue with interruptible reading scan line. */
+.queue:not(#\#):not(#\#) {
+  margin: 16px 0;
+  color: var(--foreground);
+}
+
+.queue .queueHead:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.queue .stack:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: flex-start;
+  height: 38px;
+  flex-shrink: 0;
+}
+
+.queue .stack > i:not(#\#):not(#\#) {
+  position: relative;
+  display: block;
+  width: 28px;
+  height: 34px;
+  margin-left: -22px;
+  border: 1px solid #e7e2fa;
+  border-radius: 2px;
+  background: #fff;
+}
+
+.queue .stack > i:first-child:not(#\#):not(#\#) {
+  margin-left: 0;
+}
+
+.queue .stack > i:nth-child(2):not(#\#):not(#\#) {
+  transform: translate(3px, 3px);
+}
+
+.queue .stack > i:nth-child(3):not(#\#):not(#\#) {
+  transform: translate(6px, 6px);
+}
+
+.queue .summary:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.queue .cancelButton:not(#\#):not(#\#) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 13px;
+}
+
+.queue .list:not(#\#):not(#\#) {
+  margin-top: 12px;
+  border-top: 1px solid #e7e2fa;
+  border-bottom: 1px solid #e7e2fa;
+}
+
+.queue .item:not(#\#):not(#\#) {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 0;
+  animation: paper-enter 160ms ease-out both;
+}
+
+.queue .paper:not(#\#):not(#\#) {
+  position: relative;
+  width: 28px;
+  height: 34px;
+  flex: 0 0 28px;
+  border: 1px solid #e7e2fa;
+  border-radius: 2px;
+  background: #fff;
+  overflow: hidden;
+}
+
+.queue .paper:not(#\#):not(#\#)::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 6px;
+  height: 6px;
+  background: linear-gradient(225deg, #f7f5ff 0 48%, #e7e2fa 48% 56%, #fff 56%);
+}
+
+.queue .paper.scanning:not(#\#):not(#\#)::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  top: 3px;
+  height: 2px;
+  background: #6d4fd8;
+  animation: paper-scan 1.3s linear infinite;
+}
+
+.queue .itemBody:not(#\#):not(#\#) {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.queue .fileName:not(#\#):not(#\#) {
+  font-weight: 600;
+  color: #1f1b3a;
+  overflow-wrap: anywhere;
+}
+
+.queue .itemMessage:not(#\#):not(#\#) {
+  margin-top: 2px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+.queue .itemActions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-top: 4px;
+}
+
+.queue .itemActions button:not(#\#):not(#\#) {
+  min-height: 44px;
+  font-size: 13px;
+  color: #4b32a8;
+  text-decoration: underline;
+}
+
+.queue .itemActions button:last-child:not(#\#):not(#\#) {
+  color: #5e5878;
+}
+
+@keyframes paper-enter {
+  from {
+    opacity: 0;
+    transform: translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes paper-scan {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(26px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .queue .item:not(#\#):not(#\#) {
+    animation: none;
+  }
+
+  .queue .paper.scanning:not(#\#):not(#\#)::before {
+    animation: none;
+  }
+}

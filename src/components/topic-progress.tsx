@@ -25,12 +25,14 @@ export function TopicProgressList({
   topics,
   mistakes = [],
   goalId,
+  defaultView = "list",
 }: {
   topics: TopicProgress[];
   mistakes?: PracticeMistake[];
   goalId?: string;
+  defaultView?: "list" | "map";
 }): ReactElement | null {
-  const [view, setView] = useState<"list" | "map">("list");
+  const [view, setView] = useState<"list" | "map">(defaultView);
   const [selected, setSelected] = useState("");
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
@@ -45,13 +47,17 @@ export function TopicProgressList({
   if (!topics.length) return null;
 
   return (
-    <section className="surface space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <section className="surface prep-topic-panel space-y-4">
+      <div className="prep-topic-head flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold">知识点表现</h2>
           <p className="mt-1 text-sm text-muted-foreground">查看近期练习中的优势和薄弱项</p>
         </div>
-        <div className="flex rounded-full bg-muted p-1" role="group" aria-label="知识点展示方式">
+        <div
+          className="prep-view-switch flex rounded-full bg-muted p-1"
+          role="group"
+          aria-label="知识点展示方式"
+        >
           <button
             type="button"
             className={"min-h-11 rounded-full px-3 text-sm " + (view === "list" ? "bg-white" : "")}
@@ -71,13 +77,34 @@ export function TopicProgressList({
         </div>
       </div>
       {view === "map" && visibleTopics.length > 0 && (
-        <div className="overflow-hidden rounded-3xl bg-[#102d4b]">
-          <KnowledgeStarMap
-            topics={visibleTopics}
-            selectedTopic={active?.topic ?? ""}
-            onSelect={setSelected}
-            onFallback={() => setView("list")}
-          />
+        <div className="prep-star-panel overflow-hidden rounded-3xl bg-[#102d4b]">
+          <div className="prep-star-panel-head">
+            <p>知识点星图</p>
+            <span>点按星体查看掌握情况；也可切回列表或使用下方列表选择</span>
+          </div>
+          <div className="prep-star-stage">
+            <span className="prep-star-deco" aria-hidden="true" />
+            <KnowledgeStarMap
+              topics={visibleTopics}
+              selectedTopic={active?.topic ?? ""}
+              onSelect={setSelected}
+              onFallback={() => setView("list")}
+            />
+          </div>
+          <div className="prep-star-legend" aria-hidden="true">
+            <span>
+              <i style={{ backgroundColor: "#9baec2" }} /> 记录较少
+            </span>
+            <span>
+              <i style={{ backgroundColor: "#fb7185" }} /> 优先练习
+            </span>
+            <span>
+              <i style={{ backgroundColor: "#f8bb62" }} /> 继续巩固
+            </span>
+            <span>
+              <i style={{ backgroundColor: "#56d3ae" }} /> 掌握较好
+            </span>
+          </div>
         </div>
       )}
       <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_17rem]">

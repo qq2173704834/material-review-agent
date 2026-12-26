@@ -1,0 +1,145 @@
+/* NAT-10: task header and connected stage rail. */
+.workspace:not(#\#):not(#\#) {
+  color: var(--foreground);
+}
+
+.workspace .headerCard:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.workspace .headerRow:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.workspace .headerTitle:not(#\#):not(#\#) {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.workspace .primaryAction:not(#\#):not(#\#) {
+  min-height: 48px;
+  border-radius: 10px;
+  padding: 0 22px;
+  background: #6d4fd8;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.workspace .primaryAction:hover:not(:disabled):not(#\#):not(#\#) {
+  background: #4b32a8;
+}
+
+.workspace .stageNav:not(#\#):not(#\#) {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0;
+  border-radius: 12px;
+  background: transparent;
+  padding: 0;
+}
+
+.workspace .stageNav:not(#\#):not(#\#)::before {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 27px;
+  height: 1px;
+  background: #e7e2fa;
+  pointer-events: none;
+}
+
+.workspace .stageButton:not(#\#):not(#\#) {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 180px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #f7f5ff;
+  color: #5e5878;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.workspace .stageButton:hover:not(#\#):not(#\#) {
+  background: #eee9ff;
+}
+
+.workspace .stageButton[aria-current="step"]:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  background: #fff;
+  color: #4b32a8;
+  font-weight: 700;
+  box-shadow: 0 0 0 2px #eee9ff;
+}
+
+.workspace .stageCheck:not(#\#):not(#\#) {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: #e0f5f1;
+  color: #0b6e61;
+}
+
+.workspace .stageCheck svg:not(#\#):not(#\#) {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+.workspace .pane:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+}
+
+.workspace .modalPane:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+  box-shadow: 0 12px 40px #33226026;
+}
+
+@media (max-width: 639px) {
+  .workspace .headerCard:not(#\#):not(#\#),
+  .workspace .pane:not(#\#):not(#\#),
+  .workspace .modalPane:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .workspace .headerTitle:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .workspace .primaryAction:not(#\#):not(#\#) {
+    width: 100%;
+  }
+
+  .workspace .stageNav:not(#\#):not(#\#)::before {
+    display: none;
+  }
+}

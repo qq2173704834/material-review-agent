@@ -2,6 +2,8 @@
 
 import { MaterialConsistencyResults } from "@/components/material-consistency-results";
 import { displayDateTime } from "@/lib/display-date";
+import { Ban, CircleCheck, CircleQuestionMark, CircleX, Minus } from "lucide-react";
+import styles from "./review-execution.module.css";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTaskWorkflow } from "@/components/task-workspace";
@@ -48,13 +50,13 @@ const verdictLabels: Record<ReviewVerdict, string> = {
   not_applicable: "不适用",
 };
 
-const verdictStyles: Record<ReviewVerdict, string> = {
-  passed: "text-emerald-800",
-  failed: "text-red-800",
-  needs_confirmation: "text-amber-800",
-  unable_to_check: "text-gray-700",
-  not_applicable: "text-muted-foreground",
-};
+const verdictIcons = {
+  passed: CircleCheck,
+  failed: CircleX,
+  needs_confirmation: CircleQuestionMark,
+  unable_to_check: Ban,
+  not_applicable: Minus,
+} as const;
 
 const verdictOrder: ReviewVerdict[] = [
   "failed",
@@ -225,6 +227,31 @@ export function ReviewExecutionPanel({
     {} as Record<ReviewVerdict, number>,
   );
   const attentionCount = (currentExecution?.results ?? []).filter(needsAttention).length;
+  // D11: the first visible stamp pulses once per report load; filtering and paging never replay it.
+  const [pulseRuleId, setPulseRuleId] = useState("");
+  const pulsedExecutionId = useRef("");
+  if (currentExecution && pulsedExecutionId.current !== currentExecution.id && visibleResults[0]) {
+    pulsedExecutionId.current = currentExecution.id;
+    setPulseRuleId(visibleResults[0].ruleId);
+  }
+  // D11: cited quote blocks light up for 700ms when an evidence section is opened.
+  const [highlightRuleId, setHighlightRuleId] = useState("");
+  const highlightTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    },
+    [],
+  );
+  function flashEvidence(ruleId: string, isOpen: boolean): void {
+    if (highlightTimer.current) clearTimeout(highlightTimer.current);
+    if (!isOpen) {
+      setHighlightRuleId("");
+      return;
+    }
+    setHighlightRuleId(ruleId);
+    highlightTimer.current = setTimeout(() => setHighlightRuleId(""), 700);
+  }
 
   function upsertExecution(execution: ReviewExecution): void {
     setExecutions((current) => {
@@ -589,768 +616,796 @@ export function ReviewExecutionPanel({
     <section
       id="stage-review"
       aria-labelledby="execution-heading"
-      className="min-w-0 rounded-2xl border border-border bg-card p-4 sm:p-6"
+      className={`${styles.proofSheet} min-w-0`}
     >
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h2 id="execution-heading" className="text-sm font-semibold">
-            {workflow?.view === "results" ? "自查结果" : "检查进度"}
-          </h2>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {isRunning ? (
+      <div className={styles.panel}>
+        <div className={styles.reportHead}>
+          <div>
+            <h2 id="execution-heading" className={styles.sectionTitle}>
+              {workflow?.view === "results" ? "自查结果" : "检查进度"}
+            </h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {isRunning ? (
+              <button
+                type="button"
+                onClick={cancelChecks}
+                className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+              >
+                取消检查
+              </button>
+            ) : null}
             <button
               type="button"
-              onClick={cancelChecks}
-              className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted"
+              hidden={Boolean(workflow)}
+              onClick={() => void runChecks()}
+              disabled={!hasCurrentRuleSet || isRunning}
+              className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-50"
             >
-              取消检查
+              {isRunning
+                ? "正在检查…"
+                : currentExecution?.validity === "needs_recheck"
+                  ? "重新检查"
+                  : "运行检查"}
             </button>
-          ) : null}
-          <button
-            type="button"
-            hidden={Boolean(workflow)}
-            onClick={() => void runChecks()}
-            disabled={!hasCurrentRuleSet || isRunning}
-            className="inline-flex h-9 items-center justify-center rounded-md border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-50"
-          >
-            {isRunning
-              ? "正在检查…"
-              : currentExecution?.validity === "needs_recheck"
-                ? "重新检查"
-                : "运行检查"}
-          </button>
-          {executions.length ? (
-            <details>
-              <summary className="min-h-11 cursor-pointer py-3 text-xs text-primary">
-                更多检查选项
-              </summary>
-              <button
-                type="button"
-                onClick={() => void runChecks(true)}
-                disabled={!hasCurrentRuleSet || isRunning}
-                className="min-h-11 rounded border border-border px-3 text-xs disabled:opacity-40"
-              >
-                全量复检
-              </button>
-            </details>
-          ) : null}
+            {executions.length ? (
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 text-xs text-primary">
+                  更多检查选项
+                </summary>
+                <button
+                  type="button"
+                  onClick={() => void runChecks(true)}
+                  disabled={!hasCurrentRuleSet || isRunning}
+                  className="min-h-11 rounded border border-border px-3 text-xs disabled:opacity-40"
+                >
+                  全量复检
+                </button>
+              </details>
+            ) : null}
+          </div>
         </div>
-      </div>
-      {recheckPlan.length ? (
-        <details className="mt-4 text-xs">
-          <summary className="cursor-pointer">
-            本次需要重新检查的内容：{recheckPlan.filter((item) => item.action === "check").length}{" "}
-            项需检查，
-            {recheckPlan.filter((item) => item.action === "reuse").length} 项可复用
-          </summary>
-          <ul className="mt-2 space-y-1">
-            {recheckPlan.map((item) => (
-              <li key={item.ruleId}>
-                {item.ruleCode} · {item.action === "check" ? "重新检查" : "复用"} · {item.reason}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ) : null}
-      {!hasCurrentRuleSet ? (
-        <p className="mt-4 text-sm text-muted-foreground">
-          点击任务头部的主按钮，系统会按需整理审查要求并开始检查。
-        </p>
-      ) : null}
-      {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-700">
-          {error}
-        </p>
-      ) : null}
-      {workflow?.view === "review" && currentExecution && (
-        <section
-          aria-label="本次审查进度"
-          className="mt-5 space-y-4 rounded-lg border bg-muted/30 p-4"
-        >
-          <p role="status" className="text-sm font-medium">
-            {currentExecution.status === "running"
-              ? `${reviewStage ? reviewStage + " · " : ""}已完成 ${progress?.completed ?? currentExecution.results.length} / ${progress?.total || currentExecution.results.length + currentExecution.unexecutedCount} 项${activeRuleCode ? ` · 正在核查 ${activeRuleCode}` : ""}`
-              : currentExecution.status === "cancelled"
-                ? `已取消，${currentExecution.unexecutedCount} 项未执行`
-                : currentExecution.status === "failed"
-                  ? `检查中断，${currentExecution.unexecutedCount} 项未执行`
-                  : currentExecution.validity === "needs_recheck"
-                    ? "材料已更新，请点击上方“重新检查”。下方为上次检查记录。"
-                    : "上次检查已完成；点击上方“重新检查”可再次检查当前材料。"}
+        {recheckPlan.length ? (
+          <details className="mt-4 text-xs">
+            <summary className="cursor-pointer">
+              本次需要重新检查的内容：{recheckPlan.filter((item) => item.action === "check").length}{" "}
+              项需检查，
+              {recheckPlan.filter((item) => item.action === "reuse").length} 项可复用
+            </summary>
+            <ul className="mt-2 space-y-1">
+              {recheckPlan.map((item) => (
+                <li key={item.ruleId}>
+                  {item.ruleCode} · {item.action === "check" ? "重新检查" : "复用"} · {item.reason}
+                </li>
+              ))}
+            </ul>
+          </details>
+        ) : null}
+        {!hasCurrentRuleSet ? (
+          <p className="mt-4 text-sm text-muted-foreground">
+            点击任务头部的主按钮，系统会按需整理审查要求并开始检查。
           </p>
-          <p className="text-xs leading-6 text-muted-foreground">
-            已完成结果实时保存；取消后未执行项单独保留，不会当作通过。
+        ) : null}
+        {error ? (
+          <p role="alert" className="mt-4 text-sm text-red-700">
+            {error}
           </p>
-          <ol aria-label="最近记录的检查结果" className="space-y-2 text-xs leading-6">
-            {currentExecution.results.slice(-5).map((result) => (
-              <li key={result.ruleId}>
-                {result.ruleCode} · {verdictLabels[result.verdict]} · {result.requirement}
-              </li>
-            ))}
-          </ol>
-          <button
-            className="min-h-11 rounded-lg border bg-card px-4 text-sm text-primary"
-            onClick={() => workflow.navigate("results")}
+        ) : null}
+        {workflow?.view === "review" && currentExecution && (
+          <section
+            aria-label="本次审查进度"
+            className="mt-5 space-y-4 rounded-lg border bg-muted/30 p-4"
           >
-            查看已记录结果与证据
-          </button>
-        </section>
-      )}
-      {!currentExecution ? (
-        <p className="mt-5 text-sm text-muted-foreground">
-          尚无检查结果。准备好要求与材料后，点击上方主按钮开始。
-        </p>
-      ) : (
-        <div className="mt-5" hidden={workflow?.view === "review"}>
-          {executions.length > 1 ? (
-            <label className="mb-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-              检查记录 · 选择历史时仅查看当时版本
-              <select
-                aria-label="选择检查记录"
-                disabled={isRunning}
-                value={currentExecution.id}
-                onChange={(event) => setSelectedId(event.target.value)}
-                className="max-w-full rounded-md border border-border bg-background p-2"
+            <p role="status" className="text-sm font-medium">
+              {currentExecution.status === "running"
+                ? `${reviewStage ? reviewStage + " · " : ""}已完成 ${progress?.completed ?? currentExecution.results.length} / ${progress?.total || currentExecution.results.length + currentExecution.unexecutedCount} 项${activeRuleCode ? ` · 正在核查 ${activeRuleCode}` : ""}`
+                : currentExecution.status === "cancelled"
+                  ? `已取消，${currentExecution.unexecutedCount} 项未执行`
+                  : currentExecution.status === "failed"
+                    ? `检查中断，${currentExecution.unexecutedCount} 项未执行`
+                    : currentExecution.validity === "needs_recheck"
+                      ? "材料已更新，请点击上方“重新检查”。下方为上次检查记录。"
+                      : "上次检查已完成；点击上方“重新检查”可再次检查当前材料。"}
+            </p>
+            <p className="text-xs leading-6 text-muted-foreground">
+              已完成结果实时保存；取消后未执行项单独保留，不会当作通过。
+            </p>
+            <ol aria-label="最近记录的检查结果" className="space-y-2 text-xs leading-6">
+              {currentExecution.results.slice(-5).map((result) => (
+                <li key={result.ruleId}>
+                  {result.ruleCode} · {verdictLabels[result.verdict]} · {result.requirement}
+                </li>
+              ))}
+            </ol>
+            <button
+              className="min-h-11 rounded-lg border bg-card px-4 text-sm text-primary"
+              onClick={() => workflow.navigate("results")}
+            >
+              查看已记录结果与证据
+            </button>
+          </section>
+        )}
+        {!currentExecution ? (
+          <p className="mt-5 text-sm text-muted-foreground">
+            尚无检查结果。准备好要求与材料后，点击上方主按钮开始。
+          </p>
+        ) : (
+          <div className="mt-5" hidden={workflow?.view === "review"}>
+            {executions.length > 1 ? (
+              <label className="mb-4 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                检查记录 · 选择历史时仅查看当时版本
+                <select
+                  aria-label="选择检查记录"
+                  disabled={isRunning}
+                  value={currentExecution.id}
+                  onChange={(event) => setSelectedId(event.target.value)}
+                  className="max-w-full rounded-md border border-border bg-background p-2"
+                >
+                  {executions.map((execution) => (
+                    <option key={execution.id} value={execution.id}>
+                      {displayDateTime(execution.createdAt)} · {execution.results.length} 项 ·{" "}
+                      {execution.id !== executions[0]?.id ? "历史记录 · " : "最新记录 · "}
+                      {execution.validity === "needs_recheck" ? "待复检" : "当时数据版本"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {currentExecution.validity === "needs_recheck" ? (
+              <p
+                role="status"
+                className="mb-4 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900"
               >
-                {executions.map((execution) => (
-                  <option key={execution.id} value={execution.id}>
-                    {displayDateTime(execution.createdAt)} · {execution.results.length} 项 ·{" "}
-                    {execution.id !== executions[0]?.id ? "历史记录 · " : "最新记录 · "}
-                    {execution.validity === "needs_recheck" ? "待复检" : "当时数据版本"}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          {currentExecution.validity === "needs_recheck" ? (
-            <p
-              role="status"
-              className="mb-4 border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900"
-            >
-              待复检：{currentExecution.invalidationReasons?.join("；")}
-              。下方保留原始结论，请重新检查当前材料。
-            </p>
-          ) : null}
-          <MaterialConsistencyResults
-            checks={currentExecution.metadata?.materialConsistency || []}
-            task={taskForConfirmation}
-          />
-          <div className="mb-5 rounded-2xl bg-primary/5 p-5" aria-label="自查结论">
-            <h3 className="text-xl font-semibold">
-              {attentionCount} 项需要处理{" "}
-              <span className="text-sm font-normal text-muted-foreground">
-                · 共 {currentExecution.results.length} 项
-              </span>
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              {reviewSummary(currentExecution).description}
-            </p>
-            <div
-              className="review-verdict-bar mt-4"
-              role="img"
-              aria-label={verdictOrder
-                .map((verdict) => `${verdictLabels[verdict]} ${verdictCounts[verdict]} 项`)
-                .join("，")}
-            >
-              {verdictOrder.map((verdict) =>
-                verdictCounts[verdict] ? (
-                  <span
+                待复检：{currentExecution.invalidationReasons?.join("；")}
+                。下方保留原始结论，请重新检查当前材料。
+              </p>
+            ) : null}
+            <MaterialConsistencyResults
+              checks={currentExecution.metadata?.materialConsistency || []}
+              task={taskForConfirmation}
+            />
+            <div className={`${styles.summaryCard} mb-5`} aria-label="自查结论">
+              <h3 className={styles.headline}>
+                {attentionCount} 项需要处理{" "}
+                <span className={styles.headlineTotal}>
+                  · 共 {currentExecution.results.length} 项
+                </span>
+              </h3>
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                {reviewSummary(currentExecution).description}
+              </p>
+              {currentExecution.results.length ? (
+                <div
+                  className={`review-verdict-bar ${styles.verdictBar} mt-4`}
+                  role="img"
+                  aria-label={verdictOrder
+                    .map((verdict) => `${verdictLabels[verdict]} ${verdictCounts[verdict]} 项`)
+                    .join("，")}
+                >
+                  {verdictOrder.map((verdict) =>
+                    verdictCounts[verdict] ? (
+                      <span
+                        key={verdict}
+                        className={`review-verdict-segment ${styles.verdictSegment} ${styles[`segment-${verdict}`]}`}
+                        style={{ flexGrow: verdictCounts[verdict] }}
+                      />
+                    ) : null,
+                  )}
+                </div>
+              ) : null}
+              <div className={styles.filterBar} aria-label="按判定筛选">
+                <button
+                  type="button"
+                  aria-pressed={verdictFilter === "all"}
+                  className={`review-verdict-filter ${styles.filterButton}`}
+                  onClick={() => updateView({ verdict: "all" })}
+                >
+                  全部 {currentExecution.results.length}
+                </button>
+                {verdictOrder.map((verdict) => (
+                  <button
                     key={verdict}
-                    className={`review-verdict-segment review-verdict-${verdict}`}
-                    style={{ flexGrow: verdictCounts[verdict] }}
-                  />
-                ) : null,
+                    type="button"
+                    aria-pressed={verdictFilter === verdict}
+                    className={`review-verdict-filter ${styles.filterButton}`}
+                    onClick={() =>
+                      updateView({ verdict: verdictFilter === verdict ? "all" : verdict })
+                    }
+                  >
+                    {verdictLabels[verdict]} {verdictCounts[verdict]}
+                  </button>
+                ))}
+              </div>
+              {currentExecution.metadata?.mode === "mock" && (
+                <p className="mt-2 text-xs">演示模式</p>
               )}
             </div>
-            <div className="mt-3 flex flex-wrap gap-2" aria-label="按判定筛选">
-              <button
-                type="button"
-                aria-pressed={verdictFilter === "all"}
-                className="review-verdict-filter"
-                onClick={() => updateView({ verdict: "all" })}
-              >
-                全部 {currentExecution.results.length}
-              </button>
-              {verdictOrder.map((verdict) => (
-                <button
-                  key={verdict}
-                  type="button"
-                  aria-pressed={verdictFilter === verdict}
-                  className="review-verdict-filter"
-                  onClick={() =>
-                    updateView({ verdict: verdictFilter === verdict ? "all" : verdict })
-                  }
-                >
-                  {verdictLabels[verdict]} {verdictCounts[verdict]}
-                </button>
-              ))}
+            <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
+              {currentExecution.status !== "running" ? (
+                <div id="stage-report" className="flex flex-wrap gap-x-4 gap-y-2">
+                  <ReportDownload
+                    href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}`}
+                    label="导出 Markdown 报告"
+                    fileName="材料预审报告.md"
+                  />
+                  <a
+                    href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}&format=html`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+                  >
+                    报告预览 / 打印 PDF
+                  </a>
+                  <ReportDownload
+                    href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}&type=remediation`}
+                    label="导出整改清单"
+                    fileName="整改清单.md"
+                  />
+                </div>
+              ) : null}
             </div>
-            {currentExecution.metadata?.mode === "mock" && <p className="mt-2 text-xs">演示模式</p>}
-          </div>
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-xs text-muted-foreground">
-            {currentExecution.status !== "running" ? (
-              <div id="stage-report" className="flex flex-wrap gap-x-4 gap-y-2">
-                <ReportDownload
-                  href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}`}
-                  label="导出 Markdown 报告"
-                  fileName="材料预审报告.md"
-                />
-                <a
-                  href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}&format=html`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4"
+            {comparison?.canCompare ? (
+              <p className="mt-4 rounded-md bg-muted/50 p-3 text-xs leading-6">
+                与上次同规则检查比较：已解决 {comparison.resolved.length} · 仍存在{" "}
+                {comparison.remaining.length} · 新增 {comparison.newIssues.length} · 变化待确认{" "}
+                {comparison.unconfirmed.length}。只有未通过变为通过才计为已解决。
+              </p>
+            ) : null}
+            <div className="mt-5 grid gap-3 sm:grid-cols-2">
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
+                  更多筛选
+                </summary>
+                <div className="grid gap-3">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    按要求强度筛选
+                    <select
+                      aria-label="按要求强度筛选"
+                      value={strengthFilter}
+                      onChange={(event) => setStrengthFilter(event.target.value)}
+                      className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
+                    >
+                      <option value="all">全部强度</option>
+                      <option value="required">必须</option>
+                      <option value="recommended">建议</option>
+                      <option value="optional">可选</option>
+                      <option value="unknown">待确认强度</option>
+                    </select>
+                  </label>
+                  <label className="text-xs font-medium text-muted-foreground">
+                    按材料筛选
+                    <select
+                      aria-label="按材料筛选"
+                      value={materialFilter}
+                      onChange={(event) => setMaterialFilter(event.target.value)}
+                      className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
+                    >
+                      <option value="all">全部材料</option>
+                      {materials.map((material) => (
+                        <option key={material.id} value={material.id}>
+                          {material.originalFileName} · v{material.version}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </details>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+              <p aria-live="polite">
+                当前显示 {visibleResults.length} 项，共 {currentExecution.results.length} 项检查结果
+              </p>
+              {verdictFilter !== "all" || strengthFilter !== "all" || materialFilter !== "all" ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateView({ verdict: "all", strength: "all", material: "all" });
+                  }}
+                  className="font-medium text-primary underline-offset-4 hover:underline"
                 >
-                  报告预览 / 打印 PDF
-                </a>
-                <ReportDownload
-                  href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}&type=remediation`}
-                  label="导出整改清单"
-                  fileName="整改清单.md"
-                />
-              </div>
+                  清除筛选
+                </button>
+              ) : null}
+            </div>
+            {viewStateNotice ? (
+              <p role="status" className="mt-2 text-xs text-amber-800">
+                {viewStateNotice}
+              </p>
             ) : null}
-          </div>
-          {comparison?.canCompare ? (
-            <p className="mt-4 rounded-md bg-muted/50 p-3 text-xs leading-6">
-              与上次同规则检查比较：已解决 {comparison.resolved.length} · 仍存在{" "}
-              {comparison.remaining.length} · 新增 {comparison.newIssues.length} · 变化待确认{" "}
-              {comparison.unconfirmed.length}。只有未通过变为通过才计为已解决。
-            </p>
-          ) : null}
-          <div className="mt-5 grid gap-3 sm:grid-cols-2">
-            <details>
-              <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
-                更多筛选
-              </summary>
-              <div className="grid gap-3">
-                <label className="text-xs font-medium text-muted-foreground">
-                  按要求强度筛选
-                  <select
-                    aria-label="按要求强度筛选"
-                    value={strengthFilter}
-                    onChange={(event) => setStrengthFilter(event.target.value)}
-                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
-                  >
-                    <option value="all">全部强度</option>
-                    <option value="required">必须</option>
-                    <option value="recommended">建议</option>
-                    <option value="optional">可选</option>
-                    <option value="unknown">待确认强度</option>
-                  </select>
-                </label>
-                <label className="text-xs font-medium text-muted-foreground">
-                  按材料筛选
-                  <select
-                    aria-label="按材料筛选"
-                    value={materialFilter}
-                    onChange={(event) => setMaterialFilter(event.target.value)}
-                    className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm text-foreground"
-                  >
-                    <option value="all">全部材料</option>
-                    {materials.map((material) => (
-                      <option key={material.id} value={material.id}>
-                        {material.originalFileName} · v{material.version}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-            </details>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
-            <p aria-live="polite">
-              当前显示 {visibleResults.length} 项，共 {currentExecution.results.length} 项检查结果
-            </p>
-            {verdictFilter !== "all" || strengthFilter !== "all" || materialFilter !== "all" ? (
-              <button
-                type="button"
-                onClick={() => {
-                  updateView({ verdict: "all", strength: "all", material: "all" });
-                }}
-                className="font-medium text-primary underline-offset-4 hover:underline"
-              >
-                清除筛选
-              </button>
-            ) : null}
-          </div>
-          {viewStateNotice ? (
-            <p role="status" className="mt-2 text-xs text-amber-800">
-              {viewStateNotice}
-            </p>
-          ) : null}
-          <details
-            className="py-3"
-            open={Boolean(selectedRuleId) || searchParams.get("workspace") === "1"}
-          >
-            <summary className="cursor-pointer text-xs text-primary">高级查看</summary>
-            <button
-              className="min-h-11 rounded border border-border px-3 text-xs"
-              onClick={() =>
-                updateView({ workspace: searchParams.get("workspace") === "1" ? "" : "1" })
-              }
+            <details
+              className="py-3"
+              open={Boolean(selectedRuleId) || searchParams.get("workspace") === "1"}
             >
-              {searchParams.get("workspace") === "1" ? "收起联动工作台" : "打开联动工作台"}
-            </button>
-            {(searchParams.get("workspace") === "1" || Boolean(workflow && selectedRuleId)) && (
-              <ReviewWorkbench
-                taskId={taskId}
-                executionId={currentExecution.id}
-                sourceVersion={currentExecution.sourceVersion}
-                results={visibleResults}
-                selectedRuleId={selectedRuleId}
-                onSelect={setSelectedRuleId}
-              />
-            )}
-          </details>
-          <ol className="mt-4 divide-y divide-border border-y border-border">
-            {visibleResults.map((result, index) => {
-              const source = sources.find(
-                (candidate) =>
-                  candidate.id === result.source.sourceId &&
-                  (result.source.sourceVersion === undefined ||
-                    candidate.version === result.source.sourceVersion),
-              );
-              const sourceSegmentId = source
-                ? getRequirementSourceSegmentId(
-                    source.id,
-                    source.version,
-                    result.source.paragraphIndex,
-                  )
-                : undefined;
-              const sourceLabel = `来源 · ${result.source.displayName ?? source?.displayName ?? "要求来源"} v${result.source.sourceVersion ?? currentExecution.sourceVersion} / 段落 ${result.source.paragraphIndex + 1}`;
+              <summary className="cursor-pointer text-xs text-primary">高级查看</summary>
+              <button
+                className="min-h-11 rounded border border-border px-3 text-xs"
+                onClick={() =>
+                  updateView({ workspace: searchParams.get("workspace") === "1" ? "" : "1" })
+                }
+              >
+                {searchParams.get("workspace") === "1" ? "收起联动工作台" : "打开联动工作台"}
+              </button>
+              {(searchParams.get("workspace") === "1" || Boolean(workflow && selectedRuleId)) && (
+                <ReviewWorkbench
+                  taskId={taskId}
+                  executionId={currentExecution.id}
+                  sourceVersion={currentExecution.sourceVersion}
+                  results={visibleResults}
+                  selectedRuleId={selectedRuleId}
+                  onSelect={setSelectedRuleId}
+                />
+              )}
+            </details>
+            <ol className="mt-4 divide-y divide-border border-y border-border">
+              {visibleResults.map((result, index) => {
+                const source = sources.find(
+                  (candidate) =>
+                    candidate.id === result.source.sourceId &&
+                    (result.source.sourceVersion === undefined ||
+                      candidate.version === result.source.sourceVersion),
+                );
+                const sourceSegmentId = source
+                  ? getRequirementSourceSegmentId(
+                      source.id,
+                      source.version,
+                      result.source.paragraphIndex,
+                    )
+                  : undefined;
+                const sourceLabel = `来源 · ${result.source.displayName ?? source?.displayName ?? "要求来源"} v${result.source.sourceVersion ?? currentExecution.sourceVersion} / 段落 ${result.source.paragraphIndex + 1}`;
 
-              return (
-                <li
-                  id={`execution-${currentExecution.id}-result-${result.ruleId}`}
-                  key={result.ruleId}
-                  className={`scroll-mt-6 py-4 ${selectedRuleId === result.ruleId ? "bg-muted/30" : ""}`}
-                >
-                  {(index === 0 || visibleResults[index - 1]?.verdict !== result.verdict) && (
-                    <p className="mb-3 text-xs font-semibold text-muted-foreground">
-                      {result.verdict === "failed"
-                        ? "需要修改 / 可改进项"
-                        : result.verdict === "passed"
-                          ? "已通过"
-                          : result.verdict === "not_applicable"
-                            ? "不适用"
-                            : "需要确认"}
-                    </p>
-                  )}
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <h3 className="text-sm font-medium">
-                      <button
-                        type="button"
-                        aria-pressed={selectedRuleId === result.ruleId}
-                        onClick={() => {
-                          setSelectedRuleId(result.ruleId);
-                        }}
-                        className="text-left underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                return (
+                  <li
+                    id={`execution-${currentExecution.id}-result-${result.ruleId}`}
+                    key={result.ruleId}
+                    className={`${styles.resultItem} scroll-mt-6 ${selectedRuleId === result.ruleId ? "bg-muted/30" : ""}`}
+                  >
+                    {(index === 0 || visibleResults[index - 1]?.verdict !== result.verdict) && (
+                      <p className="mb-3 text-xs font-semibold text-muted-foreground">
+                        {result.verdict === "failed"
+                          ? "需要修改 / 可改进项"
+                          : result.verdict === "passed"
+                            ? "已通过"
+                            : result.verdict === "not_applicable"
+                              ? "不适用"
+                              : "需要确认"}
+                      </p>
+                    )}
+                    <div className={styles.resultTitle}>
+                      <h3 className="text-sm font-medium">
+                        <button
+                          type="button"
+                          aria-pressed={selectedRuleId === result.ruleId}
+                          onClick={() => {
+                            setSelectedRuleId(result.ruleId);
+                          }}
+                          className="text-left underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+                        >
+                          {result.requirement}
+                        </button>
+                      </h3>
+                      <span
+                        className={`review-stamp review-stamp-${result.verdict} ${styles.stamp} ${styles[`stamp-${result.verdict}`]} ${pulseRuleId === result.ruleId ? styles.pulseStamp : ""}`}
                       >
-                        {result.requirement}
-                      </button>
-                    </h3>
-                    <span
-                      className={`review-stamp review-stamp-${result.verdict} ${verdictStyles[result.verdict]}`}
-                    >
-                      {verdictLabels[result.verdict]}
-                      {result.strength === "recommended"
-                        ? " · 建议项"
-                        : result.strength === "optional"
-                          ? " · 可选项"
-                          : ""}
-                    </span>
-                  </div>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{result.reason}</p>
-                  {workflow && needsAttention(result) && (
-                    <div
-                      className="mt-3 flex flex-wrap gap-2"
-                      aria-label={`${result.ruleCode} 问题处理`}
-                    >
-                      <button
-                        className="min-h-11 rounded-lg border px-3 text-xs text-primary"
-                        onClick={() =>
-                          workflow.openTool(
-                            "materials",
-                            result.evidence[0]
-                              ? `material-${result.evidence[0].materialId}`
-                              : "material-files",
-                          )
-                        }
+                        {(() => {
+                          const Icon = verdictIcons[result.verdict];
+                          return <Icon aria-hidden="true" />;
+                        })()}
+                        {verdictLabels[result.verdict]}
+                        {result.strength === "recommended"
+                          ? " · 建议项"
+                          : result.strength === "optional"
+                            ? " · 可选项"
+                            : ""}
+                      </span>
+                    </div>
+                    {result.verdict !== "needs_confirmation" &&
+                    result.verdict !== "unable_to_check" ? (
+                      <p className={`${styles.reason} mt-2`}>{result.reason}</p>
+                    ) : null}
+                    {workflow && needsAttention(result) && (
+                      <div
+                        className="mt-3 flex flex-wrap gap-2"
+                        aria-label={`${result.ruleCode} 问题处理`}
                       >
-                        修改材料
-                      </button>
-                      <details>
-                        <summary className="min-h-11 cursor-pointer py-3 text-xs text-primary">
-                          更多操作
-                        </summary>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            className="min-h-11 rounded-lg border px-3 text-xs text-primary"
-                            onClick={() => workflow.openTool("clarification")}
-                          >
-                            补充条件背景
-                          </button>
-                          <button
-                            className="min-h-11 rounded-lg border px-3 text-xs text-primary"
-                            onClick={() =>
-                              workflow.openTool("requirements", `rule-${result.ruleId}`)
-                            }
-                          >
-                            更换材料 / 选择依据
-                          </button>
-                          {currentExecution.validity === "needs_recheck" && (
+                        <button
+                          className="min-h-11 rounded-lg border px-3 text-xs text-primary"
+                          onClick={() =>
+                            workflow.openTool(
+                              "materials",
+                              result.evidence[0]
+                                ? `material-${result.evidence[0].materialId}`
+                                : "material-files",
+                            )
+                          }
+                        >
+                          修改材料
+                        </button>
+                        <details>
+                          <summary className="min-h-11 cursor-pointer py-3 text-xs text-primary">
+                            更多操作
+                          </summary>
+                          <div className="flex flex-wrap gap-2">
                             <button
                               className="min-h-11 rounded-lg border px-3 text-xs text-primary"
-                              onClick={() => void runChecks()}
+                              onClick={() => workflow.openTool("clarification")}
                             >
-                              复查受影响项
+                              补充条件背景
                             </button>
-                          )}
-                        </div>
-                      </details>
-                    </div>
-                  )}
-                  {result.recommendation ? (
-                    <p className="mt-2 text-xs leading-5 text-primary">
-                      建议：{result.recommendation}
-                    </p>
-                  ) : null}
-                  {result.coverage && !result.coverage.isComplete && (
-                    <p className="mt-2 text-xs text-amber-900">部分内容未能完整检查，请核对。</p>
-                  )}
-                  <details className="mt-3">
-                    <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
-                      查看依据
-                    </summary>
-                    <details className="mt-2">
-                      <summary className="cursor-pointer text-xs text-muted-foreground">
-                        检查详情
-                      </summary>
-                      <p className="mt-1 text-xs text-muted-foreground">编号：{result.ruleCode}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        检查方法：{result.method ? methodLabels[result.method] : "未记录"}
+                            <button
+                              className="min-h-11 rounded-lg border px-3 text-xs text-primary"
+                              onClick={() =>
+                                workflow.openTool("requirements", `rule-${result.ruleId}`)
+                              }
+                            >
+                              更换材料 / 选择依据
+                            </button>
+                            {currentExecution.validity === "needs_recheck" && (
+                              <button
+                                className="min-h-11 rounded-lg border px-3 text-xs text-primary"
+                                onClick={() => void runChecks()}
+                              >
+                                复查受影响项
+                              </button>
+                            )}
+                          </div>
+                        </details>
+                      </div>
+                    )}
+                    {result.recommendation ? (
+                      <p className="mt-2 text-xs leading-5 text-primary">
+                        建议：{result.recommendation}
                       </p>
-                      {result.reusedFrom ? (
-                        <p className="mt-1 text-xs text-primary">
-                          复用结果 · 原检查时间 {result.reusedFrom.checkedAt} · 原执行{" "}
-                          {result.reusedFrom.executionId.slice(0, 8)}；本轮未重复调用工具或模型。
-                        </p>
-                      ) : result.checkedAt ? (
+                    ) : null}
+                    {result.coverage && !result.coverage.isComplete && (
+                      <p className="mt-2 text-xs text-amber-900">部分内容未能完整检查，请核对。</p>
+                    )}
+                    <details
+                      className="mt-3"
+                      onToggle={(event) => flashEvidence(result.ruleId, event.currentTarget.open)}
+                    >
+                      <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
+                        查看依据
+                      </summary>
+                      <details className="mt-2">
+                        <summary className="cursor-pointer text-xs text-muted-foreground">
+                          检查详情
+                        </summary>
                         <p className="mt-1 text-xs text-muted-foreground">
-                          本轮检查 · {result.checkedAt}
+                          编号：{result.ruleCode}
                         </p>
-                      ) : null}
-                    </details>
-                    <div className="review-evidence-grid mt-3">
-                      <blockquote className="border-l-2 border-primary/40 pl-3 text-xs leading-5 text-muted-foreground">
-                        <strong className="mb-1 block text-foreground">通知要求原句</strong>
-                        {sourceSegmentId ? (
-                          <a
-                            href={`#${sourceSegmentId}`}
-                            onClick={() => {
-                              const target = document.getElementById(sourceSegmentId);
-                              const details = target?.closest("details");
-                              if (details) details.open = true;
-                            }}
-                            className="text-primary underline underline-offset-4"
-                          >
-                            {sourceLabel}
-                          </a>
-                        ) : (
-                          <span>{sourceLabel} · 原文当前不可定位</span>
-                        )}
-                        ：{result.source.quotedText}
-                        <SourceEvidencePreview
-                          taskId={taskId}
-                          executionId={currentExecution.id}
-                          source={result.source}
-                          sourceVersion={currentExecution.sourceVersion}
-                        />
-                      </blockquote>
-                      {result.evidence[0] ? (
-                        <blockquote className="border-l-2 border-emerald-600/50 pl-3 text-xs leading-5 text-muted-foreground">
-                          <strong className="mb-1 block text-foreground">材料证据原句</strong>
-                          <span>{result.evidence[0].quotedText}</span>
-                          <EvidencePreview
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          检查方法：{result.method ? methodLabels[result.method] : "未记录"}
+                        </p>
+                        {result.reusedFrom ? (
+                          <p className="mt-1 text-xs text-primary">
+                            复用结果 · 原检查时间 {result.reusedFrom.checkedAt} · 原执行{" "}
+                            {result.reusedFrom.executionId.slice(0, 8)}；本轮未重复调用工具或模型。
+                          </p>
+                        ) : result.checkedAt ? (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            本轮检查 · {result.checkedAt}
+                          </p>
+                        ) : null}
+                      </details>
+                      <div className={`review-evidence-grid ${styles.evidenceGrid} mt-3`}>
+                        {result.verdict === "needs_confirmation" ||
+                        result.verdict === "unable_to_check" ? (
+                          <p className={styles.unconfirmedReason}>原因：{result.reason}</p>
+                        ) : null}
+                        <blockquote
+                          className={`${styles.requirementQuote} ${highlightRuleId === result.ruleId ? styles.reqFlash : ""}`}
+                        >
+                          <strong className={styles.quoteHeading}>通知要求原句</strong>
+                          {sourceSegmentId ? (
+                            <a
+                              href={`#${sourceSegmentId}`}
+                              onClick={() => {
+                                const target = document.getElementById(sourceSegmentId);
+                                const details = target?.closest("details");
+                                if (details) details.open = true;
+                              }}
+                              className="text-primary underline underline-offset-4"
+                            >
+                              {sourceLabel}
+                            </a>
+                          ) : (
+                            <span>{sourceLabel} · 原文当前不可定位</span>
+                          )}
+                          ：{result.source.quotedText}
+                          <SourceEvidencePreview
                             taskId={taskId}
-                            evidence={result.evidence}
-                            triggerLabel="查看材料原文"
-                            compact
+                            executionId={currentExecution.id}
+                            source={result.source}
+                            sourceVersion={currentExecution.sourceVersion}
                           />
                         </blockquote>
-                      ) : null}
-                      {result.coverage ? (
-                        <p className="mt-2 text-xs text-muted-foreground">
-                          核查片段 {result.coverage.examinedSegments}/
-                          {result.coverage.totalSegments} ·{" "}
-                          {result.coverage.isComplete
-                            ? "已解析文本完整纳入本项上下文"
-                            : "片段覆盖或解析存在限制，请人工复核"}
-                        </p>
-                      ) : null}
-                      {result.evidence.length ? (
-                        <EvidencePreview taskId={taskId} evidence={result.evidence} />
-                      ) : null}
-                    </div>
-                    {result.evidence.length ? (
-                      <ul className="mt-3 space-y-2 text-xs leading-5">
-                        {result.evidence.map((evidence, index) => (
-                          <li
-                            key={`${evidence.materialId}-${index}`}
-                            className="break-words text-muted-foreground"
+                        {result.evidence[0] ? (
+                          <blockquote
+                            className={`${styles.materialQuote} ${highlightRuleId === result.ruleId ? styles.matFlash : ""}`}
                           >
+                            <strong className={styles.quoteHeading}>材料证据原句</strong>
+                            <span>{result.evidence[0].quotedText}</span>
                             <EvidencePreview
                               taskId={taskId}
-                              evidence={[evidence]}
-                              triggerLabel="定位证据"
+                              evidence={result.evidence}
+                              triggerLabel="查看材料原文"
                               compact
                             />
-                            ：{evidence.quotedText} · {evidence.location} · 材料 v
-                            {evidence.materialVersion}
-                          </li>
-                        ))}
-                      </ul>
+                          </blockquote>
+                        ) : null}
+                        {result.coverage ? (
+                          <p className="mt-2 text-xs text-muted-foreground">
+                            核查片段 {result.coverage.examinedSegments}/
+                            {result.coverage.totalSegments} ·{" "}
+                            {result.coverage.isComplete
+                              ? "已解析文本完整纳入本项上下文"
+                              : "片段覆盖或解析存在限制，请人工复核"}
+                          </p>
+                        ) : null}
+                        {result.evidence.length ? (
+                          <EvidencePreview taskId={taskId} evidence={result.evidence} />
+                        ) : null}
+                      </div>
+                      {result.evidence.length ? (
+                        <ul className="mt-3 space-y-2 text-xs leading-5">
+                          {result.evidence.map((evidence, index) => (
+                            <li
+                              key={`${evidence.materialId}-${index}`}
+                              className="break-words text-muted-foreground"
+                            >
+                              <EvidencePreview
+                                taskId={taskId}
+                                evidence={[evidence]}
+                                triggerLabel="定位证据"
+                                compact
+                              />
+                              ：{evidence.quotedText} · {evidence.location} · 材料 v
+                              {evidence.materialVersion}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : null}
+                    </details>
+                    {currentExecution.status === "completed" &&
+                    result.strength === "required" &&
+                    result.verdict === "failed" ? (
+                      remediationTasks.some(
+                        (todo) =>
+                          todo.executionId === currentExecution.id && todo.ruleId === result.ruleId,
+                      ) ? null : (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void createRemediationTask(currentExecution.id, result.ruleId)
+                          }
+                          className="mt-3 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
+                        >
+                          加入我的待办
+                        </button>
+                      )
                     ) : null}
-                  </details>
-                  {currentExecution.status === "completed" &&
-                  result.strength === "required" &&
-                  result.verdict === "failed" ? (
-                    remediationTasks.some(
-                      (todo) =>
-                        todo.executionId === currentExecution.id && todo.ruleId === result.ruleId,
-                    ) ? null : (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          void createRemediationTask(currentExecution.id, result.ruleId)
-                        }
-                        className="mt-3 rounded-md border border-border px-3 py-2 text-xs font-medium hover:bg-muted"
-                      >
-                        加入我的待办
-                      </button>
-                    )
-                  ) : null}
-                  {!isRunning &&
-                  ["failed", "needs_confirmation", "unable_to_check"].includes(result.verdict) ? (
-                    <details className="mt-3">
-                      <summary className="min-h-11 cursor-pointer py-3 text-xs text-primary">
-                        人工备注
-                        {currentExecution.humanResolutions?.some(
-                          (item) => item.ruleId === result.ruleId,
-                        )
-                          ? " · 已保存"
-                          : ""}
-                      </summary>
-                      <form
-                        onSubmit={(event) => void saveHumanResolution(event, result.ruleId)}
-                        className="mt-4 border-l-2 border-border pl-3"
-                      >
-                        <p className="text-xs font-medium">人工备注（不改变检查结论）</p>
-                        <div className="mt-2 grid gap-2 sm:grid-cols-[auto_1fr_auto]">
-                          <select
-                            aria-label={`${result.ruleCode} 人工复核意见`}
-                            value={
-                              resolutionDrafts[result.ruleId]?.decision ??
-                              currentExecution.humanResolutions?.find(
+                    {!isRunning &&
+                    ["failed", "needs_confirmation", "unable_to_check"].includes(result.verdict) ? (
+                      <details className="mt-3">
+                        <summary className="min-h-11 cursor-pointer py-3 text-xs text-primary">
+                          人工备注
+                          {currentExecution.humanResolutions?.some(
+                            (item) => item.ruleId === result.ruleId,
+                          )
+                            ? " · 已保存"
+                            : ""}
+                        </summary>
+                        <form
+                          onSubmit={(event) => void saveHumanResolution(event, result.ruleId)}
+                          className="mt-4 border-l-2 border-border pl-3"
+                        >
+                          <p className="text-xs font-medium">人工备注（不改变检查结论）</p>
+                          <div className="mt-2 grid gap-2 sm:grid-cols-[auto_1fr_auto]">
+                            <select
+                              aria-label={`${result.ruleCode} 人工复核意见`}
+                              value={
+                                resolutionDrafts[result.ruleId]?.decision ??
+                                currentExecution.humanResolutions?.find(
+                                  (item) => item.ruleId === result.ruleId,
+                                )?.decision ??
+                                "deferred"
+                              }
+                              onChange={(event) =>
+                                setResolutionDrafts((drafts) => ({
+                                  ...drafts,
+                                  [result.ruleId]: {
+                                    ...(drafts[result.ruleId] ?? { note: "" }),
+                                    decision: event.target.value,
+                                  },
+                                }))
+                              }
+                              className="h-9 rounded-md border border-border bg-background px-2 text-xs"
+                            >
+                              <option value="confirmed">人工认为符合</option>
+                              <option value="rejected">人工认为不符合</option>
+                              <option value="deferred">暂不确认</option>
+                            </select>
+                            <input
+                              aria-label={`${result.ruleCode} 复核依据`}
+                              maxLength={2_000}
+                              placeholder="填写复核依据"
+                              value={
+                                resolutionDrafts[result.ruleId]?.note ??
+                                currentExecution.humanResolutions?.find(
+                                  (item) => item.ruleId === result.ruleId,
+                                )?.note ??
+                                ""
+                              }
+                              onChange={(event) =>
+                                setResolutionDrafts((drafts) => ({
+                                  ...drafts,
+                                  [result.ruleId]: {
+                                    ...(drafts[result.ruleId] ?? { decision: "deferred" }),
+                                    note: event.target.value,
+                                  },
+                                }))
+                              }
+                              className="h-9 min-w-0 rounded-md border border-border bg-background px-2 text-xs"
+                            />
+                            <button
+                              type="submit"
+                              className="h-9 rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
+                            >
+                              保存意见
+                            </button>
+                          </div>
+                          {currentExecution.humanResolutions?.find(
+                            (item) => item.ruleId === result.ruleId,
+                          ) ? (
+                            <p className="mt-2 text-xs text-muted-foreground">
+                              已保存人工意见：
+                              {
+                                (
+                                  {
+                                    confirmed: "认为符合",
+                                    rejected: "认为不符合",
+                                    deferred: "暂不确认",
+                                  } as const
+                                )[
+                                  currentExecution.humanResolutions.find(
+                                    (item) => item.ruleId === result.ruleId,
+                                  )!.decision
+                                ]
+                              }{" "}
+                              ·{" "}
+                              {currentExecution.humanResolutions.find(
                                 (item) => item.ruleId === result.ruleId,
-                              )?.decision ??
-                              "deferred"
-                            }
+                              )!.note || "未填写依据"}
+                            </p>
+                          ) : null}
+                        </form>
+                      </details>
+                    ) : null}
+                  </li>
+                );
+              })}
+            </ol>
+            {currentExecution.status !== "running" && (
+              <details className="mt-4">
+                <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
+                  更多导出选项
+                </summary>
+                <ReportDownload
+                  href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}&detail=full`}
+                  label="导出完整检查记录"
+                  fileName="完整检查记录.md"
+                />
+                <ExecutionPackage
+                  key={currentExecution.id}
+                  taskId={taskId}
+                  execution={currentExecution}
+                  materials={materials}
+                />
+              </details>
+            )}
+            {visibleResults.length === 0 ? (
+              <p className="py-5 text-sm text-muted-foreground">
+                <span>
+                  {verdictFilter === "attention"
+                    ? "已记录的检查结果中暂无需处理问题；可查看全部判定，未核验范围仍需单独确认。"
+                    : "当前筛选没有匹配的检查项。"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    updateView({ verdict: "all", strength: "all", material: "all" });
+                  }}
+                  className="ml-2 font-medium text-primary underline underline-offset-4"
+                >
+                  清除筛选
+                </button>
+              </p>
+            ) : null}
+            {executions.length > 1 ? (
+              <p className="mt-3 text-xs text-muted-foreground">
+                已保留 {executions.length} 次检查快照。
+              </p>
+            ) : null}
+            <details className="mt-4">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
+                我的修改待办 · {remediationTasks.length}
+              </summary>
+              <section
+                id="stage-remediation"
+                aria-labelledby="remediation-heading"
+                className="mt-8 border-t border-border pt-5"
+              >
+                <h3 id="remediation-heading" className="text-sm font-semibold">
+                  整改待办 · {remediationTasks.length}
+                </h3>
+                {remediationTasks.length === 0 ? (
+                  <p className="mt-3 text-xs text-muted-foreground">当前没有已创建的整改待办。</p>
+                ) : null}
+                {remediationTasks.length > 0 ? (
+                  <>
+                    <ol className="mt-3 divide-y divide-border border-y border-border">
+                      {remediationTasks.map((todo) => (
+                        <li
+                          key={todo.id}
+                          className="flex flex-wrap items-start justify-between gap-3 py-3"
+                        >
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium">
+                              {todo.ruleCode} · {todo.requirement}
+                            </p>
+                            <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                              {todo.reason}
+                            </p>
+                            <RemediationAssignment
+                              taskId={taskId}
+                              todo={todo}
+                              onUpdated={(updated) =>
+                                setRemediationTasks((items) =>
+                                  items.map((item) => (item.id === updated.id ? updated : item)),
+                                )
+                              }
+                            />
+                            {todo.recommendation ? (
+                              <p className="mt-1 text-xs text-primary">
+                                建议：{todo.recommendation}
+                              </p>
+                            ) : null}
+                            <a
+                              className="mt-1 inline-block text-xs text-primary underline"
+                              href={`/tasks/${taskId}#execution-${todo.executionId}-result-${todo.ruleId}`}
+                            >
+                              来源执行 {todo.executionId.slice(0, 8)} · {todo.materialIds.length}{" "}
+                              份关联材料
+                            </a>
+                          </div>
+                          <select
+                            aria-label={`${todo.ruleCode} 整改待办状态`}
+                            value={todo.status}
                             onChange={(event) =>
-                              setResolutionDrafts((drafts) => ({
-                                ...drafts,
-                                [result.ruleId]: {
-                                  ...(drafts[result.ruleId] ?? { note: "" }),
-                                  decision: event.target.value,
-                                },
-                              }))
+                              void updateRemediationTask(
+                                todo.id,
+                                event.target.value as RemediationTask["status"],
+                              )
                             }
                             className="h-9 rounded-md border border-border bg-background px-2 text-xs"
                           >
-                            <option value="confirmed">人工认为符合</option>
-                            <option value="rejected">人工认为不符合</option>
-                            <option value="deferred">暂不确认</option>
+                            <option value="open">待处理</option>
+                            <option value="in_progress">处理中</option>
+                            <option value="done">已处理</option>
                           </select>
-                          <input
-                            aria-label={`${result.ruleCode} 复核依据`}
-                            maxLength={2_000}
-                            placeholder="填写复核依据"
-                            value={
-                              resolutionDrafts[result.ruleId]?.note ??
-                              currentExecution.humanResolutions?.find(
-                                (item) => item.ruleId === result.ruleId,
-                              )?.note ??
-                              ""
-                            }
-                            onChange={(event) =>
-                              setResolutionDrafts((drafts) => ({
-                                ...drafts,
-                                [result.ruleId]: {
-                                  ...(drafts[result.ruleId] ?? { decision: "deferred" }),
-                                  note: event.target.value,
-                                },
-                              }))
-                            }
-                            className="h-9 min-w-0 rounded-md border border-border bg-background px-2 text-xs"
-                          />
-                          <button
-                            type="submit"
-                            className="h-9 rounded-md border border-border px-3 text-xs font-medium hover:bg-muted"
-                          >
-                            保存意见
-                          </button>
-                        </div>
-                        {currentExecution.humanResolutions?.find(
-                          (item) => item.ruleId === result.ruleId,
-                        ) ? (
-                          <p className="mt-2 text-xs text-muted-foreground">
-                            已保存人工意见：
-                            {
-                              (
-                                {
-                                  confirmed: "认为符合",
-                                  rejected: "认为不符合",
-                                  deferred: "暂不确认",
-                                } as const
-                              )[
-                                currentExecution.humanResolutions.find(
-                                  (item) => item.ruleId === result.ruleId,
-                                )!.decision
-                              ]
-                            }{" "}
-                            ·{" "}
-                            {currentExecution.humanResolutions.find(
-                              (item) => item.ruleId === result.ruleId,
-                            )!.note || "未填写依据"}
-                          </p>
-                        ) : null}
-                      </form>
-                    </details>
-                  ) : null}
-                </li>
-              );
-            })}
-          </ol>
-          {currentExecution.status !== "running" && (
-            <details className="mt-4">
-              <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
-                更多导出选项
-              </summary>
-              <ReportDownload
-                href={`/api/tasks/${taskId}/report?executionId=${currentExecution.id}&detail=full`}
-                label="导出完整检查记录"
-                fileName="完整检查记录.md"
-              />
-              <ExecutionPackage
-                key={currentExecution.id}
-                taskId={taskId}
-                execution={currentExecution}
-                materials={materials}
-              />
+                        </li>
+                      ))}
+                    </ol>
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      待办状态只记录人工处理进度，不改变检查结论；完成后需重新检查确认。
+                    </p>
+                  </>
+                ) : null}
+              </section>
             </details>
-          )}
-          {visibleResults.length === 0 ? (
-            <p className="py-5 text-sm text-muted-foreground">
-              <span>
-                {verdictFilter === "attention"
-                  ? "已记录的检查结果中暂无需处理问题；可查看全部判定，未核验范围仍需单独确认。"
-                  : "当前筛选没有匹配的检查项。"}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  updateView({ verdict: "all", strength: "all", material: "all" });
-                }}
-                className="ml-2 font-medium text-primary underline underline-offset-4"
-              >
-                清除筛选
-              </button>
-            </p>
-          ) : null}
-          {executions.length > 1 ? (
-            <p className="mt-3 text-xs text-muted-foreground">
-              已保留 {executions.length} 次检查快照。
-            </p>
-          ) : null}
-          <details className="mt-4">
-            <summary className="min-h-11 cursor-pointer py-3 text-sm text-primary">
-              我的修改待办 · {remediationTasks.length}
-            </summary>
-            <section
-              id="stage-remediation"
-              aria-labelledby="remediation-heading"
-              className="mt-8 border-t border-border pt-5"
-            >
-              <h3 id="remediation-heading" className="text-sm font-semibold">
-                整改待办 · {remediationTasks.length}
-              </h3>
-              {remediationTasks.length === 0 ? (
-                <p className="mt-3 text-xs text-muted-foreground">当前没有已创建的整改待办。</p>
-              ) : null}
-              {remediationTasks.length > 0 ? (
-                <>
-                  <ol className="mt-3 divide-y divide-border border-y border-border">
-                    {remediationTasks.map((todo) => (
-                      <li
-                        key={todo.id}
-                        className="flex flex-wrap items-start justify-between gap-3 py-3"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-medium">
-                            {todo.ruleCode} · {todo.requirement}
-                          </p>
-                          <p className="mt-1 text-xs leading-5 text-muted-foreground">
-                            {todo.reason}
-                          </p>
-                          <RemediationAssignment
-                            taskId={taskId}
-                            todo={todo}
-                            onUpdated={(updated) =>
-                              setRemediationTasks((items) =>
-                                items.map((item) => (item.id === updated.id ? updated : item)),
-                              )
-                            }
-                          />
-                          {todo.recommendation ? (
-                            <p className="mt-1 text-xs text-primary">建议：{todo.recommendation}</p>
-                          ) : null}
-                          <a
-                            className="mt-1 inline-block text-xs text-primary underline"
-                            href={`/tasks/${taskId}#execution-${todo.executionId}-result-${todo.ruleId}`}
-                          >
-                            来源执行 {todo.executionId.slice(0, 8)} · {todo.materialIds.length}{" "}
-                            份关联材料
-                          </a>
-                        </div>
-                        <select
-                          aria-label={`${todo.ruleCode} 整改待办状态`}
-                          value={todo.status}
-                          onChange={(event) =>
-                            void updateRemediationTask(
-                              todo.id,
-                              event.target.value as RemediationTask["status"],
-                            )
-                          }
-                          className="h-9 rounded-md border border-border bg-background px-2 text-xs"
-                        >
-                          <option value="open">待处理</option>
-                          <option value="in_progress">处理中</option>
-                          <option value="done">已处理</option>
-                        </select>
-                      </li>
-                    ))}
-                  </ol>
-                  <p className="mt-2 text-xs text-muted-foreground">
-                    待办状态只记录人工处理进度，不改变检查结论；完成后需重新检查确认。
-                  </p>
-                </>
-              ) : null}
-            </section>
-          </details>
-        </div>
-      )}
+          </div>
+        )}
+      </div>
     </section>
   );
 }

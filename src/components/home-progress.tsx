@@ -47,6 +47,7 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
   const preparation = goal ? preparationState(account.id, goal.id) : undefined;
   const weekTasks =
     preparation?.tasks.filter((task) => task.date >= monday && task.date <= sunday) ?? [];
+  const weekDone = weekTasks.filter((task) => task.doneOn).length;
   const history = goal ? practiceHistory(account.id, goal.id) : undefined;
   const campusPreferences = campusState(account.id).preferences;
   const selectedSchool = CAMPUS_SCHOOLS.find((school) => school.id === campusPreferences.schoolId);
@@ -79,65 +80,64 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
         </div>
       )}
       {goal && preparation ? (
-        <section className="grid min-w-0 gap-4 xl:grid-cols-[minmax(230px,0.34fr)_minmax(0,0.66fr)]">
-          <div className="flex flex-col justify-center rounded-3xl bg-gradient-to-br from-[#f3f8ff] to-[#f4f0ff] p-5 sm:p-7 md:max-xl:grid md:max-xl:grid-cols-2 md:max-xl:items-center md:max-xl:gap-5">
-            <div>
-              <h1 className="text-xl font-semibold tracking-tight">我的考试进度</h1>
-              <h2 className="mt-5 text-3xl font-semibold">{CATEGORY_LABELS[goal.category]}</h2>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {next ? (
-                  <>
-                    {next.label} · {next.value.slice(0, 10)}
-                  </>
-                ) : (
-                  "考试时间待公布"
+        <PreparationVoyage
+          key={goal.id}
+          title="我的备考航线"
+          view="home"
+          goalId={goal.id}
+          campus={{
+            schoolId: selectedSchool?.id,
+            schoolName: selectedSchool?.name,
+            notices: schoolNotices,
+          }}
+          stages={preparation.stages}
+          tasks={preparation.tasks}
+          topics={history?.topics ?? []}
+          reviewDueCount={
+            history?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now).length ??
+            0
+          }
+          today={today}
+          events={schedule
+            .filter((item) => !item.done && item.goalIds.includes(goal.id))
+            .map((item) => ({
+              date: item.value,
+              label: item.label,
+              href: `/me/schedule?goal=${goal.id}`,
+            }))}
+          summary={
+            <div className="bay-summary">
+              <div className="bay-summary-info">
+                <h1 className="bay-summary-eyebrow">我的考试进度</h1>
+                <h2 className="bay-summary-exam">{CATEGORY_LABELS[goal.category]}</h2>
+                <p className="bay-summary-date">
+                  {next ? `${next.label} · ${next.value.slice(0, 10)}` : "考试时间待公布"}
+                </p>
+                <p className="bay-summary-count">
+                  本周完成 {weekDone} / {weekTasks.length} 项
+                </p>
+                {weekTasks.length > 0 && (
+                  <div className="bay-summary-progress" aria-hidden="true">
+                    <span style={{ width: `${(weekDone / weekTasks.length) * 100}%` }} />
+                  </div>
                 )}
-              </p>
-              <p className="mt-5 text-base font-medium">
-                本周完成 {weekTasks.filter((task) => task.doneOn).length} / {weekTasks.length} 项
-              </p>
+              </div>
+              <div className="bay-summary-actions">
+                <Link
+                  className="button-primary"
+                  href={`/practice?${new URLSearchParams({ goal: goal.id })}`}
+                >
+                  练 5 题
+                </Link>
+                <OpenStudyAssistant goalId={goal.id} />
+              </div>
+              <div className="bay-summary-more">
+                <Link href="/learn/sentence">长难句拆解</Link>
+                <GoalMaterialAction goal={goal} prominent={false} />
+              </div>
             </div>
-            <div className="mt-5 grid grid-cols-2 gap-2 md:max-xl:mt-0 [&_button]:w-full">
-              <Link
-                className="button-primary min-h-11"
-                href={`/practice?${new URLSearchParams({ goal: goal.id })}`}
-              >
-                练 5 题
-              </Link>
-              <OpenStudyAssistant goalId={goal.id} />
-              <Link className="button-secondary min-h-11" href="/learn/sentence">
-                长难句拆解
-              </Link>
-              <GoalMaterialAction goal={goal} prominent={false} />
-            </div>
-          </div>
-          <PreparationVoyage
-            key={goal.id}
-            title="我的备考航线"
-            view="home"
-            goalId={goal.id}
-            campus={{
-              schoolId: selectedSchool?.id,
-              schoolName: selectedSchool?.name,
-              notices: schoolNotices,
-            }}
-            stages={preparation.stages}
-            tasks={preparation.tasks}
-            topics={history?.topics ?? []}
-            reviewDueCount={
-              history?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now)
-                .length ?? 0
-            }
-            today={today}
-            events={schedule
-              .filter((item) => !item.done && item.goalIds.includes(goal.id))
-              .map((item) => ({
-                date: item.value,
-                label: item.label,
-                href: `/me/schedule?goal=${goal.id}`,
-              }))}
-          />
-        </section>
+          }
+        />
       ) : (
         <section className="home-hero">
           <div className="home-hero-copy">

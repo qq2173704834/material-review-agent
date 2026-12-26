@@ -7,6 +7,8 @@ import { learningEntries } from "@/lib/server/learning-store";
 import { catalogLifecycle } from "@/lib/catalog-lifecycle";
 import type { ExamSource, ExamNotice } from "@/lib/server/exam-store";
 import type { ReactElement } from "react";
+import styles from "./exams/exam-center.module.css";
+
 export function ExamDirectory({
   query = "",
   group,
@@ -32,17 +34,17 @@ export function ExamDirectory({
     <details
       id="exam-directory"
       open={!!(query || category || group)}
-      className="rounded-xl border bg-card p-5"
+      className={styles.compactSection}
     >
-      <summary className="cursor-pointer font-semibold">
-        浏览考试目录 · {EXAM_CATEGORIES.length}类
-      </summary>
-      <p className="my-4 text-sm text-muted-foreground">查看报考信息，添加考试目标。</p>
-      {!items.length && <p>没有匹配的目录项，可清除关键词或类别。</p>}
+      <summary className={styles.compactSummary}>浏览考试目录 · {EXAM_CATEGORIES.length}类</summary>
+      <p className={styles.directoryIntro}>查看报考信息，添加考试目标。</p>
+      {!items.length && (
+        <p className={styles.readingSource}>没有匹配的目录项，可清除关键词或类别。</p>
+      )}
       {EXAM_GROUPS.filter((group) => items.some((item) => item[2] === group)).map((group) => (
-        <section aria-label={`${group}目录`} key={group} className="my-5">
-          <h2 className="mb-3 font-semibold">{group}</h2>
-          <ul className="grid gap-3 sm:grid-cols-2">
+        <section aria-label={`${group}目录`} key={group} className={styles.directoryGroup}>
+          <h2 className={styles.directoryGroupTitle}>{group}</h2>
+          <ul className={styles.directoryGrid}>
             {items
               .filter((item) => item[2] === group)
               .map(([id, name]) => {
@@ -60,11 +62,7 @@ export function ExamDirectory({
                     )
                     .slice(0, 3);
                 return (
-                  <li
-                    key={id}
-                    data-exam-category={id}
-                    className="space-y-2 rounded-lg border p-4 text-sm"
-                  >
+                  <li key={id} data-exam-category={id} className={styles.directoryItem}>
                     <Link
                       className="font-medium text-primary underline"
                       href={`/exams?category=${id}#exam-directory`}
@@ -90,13 +88,13 @@ export function ExamDirectory({
                         ))}
                       </>
                     )}
-                    <p className="text-muted-foreground">{profile.audience}</p>
+                    <p className={styles.readingSource}>{profile.audience}</p>
                     {facts.length > 0 && (
                       <details
                         className="rounded-md bg-muted/40 p-2"
                         data-testid={`exam-facts-${id}`}
                       >
-                        <summary className="cursor-pointer">报考与证书资料</summary>
+                        <summary className={styles.summaryTrigger}>报考与证书资料</summary>
                         <ul className="mt-2 space-y-3">
                           {facts.map((entry) => (
                             <li key={entry.id}>
@@ -110,7 +108,7 @@ export function ExamDirectory({
                                 {entry.content.text.slice(0, 240)}
                                 {entry.content.text.length > 240 ? "…" : ""}
                               </p>
-                              <p className="text-xs text-muted-foreground">
+                              <p className={styles.readingSource}>
                                 {entry.content.region} · {entry.content.edition || "考试介绍"}
                               </p>
                             </li>

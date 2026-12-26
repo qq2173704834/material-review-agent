@@ -12,6 +12,9 @@ import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import type { ReactElement } from "react";
 import { ResourceCover } from "@/components/resource-cover";
 import { normalizeSearchFilters } from "@/lib/search-filters";
+import { ArrowRight, BookOpen } from "lucide-react";
+import cardStyles from "@/components/learning/learning-shelf.module.css";
+import styles from "./learn.module.css";
 export const dynamic = "force-dynamic";
 export default async function Learn({
   searchParams,
@@ -65,70 +68,93 @@ export default async function Learn({
     params.set("page", String(number));
     return `/learn?${params}`;
   }
+  const isAllActive = !filters.category && !filters.format && !filters.subject;
+  const isPublicBaseActive =
+    filters.category === "education-local" && filters.subject !== "竞赛备赛";
+  const isCompetitionActive = filters.subject === "竞赛备赛";
+  const isPracticeActive = filters.format === "练习";
   return (
     <AppShell activePage="learn">
-      <div className="space-y-6">
-        <header className="page-heading">
-          <h1 className="my-2 text-3xl font-semibold">学习资源</h1>
-          <p>为你的考试，找到合适的资料。</p>
+      <div className={styles.page}>
+        <header>
+          <div className={styles.pageHeader}>
+            <span className={styles.titleMark} aria-hidden="true">
+              <BookOpen size={24} strokeWidth={1.8} />
+            </span>
+            <div>
+              <h1 className={styles.pageTitle}>学习资源</h1>
+              <p className={styles.pageSubtitle}>为你的考试，找到合适的资料。</p>
+            </div>
+          </div>
         </header>
-        <nav aria-label="学习方向" className="flex flex-wrap gap-2">
-          <Link className="button-secondary" href="/learn">
+        <nav aria-label="学习方向" className={styles.directionTabs}>
+          <Link
+            className={`${styles.directionTab} ${isAllActive ? styles.directionActive : ""}`}
+            href="/learn"
+          >
             全部资料
           </Link>
-          <Link className="button-secondary" href="/learn?category=education-local">
+          <Link
+            className={`${styles.directionTab} ${isPublicBaseActive ? styles.directionActive : ""}`}
+            href="/learn?category=education-local"
+          >
             大学公共基础
           </Link>
           <Link
-            className="button-secondary"
+            className={`${styles.directionTab} ${isCompetitionActive ? styles.directionActive : ""}`}
             href="/learn?category=education-local&subject=竞赛备赛"
           >
             竞赛备赛
           </Link>
-          <Link className="button-secondary" href="/learn?format=练习">
+          <Link
+            className={`${styles.directionTab} ${isPracticeActive ? styles.directionActive : ""}`}
+            href="/learn?format=练习"
+          >
             原创练习
           </Link>
-          <Link className="button-secondary" href="/learn/sentence">
+          <Link className={styles.directionTab} href="/learn/sentence">
             长难句拆解
           </Link>
         </nav>
         <BrowsePosition identity={account.id} />
-        <SearchFilters
-          path="/learn"
-          filters={filters}
-          common={[
-            {
-              name: "goal",
-              label: "考试目标",
-              options: goals.map((goal) => ({
-                value: goal.id,
-                label: `${CATEGORY_LABELS[goal.category]} · ${goal.edition}`,
-              })),
-            },
-            { name: "q", label: "资料关键词" },
-            {
-              name: "category",
-              label: "考试 / 方向",
-              options: [...new Set(available.map((item) => item.content.category))].map((id) => ({
-                value: id,
-                label: CATEGORY_LABELS[id] || id,
-              })),
-            },
-            {
-              name: "format",
-              label: "资料形式",
-              options: ["考纲", "课程", "资料", "练习", "资讯"].map((value) => ({
-                value,
-                label: value,
-              })),
-            },
-          ]}
-          extra={extra}
-          submit="查找资料"
-        />
-        <LearningPreferences {...preferences} />
+        <div className={styles.controls}>
+          <SearchFilters
+            path="/learn"
+            filters={filters}
+            common={[
+              {
+                name: "goal",
+                label: "考试目标",
+                options: goals.map((goal) => ({
+                  value: goal.id,
+                  label: `${CATEGORY_LABELS[goal.category]} · ${goal.edition}`,
+                })),
+              },
+              { name: "q", label: "资料关键词" },
+              {
+                name: "category",
+                label: "考试 / 方向",
+                options: [...new Set(available.map((item) => item.content.category))].map((id) => ({
+                  value: id,
+                  label: CATEGORY_LABELS[id] || id,
+                })),
+              },
+              {
+                name: "format",
+                label: "资料形式",
+                options: ["考纲", "课程", "资料", "练习", "资讯"].map((value) => ({
+                  value,
+                  label: value,
+                })),
+              },
+            ]}
+            extra={extra}
+            submit="查找资料"
+          />
+          <LearningPreferences {...preferences} />
+        </div>
         {invalid && <p role="alert">考试目标不存在，请重新选择。</p>}
-        <p role="status">
+        <p role="status" className={styles.resultCount}>
           共{resources.length}条资源 · 第{page}页
         </p>
         {!resources.length && (
@@ -140,51 +166,60 @@ export default async function Learn({
             </Link>
           </WhaleEmptyState>
         )}
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className={styles.resourceGrid}>
           {resources.slice((page - 1) * 12, page * 12).map((item) => (
-            <article key={item.id} className="resource-card surface space-y-3">
+            <article key={item.id} className={`resource-card ${cardStyles.card}`}>
               <ResourceCover
                 category={item.content.category}
                 format={item.content.format}
                 label={CATEGORY_LABELS[item.content.category] ?? item.content.category}
-              />
-              <p className="text-xs text-primary">{item.content.studyStage}</p>
-              <h2 className="font-semibold">
-                <Link href={`/learn/${item.id}?returnTo=${encodeURIComponent(pageUrl(page))}`}>
-                  {item.content.title}
-                </Link>
-              </h2>
-              <p className="text-sm">
-                {item.content.text.startsWith("此条为公开官方入口导航")
-                  ? "考试介绍、考纲与官方资料入口。"
-                  : !item.content.summary ||
-                      /少量|不是NCRE|非完整考纲|不代表已读取/.test(item.content.summary)
-                    ? item.content.text.slice(0, 180)
-                    : item.content.summary}
-              </p>
-
-              <p className="text-xs text-muted-foreground">
-                {item.content.author}
-                {item.content.fee !== "未知" ? ` · ${item.content.fee}` : ""}
-                {item.content.sourceType === "非官方参考" ? " · 第三方参考" : ""}
-                {item.content.disposition !== "现行" ? ` · ${item.content.disposition}` : ""}
-              </p>
-              <Link
-                className="button-primary"
-                href={`/learn/${item.id}?returnTo=${encodeURIComponent(pageUrl(page))}`}
-              >
-                查看资料 →
-              </Link>
-              <LearningActions
-                id={item.id}
+                subject={item.content.subject}
                 saved={item.saved}
-                seen={item.seen}
-                dismissed={item.dismissed}
               />
+              <div className={cardStyles.cardBody}>
+                <p className={cardStyles.cardCategory}>
+                  {CATEGORY_LABELS[item.content.category] ?? item.content.category}
+                </p>
+                <h2 className={cardStyles.cardTitle}>
+                  <Link href={`/learn/${item.id}?returnTo=${encodeURIComponent(pageUrl(page))}`}>
+                    {item.content.title}
+                  </Link>
+                </h2>
+                <p className={cardStyles.cardSummary}>
+                  {item.content.text.startsWith("此条为公开官方入口导航")
+                    ? "考试介绍、考纲与官方资料入口。"
+                    : !item.content.summary ||
+                        /少量|不是NCRE|非完整考纲|不代表已读取/.test(item.content.summary)
+                      ? item.content.text.slice(0, 180)
+                      : item.content.summary}
+                </p>
+                <p className={cardStyles.cardMeta}>
+                  {item.content.author}
+                  {item.content.fee !== "未知" ? ` · ${item.content.fee}` : ""}
+                  {item.content.sourceType === "非官方参考" ? " · 第三方参考" : ""}
+                  {item.content.disposition !== "现行" ? ` · ${item.content.disposition}` : ""}
+                </p>
+              </div>
+              <div className={cardStyles.cardFooter}>
+                <Link
+                  className={cardStyles.viewLink}
+                  href={`/learn/${item.id}?returnTo=${encodeURIComponent(pageUrl(page))}`}
+                >
+                  查看资料
+                  <ArrowRight size={18} aria-hidden="true" />
+                  <span className="sr-only"> →</span>
+                </Link>
+                <LearningActions
+                  id={item.id}
+                  saved={item.saved}
+                  seen={item.seen}
+                  dismissed={item.dismissed}
+                />
+              </div>
             </article>
           ))}
         </div>
-        <nav aria-label="学习资料分页" className="flex gap-5">
+        <nav aria-label="学习资料分页" className={styles.pagination}>
           {page > 1 && <Link href={pageUrl(page - 1)}>上一页</Link>}
           {page * 12 < resources.length && <Link href={pageUrl(page + 1)}>下一页</Link>}
         </nav>

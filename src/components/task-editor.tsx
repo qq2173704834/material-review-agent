@@ -4,6 +4,7 @@ import { FilePicker } from "./file-picker";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExamSourcePicker } from "@/components/exam-source-picker";
+import styles from "./task-editor.module.css";
 import type { ExamImportPreview } from "@/domain/exam-import";
 import { useTaskActivity, useTaskWorkflow } from "@/components/task-workspace";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
@@ -150,8 +151,7 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
     await saveTask();
   }
 
-  const fieldClassName =
-    "mt-2 min-h-10 w-full rounded-md border border-border bg-background px-3 py-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
+  const fieldClassName = styles.field;
 
   return (
     <form
@@ -160,11 +160,14 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
         if (event.target instanceof Element && !event.target.closest('[aria-label="选择我的考试"]'))
           setIsDirty(true);
       }}
-      className={`${task ? "max-w-4xl space-y-4" : "max-w-4xl space-y-8"} notice-task-form`}
+      className={`${styles.editor} ${task ? "max-w-4xl space-y-4" : `${styles.newForm} space-y-6`} notice-task-form`}
     >
       <section className="space-y-3" aria-labelledby="notice-heading">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="notice-heading" className="text-sm font-semibold">
+          <h2
+            id="notice-heading"
+            className={task ? "text-sm font-semibold" : styles.sectionHeading}
+          >
             {sourceMode === "webpage" && !task ? "公开网页来源" : "检查要求"}
           </h2>
           {sourceMode === "text" || task ? (
@@ -174,7 +177,11 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
           ) : null}
         </div>
         {!task ? (
-          <div className="source-tabs flex flex-wrap gap-1" role="group" aria-label="要求来源方式">
+          <div
+            className={`${styles.sourceTabs} source-tabs`}
+            role="group"
+            aria-label="要求来源方式"
+          >
             <button
               type="button"
               aria-pressed={sourceMode === "text"}
@@ -361,13 +368,13 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
         </label>
       </details>
       {error ? (
-        <p role="alert" className="text-sm text-red-700">
+        <p role="alert" className={styles.error}>
           {error}
         </p>
       ) : null}
       <div
         hidden={!!task && !isDirty}
-        className="flex flex-wrap items-center gap-3 border-t border-border pt-5"
+        className={`${styles.actions} flex flex-wrap items-center gap-3`}
       >
         <button
           type="submit"

@@ -73,21 +73,26 @@ export default async function Page({
 
   return (
     <AppShell activePage="me">
-      <div className="space-y-7">
-        <header className="page-heading">
-          <h1 className="text-3xl font-semibold">我的备考</h1>
-          <p className="mt-3">管理目标，开始今天的备考。</p>
-          <div className="mt-4 flex flex-wrap items-center gap-3">
+      <div className="me-page">
+        <header className="page-heading me-head">
+          <div className="me-head-copy">
+            <h1 className="text-3xl font-semibold">我的备考</h1>
+            <p>管理目标，开始今天的备考。</p>
+          </div>
+          <div className="me-head-actions">
             <Link href="/tasks/new" className="button-primary">
               新建材料自查
             </Link>
             <Link href="/tasks" className="button-secondary">
               材料自查记录
             </Link>
-            <span className="text-sm text-muted-foreground">提交前，检查报名材料缺项和格式。</span>
           </div>
+          <p className="me-head-note">提交前，检查报名材料缺项和格式。</p>
         </header>
-        <details className="content-settings" open={view !== "overview"}>
+        <details
+          className={`content-settings me-tools${view === "overview" ? " me-tools-after" : ""}`}
+          open={view !== "overview"}
+        >
           <summary>收藏与个人工具</summary>
           <nav className="page-tabs mt-3" aria-label="个人工具导航">
             {[
@@ -121,14 +126,21 @@ export default async function Page({
           </>
         )}
         {view === "feedback" && (
-          <section className="surface space-y-3">
-            <h2 className="font-semibold">我的内容反馈</h2>
+          <section className="surface me-panel me-feedback">
+            <div className="me-panel-head">
+              <h2>我的内容反馈</h2>
+              <span>{feedback.length} 条</span>
+            </div>
             {feedback.length ? (
-              feedback.map((item) => (
-                <p key={item.id}>
-                  {item.kind} · {item.status} · {item.response || "等待管理员核对"}
-                </p>
-              ))
+              <ul className="me-divided-list">
+                {feedback.map((item) => (
+                  <li key={item.id}>
+                    <span className="me-list-main">
+                      {item.kind} · {item.status} · {item.response || "等待管理员核对"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <WhaleEmptyState message="暂无反馈。">
                 <Link href="/exams" className="button-primary">
@@ -139,21 +151,27 @@ export default async function Page({
           </section>
         )}
         {view === "favorites" && (
-          <section className="surface space-y-3">
-            <h2 className="text-xl font-semibold">收藏的学习资料</h2>
+          <section className="surface me-panel me-favorites">
+            <div className="me-panel-head">
+              <h2>收藏的学习资料</h2>
+              <span>{resources.length} 条</span>
+            </div>
             {resources.length ? (
-              resources.map((item) => (
-                <article key={item.id} className="rounded border p-3">
-                  <Link href={`/learn/${item.id}`} className="underline">
-                    {item.content.title}
-                  </Link>
-                  {item.status === "withdrawn" && (
-                    <p className="text-sm text-muted-foreground">已撤回，请核对来源</p>
-                  )}
-
-                  <LearningActions id={item.id} saved seen={item.seen} />
-                </article>
-              ))
+              <div className="me-divided-list">
+                {resources.map((item) => (
+                  <article key={item.id} className="me-list-row">
+                    <div className="me-list-main">
+                      <Link href={`/learn/${item.id}`} className="me-list-title">
+                        {item.content.title}
+                      </Link>
+                      {item.status === "withdrawn" && (
+                        <p className="me-list-sub">已撤回，请核对来源</p>
+                      )}
+                      <LearningActions id={item.id} saved seen={item.seen} />
+                    </div>
+                  </article>
+                ))}
+              </div>
             ) : (
               <WhaleEmptyState message="还没有收藏的资料。">
                 <Link href="/learn" className="button-primary">
@@ -164,8 +182,11 @@ export default async function Page({
           </section>
         )}
         {view === "favorites" && (
-          <section className="surface space-y-4">
-            <h2 className="text-xl font-semibold">收藏的考试 · {items.length}</h2>
+          <section className="surface me-panel me-favorites-exams">
+            <div className="me-panel-head">
+              <h2>收藏的考试 · {items.length}</h2>
+              <span>{items.length} 场</span>
+            </div>
             {!items.length && (
               <WhaleEmptyState message="还没有收藏的考试。">
                 <Link href="/exams" className="button-primary">
@@ -173,57 +194,61 @@ export default async function Page({
                 </Link>
               </WhaleEmptyState>
             )}
-            {items.map((item) => (
-              <article className="space-y-3 rounded-xl border p-5" key={item.id}>
-                <h3 className="font-semibold">
-                  {item.withdrawn ? (
-                    item.content.title
-                  ) : (
-                    <Link
-                      href={`/exams/${item.id}?returnTo=${encodeURIComponent("/me?view=favorites")}`}
-                    >
-                      {item.content.title}
-                    </Link>
-                  )}
-                </h3>
-                <p>
-                  {item.changed ? "未读 · 公告有更新" : "已读"} ·{" "}
-                  <ExamStatus
-                    title={item.content.title}
+            <div className="me-divided-list">
+              {items.map((item) => (
+                <article className="me-list-row me-exam-row" key={item.id}>
+                  <h3>
+                    {item.withdrawn ? (
+                      item.content.title
+                    ) : (
+                      <Link
+                        href={`/exams/${item.id}?returnTo=${encodeURIComponent("/me?view=favorites")}`}
+                      >
+                        {item.content.title}
+                      </Link>
+                    )}
+                  </h3>
+                  <p>
+                    {item.changed ? "未读 · 公告有更新" : "已读"} ·{" "}
+                    <ExamStatus
+                      title={item.content.title}
+                      disposition={item.withdrawn ? "公告已撤回" : item.content.disposition}
+                      timeline={examTimeline(item.content)}
+                      stage={item.content.stage}
+                      initialNow={now}
+                    />
+                  </p>
+                  <RegistrationDeadline
                     disposition={item.withdrawn ? "公告已撤回" : item.content.disposition}
                     timeline={examTimeline(item.content)}
                     stage={item.content.stage}
                     initialNow={now}
                   />
-                </p>
-                <RegistrationDeadline
-                  disposition={item.withdrawn ? "公告已撤回" : item.content.disposition}
-                  timeline={examTimeline(item.content)}
-                  stage={item.content.stage}
-                  initialNow={now}
-                />
-                {item.withdrawn && (
-                  <p>
-                    公告已撤回，收藏和原任务版本保留。
-                    <a href={item.canonical_url} className="underline">
-                      查看官方来源
-                    </a>
-                  </p>
-                )}
-                <ExamActions id={item.id} saved withdrawn={item.withdrawn} />
-                <form action={`/api/exams/${item.id}`}>
-                  {item.changed && !item.withdrawn && <SeenButton id={item.id} />}
-                </form>
-              </article>
-            ))}
+                  {item.withdrawn && (
+                    <p>
+                      公告已撤回，收藏和原任务版本保留。
+                      <a href={item.canonical_url} className="underline">
+                        查看官方来源
+                      </a>
+                    </p>
+                  )}
+                  <ExamActions id={item.id} saved withdrawn={item.withdrawn} />
+                  <form action={`/api/exams/${item.id}`}>
+                    {item.changed && !item.withdrawn && <SeenButton id={item.id} />}
+                  </form>
+                </article>
+              ))}
+            </div>
           </section>
         )}
         {view === "reviews" && (
-          <section className="surface space-y-4">
-            <h2 className="text-xl font-semibold">我的材料记录</h2>
-            <Link href="/tasks" className="button-primary inline-flex">
-              查看全部材料预审任务
-            </Link>
+          <section className="surface me-panel me-reviews">
+            <div className="me-panel-head">
+              <h2>我的材料记录</h2>
+              <Link href="/tasks" className="me-panel-cta">
+                查看全部材料预审任务
+              </Link>
+            </div>
             {jobs.length > 0 && (
               <details>
                 <summary>自动检查记录</summary>
@@ -250,46 +275,48 @@ export default async function Page({
                 </div>
               </details>
             )}
-            {links.map((link) => {
-              const task = store.canAccessTask(link.task_id, account.id)
-                ? store.getTask(link.task_id)
-                : undefined;
-              const item = notice(link.notice_id);
-              return (
-                <article className="space-y-3 rounded border p-4" key={link.task_id}>
-                  <p>
-                    {task ? (
-                      <Link href={`/tasks/${link.task_id}`} className="text-primary underline">
-                        {task.name}
+            <div className="me-divided-list">
+              {links.map((link) => {
+                const task = store.canAccessTask(link.task_id, account.id)
+                  ? store.getTask(link.task_id)
+                  : undefined;
+                const item = notice(link.notice_id);
+                return (
+                  <article className="me-list-row" key={link.task_id}>
+                    <p>
+                      {task ? (
+                        <Link href={`/tasks/${link.task_id}`} className="text-primary underline">
+                          {task.name}
+                        </Link>
+                      ) : (
+                        "任务已删除或无访问权限"
+                      )}{" "}
+                      · {link.stage} · {link.target || "具体对象待确认"} · 依据公告v
+                      {link.notice_version}
+                    </p>
+                    {item ? (
+                      <Link
+                        href={`/exams/${item.id}?returnTo=${encodeURIComponent("/me?view=favorites")}`}
+                        className="underline"
+                      >
+                        返回考试公告
                       </Link>
                     ) : (
-                      "任务已删除或无访问权限"
-                    )}{" "}
-                    · {link.stage} · {link.target || "具体对象待确认"} · 依据公告v
-                    {link.notice_version}
-                  </p>
-                  {item ? (
-                    <Link
-                      href={`/exams/${item.id}?returnTo=${encodeURIComponent("/me?view=favorites")}`}
-                      className="underline"
-                    >
-                      返回考试公告
-                    </Link>
-                  ) : (
-                    <p>公告已撤回，原任务快照保留。</p>
-                  )}
-                  {item && item.version !== link.notice_version && task && (
-                    <>
-                      <p>
-                        来源已有v{item.version}
-                        ，请查看新旧原文，确认后采用。采用后需要重新核对规则并复检。
-                      </p>
-                      <LinkVersionActions noticeId={item.id} taskId={link.task_id} />
-                    </>
-                  )}
-                </article>
-              );
-            })}
+                      <p>公告已撤回，原任务快照保留。</p>
+                    )}
+                    {item && item.version !== link.notice_version && task && (
+                      <>
+                        <p>
+                          来源已有v{item.version}
+                          ，请查看新旧原文，确认后采用。采用后需要重新核对规则并复检。
+                        </p>
+                        <LinkVersionActions noticeId={item.id} taskId={link.task_id} />
+                      </>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
           </section>
         )}
       </div>

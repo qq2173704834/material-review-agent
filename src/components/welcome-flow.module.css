@@ -1,0 +1,326 @@
+/* NAT-18: sunset exam island welcome flow with three-step paper form. */
+.welcome:not(#\#):not(#\#) {
+  max-width: 1040px;
+  color: #1f1b3a;
+}
+
+.hero:not(#\#):not(#\#) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 12px;
+  min-height: 420px;
+  padding: 32px;
+  border-radius: 20px;
+  background: linear-gradient(160deg, #e8e0ff 0%, #ffe8d2 55%, #d9f5f2 100%);
+  overflow: hidden;
+}
+
+.hero:not(#\#):not(#\#)::after {
+  content: "";
+  position: absolute;
+  left: -12%;
+  right: -12%;
+  bottom: -48px;
+  height: 96px;
+  border-top: 2px solid #fff8;
+  border-radius: 50% 50% 0 0;
+  background: #d9f5f280;
+  pointer-events: none;
+}
+
+.heroArt:not(#\#):not(#\#) {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 190px;
+}
+
+.heroArt svg:not(#\#):not(#\#) {
+  width: min(100%, 220px);
+  height: auto;
+}
+
+.heroCopy:not(#\#):not(#\#) {
+  position: relative;
+  z-index: 1;
+}
+
+.eyebrow:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #4b32a8;
+}
+
+.heroTitle:not(#\#):not(#\#) {
+  margin-top: 8px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.heroDescription:not(#\#):not(#\#) {
+  margin-top: 12px;
+  max-width: 34ch;
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+}
+
+.formCard:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 32px;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.stepRow:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.stepCount:not(#\#):not(#\#) {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.skipButton:not(#\#):not(#\#) {
+  min-height: 44px;
+  font-size: 13px;
+  color: #5e5878;
+  text-decoration: underline;
+}
+
+.track:not(#\#):not(#\#) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 16px 0 28px;
+}
+
+.track span:not(#\#):not(#\#) {
+  height: 6px;
+  border-radius: 999px;
+  background: #e7e2fa;
+}
+
+.track span.active:not(#\#):not(#\#) {
+  background: #6d4fd8;
+}
+
+.stepHeading:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.stepHeading svg:not(#\#):not(#\#) {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.field:not(#\#):not(#\#) {
+  display: block;
+  margin-top: 18px;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.field select:not(#\#):not(#\#) {
+  display: block;
+  margin-top: 6px;
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid #827c9a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 15px;
+  font-weight: 400;
+  padding: 8px 36px 8px 12px;
+}
+
+.hoursValue:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  margin-left: 6px;
+  color: #4b32a8;
+}
+
+.hoursNumber:not(#\#):not(#\#) {
+  font-size: 32px;
+  line-height: 40px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.hoursUnit:not(#\#):not(#\#) {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 500;
+  color: #5e5878;
+}
+
+.range:not(#\#):not(#\#) {
+  display: block;
+  width: 100%;
+  margin-top: 20px;
+  accent-color: #6d4fd8;
+  min-height: 44px;
+}
+
+.rangeEnds:not(#\#):not(#\#) {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.weaknessGrid:not(#\#):not(#\#) {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.weaknessOption:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #f7f5ff;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.weaknessOption.selected:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  background: #eee9ff;
+  color: #4b32a8;
+  font-weight: 600;
+}
+
+.error:not(#\#):not(#\#) {
+  margin-top: 12px;
+  padding: 8px 12px;
+  border: 1px solid #ad344b;
+  border-radius: 10px;
+  background: #fdebf0;
+  color: #ad344b;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.actions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #e7e2fa;
+}
+
+.prevButton:not(#\#):not(#\#) {
+  min-height: 48px;
+  padding: 0 18px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.nextButton:not(#\#):not(#\#) {
+  min-height: 48px;
+  padding: 0 22px;
+  border-radius: 10px;
+  background: #6d4fd8;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.nextButton:hover:not(:disabled):not(#\#):not(#\#) {
+  background: #4b32a8;
+}
+
+@media (max-width: 1023px) {
+  .welcome:not(#\#):not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .hero:not(#\#):not(#\#) {
+    min-height: 120px;
+    flex-direction: row;
+    align-items: center;
+    gap: 20px;
+    padding: 16px 20px;
+  }
+
+  .heroArt:not(#\#):not(#\#) {
+    min-height: 100px;
+    flex: 0 0 120px;
+  }
+
+  .heroArt svg:not(#\#):not(#\#) {
+    width: 120px;
+  }
+
+  .heroTitle:not(#\#):not(#\#) {
+    font-size: 20px;
+    line-height: 28px;
+    margin-top: 4px;
+  }
+
+  .heroDescription:not(#\#):not(#\#) {
+    margin-top: 4px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+}
+
+@media (max-width: 639px) {
+  .welcome:not(#\#):not(#\#) {
+    align-content: start;
+    min-height: auto;
+    gap: 20px;
+    padding-block: 16px;
+  }
+
+  .formCard:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .weaknessGrid:not(#\#):not(#\#) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

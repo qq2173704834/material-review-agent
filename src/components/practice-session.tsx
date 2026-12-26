@@ -15,6 +15,7 @@ import type { practiceHistory } from "@/lib/server/practice-store";
 import { MistakeSemanticSearch } from "./mistake-semantic-search";
 import { createClientId } from "@/lib/client-id";
 import { checkStudyChanges } from "@/lib/adaptive-plan";
+import { CircleCheck, CircleX, ClipboardCheck } from "lucide-react";
 
 interface Session {
   id: string;
@@ -74,12 +75,20 @@ export function PracticeSession({
     null,
   );
   const [savedPlanId, setSavedPlanId] = useState("");
+  const [previewBaseline, setPreviewBaseline] = useState<{
+    stages: PrepStage[];
+    tasks: PrepTask[];
+  } | null>(null);
+  const [previewLeaving, setPreviewLeaving] = useState(false);
+  const [selectionTick, setSelectionTick] = useState(0);
   const [preparation, setPreparation] = useState({ stages: initialStages, tasks: initialTasks });
   const isMounted = useRef(false);
+  const leaveTimer = useRef<number | null>(null);
   useEffect(() => {
     isMounted.current = true;
     return () => {
       isMounted.current = false;
+      if (leaveTimer.current) window.clearTimeout(leaveTimer.current);
     };
   }, []);
   const plan = adjustment?.planCard?.plan;
@@ -91,19 +100,24 @@ export function PracticeSession({
     [plan, planSelection],
   );
   const planValidationError = useMemo(() => {
-    if (!plan?.weekStart) return "";
+    if (!plan?.weekStart || savedPlanId === plan.id) return "";
     const selectedItems = selectedPlanIndices.flatMap((itemIndex) => {
       const item = plan.items[itemIndex];
       return item ? [item] : [];
     });
     if (!selectedItems.length) return "";
     try {
-      checkStudyChanges(preparation.tasks, selectedItems, plan.weekStart, plan.minutes);
+      checkStudyChanges(
+        (previewBaseline ?? preparation).tasks,
+        selectedItems,
+        plan.weekStart,
+        plan.minutes,
+      );
       return "";
     } catch (error) {
       return error instanceof Error ? error.message : "所选任务暂时无法验证。";
     }
-  }, [plan, selectedPlanIndices, preparation.tasks]);
+  }, [plan, savedPlanId, previewBaseline, preparation, selectedPlanIndices]);
   async function refreshPreparation(): Promise<void> {
     if (!goalId) return;
     const response = await fetch(`/api/preparation?${new URLSearchParams({ goal: goalId })}`);
@@ -131,6 +145,15 @@ export function PracticeSession({
     const value = await response.json();
     if (!response.ok) throw new Error(value.error || "计划生成失败。");
     if (!isMounted.current) return;
+    if (leaveTimer.current) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    setPreviewLeaving(false);
+    if (value?.planCard) {
+      setPreviewBaseline({ stages: preparation.stages, tasks: preparation.tasks });
+      setSelectionTick(0);
+    }
     setAdjustment(value);
   }
   const current = session?.items[index];
@@ -174,6 +197,14 @@ export function PracticeSession({
     setAnswers(next.items.map(() => []));
     setResult(null);
     setAdjustment(null);
+    setPreviewBaseline(null);
+    setPreviewLeaving(false);
+    setSelectionTick(0);
+    setSavedPlanId("");
+    if (leaveTimer.current) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
     setIndex(0);
     setConfirmMissing(false);
     if (next.items.length < count)
@@ -197,10 +228,34 @@ export function PracticeSession({
     setAnswers((previous) => previous.map((a, i) => (i === index ? values : a)));
     setConfirmMissing(false);
   }
+  function changePlanSelection(planId: string, selected: number[]): void {
+    setPlanSelection({ id: planId, indices: selected });
+    setSelectionTick((tick) => tick + 1);
+  }
+  function dismissAdjustment(): void {
+    if (leaveTimer.current) {
+      window.clearTimeout(leaveTimer.current);
+      leaveTimer.current = null;
+    }
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setAdjustment(null);
+      setPreviewBaseline(null);
+      setPreviewLeaving(false);
+      return;
+    }
+    setPreviewLeaving(true);
+    leaveTimer.current = window.setTimeout(() => {
+      if (!isMounted.current) return;
+      leaveTimer.current = null;
+      setAdjustment(null);
+      setPreviewBaseline(null);
+      setPreviewLeaving(false);
+    }, 200);
+  }
   return (
-    <div className="mx-auto max-w-3xl space-y-5">
-      <h1 className="text-3xl font-semibold">专项练习</h1>
-      <section className="surface space-y-4">
+    <div className="practice-book mx-auto space-y-5">
+      <h1 className="practice-title">专项练习</h1>
+      <section className="practice-entry surface">
         <label>
           知识点（选填）
           <input
@@ -232,42 +287,54 @@ export function PracticeSession({
       </section>
       {message && <p role="status">{message}</p>}
       {current && !result && (
-        <section className="surface space-y-4">
-          <p>
+        <section className="practice-question surface">
+          <p className="practice-meta">
             {session?.mode === "mock" ? "模拟练习" : "AI 生成"} · 第 {index + 1} /{" "}
             {session?.items.length} 题 · {current.kind}
           </p>
+          <div className="practice-progress" aria-hidden="true">
+            <span style={{ width: `${((index + 1) / (session?.items.length || 1)) * 100}%` }} />
+          </div>
           {current.audioScript && <ListeningPlayer script={current.audioScript} />}
-          <h2 className="text-lg font-semibold">{current.stem}</h2>
+          <h2 className="practice-stem">{current.stem}</h2>
           {current.options.length ? (
-            current.options.map((option) => (
-              <label key={option} className="flex min-h-11 items-center gap-2">
-                <input
-                  type={current.kind === "多选" ? "checkbox" : "radio"}
-                  checked={answers[index]?.includes(option) || false}
-                  onChange={(e) =>
-                    change(
-                      current.kind === "多选"
-                        ? e.target.checked
-                          ? [...(answers[index] || []), option]
-                          : (answers[index] || []).filter((a) => a !== option)
-                        : [option],
-                    )
+            <div className="practice-options">
+              {current.options.map((option) => (
+                <label
+                  key={option}
+                  className={
+                    answers[index]?.includes(option)
+                      ? "practice-option is-selected"
+                      : "practice-option"
                   }
-                />
-                {option}
-              </label>
-            ))
+                >
+                  <input
+                    type={current.kind === "多选" ? "checkbox" : "radio"}
+                    checked={answers[index]?.includes(option) || false}
+                    onChange={(e) =>
+                      change(
+                        current.kind === "多选"
+                          ? e.target.checked
+                            ? [...(answers[index] || []), option]
+                            : (answers[index] || []).filter((a) => a !== option)
+                          : [option],
+                      )
+                    }
+                  />
+                  <span>{option}</span>
+                </label>
+              ))}
+            </div>
           ) : (
             <textarea
               aria-label="我的答案"
-              className="w-full rounded border p-3"
+              className="practice-textarea w-full rounded-[10px] border p-3"
               maxLength={1500}
               value={answers[index]?.[0] || ""}
               onChange={(e) => change([e.target.value])}
             />
           )}
-          <div className="flex flex-wrap gap-2">
+          <div className="practice-footer">
             <button
               className="button-secondary"
               disabled={busy || index === 0}
@@ -288,16 +355,21 @@ export function PracticeSession({
         </section>
       )}
       {result && (
-        <section className="surface space-y-3">
-          <div className="whale-hero">
-            <AssistantMascot
-              mood={result.grades.some((grade) => grade.points > 0) ? "complete" : "idle"}
-            />
+        <section className="practice-result surface">
+          <div className="practice-summary">
+            <div className="whale-hero">
+              <AssistantMascot
+                mood={result.grades.some((grade) => grade.points > 0) ? "complete" : "idle"}
+              />
+            </div>
+            <h2>
+              本次得分{" "}
+              <span className="practice-score-num">
+                {Number(result.grades.reduce((a, g) => a + g.points, 0).toFixed(2))}
+              </span>{" "}
+              / <span className="practice-score-total">{result.questions.length}</span>
+            </h2>
           </div>
-          <h2>
-            本次得分 {Number(result.grades.reduce((a, g) => a + g.points, 0).toFixed(2))} /{" "}
-            {result.questions.length}
-          </h2>
           {goalId && (
             <button
               className="button-secondary min-h-11"
@@ -309,43 +381,66 @@ export function PracticeSession({
           )}
           {adjustment?.planCard ? (
             <PreparationVoyage
-              key={adjustment.planCard.plan.id}
-              stages={preparation.stages}
-              tasks={preparation.tasks}
+              key={`voyage-${adjustment.planCard.plan.id}`}
+              stages={(previewBaseline ?? preparation).stages}
+              tasks={(previewBaseline ?? preparation).tasks}
               topics={history.topics}
               today={new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(
                 new Date(initialNow),
               )}
-              proposal={
-                adjustment.planCard.plan.id === savedPlanId ? undefined : adjustment.planCard.plan
-              }
+              proposal={adjustment.planCard.plan}
               selectedIndices={selectedPlanIndices}
               goalId={goalId}
               title="航线调整预览"
               view="preview"
+              saved={adjustment.planCard.plan.id === savedPlanId}
+              leaving={previewLeaving}
+              selectionTick={selectionTick}
             />
           ) : null}
           {adjustment?.planCard ? (
             <AgentPlanCard
-              key={adjustment.planCard.plan.id}
+              key={`plan-${adjustment.planCard.plan.id}`}
               card={adjustment.planCard}
               selectedIndices={selectedPlanIndices}
               validationError={planValidationError}
               onSelectionChange={(indices) =>
-                setPlanSelection({ id: adjustment.planCard!.plan.id, indices })
+                changePlanSelection(adjustment.planCard!.plan.id, indices)
               }
               onConfirmed={refreshPreparation}
               onRetrySaved={refreshPreparation}
-              onDismissed={() => setAdjustment(null)}
+              onDismissed={dismissAdjustment}
             />
           ) : (
             adjustment && <p>{adjustment.answer}</p>
           )}
           {result.questions.map((q, i) => (
-            <details key={i}>
-              <summary className="min-h-11">
-                {result.grades[i]?.correct ? "答对" : "需复习"} · {q.stem}
+            <details key={i} className="practice-result-item">
+              <summary className="practice-result-summary">
+                <span
+                  className={
+                    result.grades[i]?.correct
+                      ? "practice-result-icon"
+                      : "practice-result-icon is-wrong"
+                  }
+                >
+                  {result.grades[i]?.correct ? (
+                    <CircleCheck size={20} strokeWidth={1.8} aria-hidden="true" />
+                  ) : (
+                    <CircleX size={20} strokeWidth={1.8} aria-hidden="true" />
+                  )}
+                </span>
+                <span>{result.grades[i]?.correct ? "答对" : "需复习"}</span>
+                {q.kind === "简答" && (
+                  <span className="practice-selfcheck">
+                    <ClipboardCheck size={18} strokeWidth={1.8} aria-hidden="true" />
+                    需自评
+                  </span>
+                )}
+                <span className="practice-result-stem">{q.stem}</span>
               </summary>
+              <p className="practice-original">原题：{q.stem}</p>
+              <p className="practice-mine">我的作答：{answers[i]?.join("、") || "未答"}</p>
               <p>参考答案：{q.answers.join("、")}</p>
               {q.audioScript && <ListeningPlayer script={q.audioScript} revealed />}
               <p>
@@ -390,37 +485,47 @@ export function PracticeSession({
         </WhaleEmptyState>
       )}
       {!!history.mistakes.length && (
-        <section className="surface space-y-2">
+        <section className="practice-mistakes surface">
           <h2>错题本</h2>
-          <MistakeSemanticSearch
-            accountId={accountId}
-            mistakes={searchableMistakes}
-            onVisibleChange={onSearchResults}
-          />
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={showMastered}
-              onChange={(event) => setShowMastered(event.target.checked)}
+          <div className="practice-filters">
+            <MistakeSemanticSearch
+              accountId={accountId}
+              mistakes={searchableMistakes}
+              onVisibleChange={onSearchResults}
             />
-            查看已掌握
-          </label>
-          <label className="flex min-h-11 items-center gap-2">
-            <input
-              type="checkbox"
-              checked={dueOnly}
-              onChange={(event) => setDueOnly(event.target.checked)}
-            />
-            只看今天到期
-          </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={showMastered}
+                onChange={(event) => setShowMastered(event.target.checked)}
+              />
+              查看已掌握
+            </label>
+            <label className="flex min-h-11 items-center gap-2">
+              <input
+                type="checkbox"
+                checked={dueOnly}
+                onChange={(event) => setDueOnly(event.target.checked)}
+              />
+              只看今天到期
+            </label>
+          </div>
           {history.mistakes
             .filter((m) => m.mastered === showMastered)
             .filter((m) => !searchIds || searchIds.includes(m.id))
             .filter((m) => !dueOnly || (m.nextReviewAt <= initialNow && !m.mastered))
             .map((m) => (
-              <details key={m.id}>
-                <summary className="min-h-11">
-                  {m.mastered ? "已掌握" : "待复习"} · {m.stem}
+              <details key={m.id} className="practice-mistake-item">
+                <summary className="practice-mistake-summary">
+                  <span className="practice-mistake-state">{m.mastered ? "已掌握" : "待复习"}</span>
+                  <span className="practice-mistake-stem">{m.stem}</span>
+                  <span className="practice-mistake-meta">
+                    {m.mastered
+                      ? "已掌握"
+                      : m.nextReviewAt <= initialNow
+                        ? `已到期 · 间隔 ${m.intervalDays} 天`
+                        : `下次复习：${new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", dateStyle: "medium" }).format(m.nextReviewAt)}`}
+                  </span>
                 </summary>
                 <p>
                   {new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai" }).format(

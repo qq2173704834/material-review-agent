@@ -1,0 +1,108 @@
+/* NAT-18: quiet local access identity form. */
+.accessShell:not(#\#):not(#\#) {
+  max-width: 460px;
+  padding: 32px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  color: #1f1b3a;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.titleRow:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.titleIcon:not(#\#):not(#\#) {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: #eee9ff;
+  color: #6d4fd8;
+}
+
+.titleIcon svg:not(#\#):not(#\#) {
+  width: 20px;
+  height: 20px;
+  stroke-width: 1.8;
+}
+
+.accessShell h1:not(#\#):not(#\#) {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.description:not(#\#):not(#\#) {
+  margin: 16px 0;
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+}
+
+.accessShell form:not(#\#):not(#\#) {
+  display: grid;
+  gap: 16px;
+}
+
+.accessShell label:not(#\#):not(#\#) {
+  display: block;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.accessShell input:not(#\#):not(#\#) {
+  display: block;
+  margin-top: 6px;
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid #827c9a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 15px;
+  padding: 8px 12px;
+}
+
+.submitButton:not(#\#):not(#\#) {
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 10px;
+  background: #6d4fd8;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.logoutButton:not(#\#):not(#\#) {
+  margin-top: 24px;
+  min-height: 44px;
+  font-size: 14px;
+  color: #5e5878;
+  text-decoration: underline;
+}
+
+.accessShell [role="status"]:not(#\#):not(#\#) {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #ad344b;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 639px) {
+  .accessShell:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .accessShell h1:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}

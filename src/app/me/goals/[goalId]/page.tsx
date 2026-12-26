@@ -14,6 +14,8 @@ import { sessionAccount } from "@/lib/server/account-auth";
 import { studentGoal } from "@/lib/server/student-goals";
 import { notice, noticeVersion } from "@/lib/server/exam-store";
 import { GoalMaterialAction } from "@/components/goal-material-action";
+import { FileText } from "lucide-react";
+import styles from "./goal-page.module.css";
 export const dynamic = "force-dynamic";
 export default async function GoalPage({
   params,
@@ -45,11 +47,11 @@ export default async function GoalPage({
     .all(account.id, goal.id);
   return (
     <AppShell activePage="me">
-      <div className="space-y-6">
-        <Link href="/me" className="underline">
+      <div className={`${styles.goalPage} space-y-6`}>
+        <Link href="/me" className={styles.backLink}>
           返回个人中心
         </Link>
-        <h1 className="text-3xl font-semibold">考试材料自查</h1>
+        <h1 className={styles.heading}>考试材料自查</h1>
         <p>提交前，检查报名材料是否齐全、格式是否符合要求，及时发现需要补充或修改的地方。</p>
         <p>
           {CATEGORY_LABELS[goal.category]} · {goal.region} · {goal.edition} ·{" "}
@@ -63,8 +65,11 @@ export default async function GoalPage({
           查看目标学习资源
         </Link>
         {current ? (
-          <section className="space-y-4 rounded border p-5">
-            <h2 className="text-xl font-semibold">关联公告：{current.content.title}</h2>
+          <section className={`${styles.noticePanel} space-y-4`}>
+            <h2 className={styles.noticeTitle}>
+              <FileText aria-hidden="true" />
+              关联公告：{current.content.title}
+            </h2>
             <p>
               目标保存版本 v{goal.noticeVersion}；当前已发布 v{current.version}
               。公告变化需核对差异后明确采用，不能自动覆盖规则。
@@ -85,18 +90,18 @@ export default async function GoalPage({
             />
           </section>
         ) : (
-          <section className="rounded border p-5">
+          <section className={styles.noticePanel}>
             <p>尚无关联公告。请从考试中心选择对应地区和考期的公告，再编辑目标进行关联。</p>
             <Link href="/exams" className="underline">
               选择官方考试公告
             </Link>
           </section>
         )}
-        <section className="space-y-2">
-          <h2 className="font-semibold">自动执行记录</h2>
+        <section className={`${styles.historyPanel} space-y-3`}>
+          <h2 className={styles.historyTitle}>自动执行记录</h2>
           <p>{goalReviewReadiness(account.id, goal.id)}</p>
           {last && (
-            <div className="rounded border p-3">
+            <div className={styles.historyEntry}>
               <p>
                 上次实际执行：{last.completedAt || last.createdAt} ·{" "}
                 {

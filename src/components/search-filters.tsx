@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactElement } from "react";
 import { RotateCcw, Search, X } from "lucide-react";
 import { filterDependencies } from "@/lib/search-filters";
+import styles from "./exams/exam-center.module.css";
 
 export interface SearchField {
   name: string;
@@ -11,6 +12,7 @@ export interface SearchField {
   options?: { value: string; label: string }[];
   checkbox?: boolean;
 }
+
 export function SearchFilters({
   path,
   filters,
@@ -25,44 +27,52 @@ export function SearchFilters({
   submit: string;
 }): ReactElement {
   const fields = [...common, ...extra];
-  function field(item: SearchField): ReactElement {
+  const keywords = common.filter((item) => !item.options && !item.checkbox);
+  const conditions = common.filter((item) => item.options || item.checkbox);
+  function field(item: SearchField, variant?: "keyword" | "condition"): ReactElement {
+    const wrapperClass = [
+      styles.filterField,
+      variant === "keyword" ? styles.filterFieldWide : "",
+      variant === "condition" ? styles.filterFieldNarrow : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    if (item.checkbox) {
+      return (
+        <label key={item.name} className={styles.filterCheckbox}>
+          <input
+            type="checkbox"
+            name={item.name}
+            value="1"
+            defaultChecked={filters[item.name] === "1"}
+          />
+          {item.label}
+        </label>
+      );
+    }
     return (
-      <label key={item.name}>
-        {item.checkbox ? (
-          <>
-            <input
-              type="checkbox"
-              name={item.name}
-              value="1"
-              defaultChecked={filters[item.name] === "1"}
-            />{" "}
-            {item.label}
-          </>
+      <label key={item.name} className={wrapperClass}>
+        {item.label}
+        {item.options ? (
+          <select
+            className={styles.filterControl}
+            name={item.name}
+            defaultValue={filters[item.name] ?? ""}
+          >
+            <option value="">全部</option>
+            {item.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         ) : (
-          <>
-            {item.label}
-            {item.options ? (
-              <select
-                className="mt-1 w-full rounded border p-2"
-                name={item.name}
-                defaultValue={filters[item.name] ?? ""}
-              >
-                <option value="">全部</option>
-                {item.options.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input
-                name={item.name}
-                maxLength={120}
-                defaultValue={filters[item.name]}
-                className="mt-1 w-full rounded border p-2"
-              />
-            )}
-          </>
+          <input
+            name={item.name}
+            maxLength={120}
+            defaultValue={filters[item.name]}
+            className={styles.filterControl}
+          />
         )}
       </label>
     );
@@ -71,7 +81,7 @@ export function SearchFilters({
     item.checkbox ? filters[item.name] === "1" : filters[item.name],
   );
   return (
-    <section className="surface space-y-4">
+    <section className={styles.filterPanel}>
       <form
         action={path}
         key={JSON.stringify(filters)}
@@ -86,22 +96,28 @@ export function SearchFilters({
           }
         }}
       >
-        <div className="filter-bar">
-          {common.map(field)}
-          {extra.length > 0 && <FilterSheet>{extra.map(field)}</FilterSheet>}
-
-          <button className="button-primary">
-            <Search size={16} />
-            {submit}
-          </button>
-          <Link className="button-secondary" href={path}>
-            <RotateCcw size={16} />
-            重置
-          </Link>
+        <div className={styles.filterRow}>
+          {keywords.length > 0 && (
+            <div className={styles.filterKeyword}>
+              {keywords.map((item) => field(item, "keyword"))}
+            </div>
+          )}
+          <div className={styles.filterConditions}>
+            {conditions.map((item) => field(item, "condition"))}
+            {extra.length > 0 && <FilterSheet>{extra.map((item) => field(item))}</FilterSheet>}
+            <button className={styles.filterSubmit}>
+              <Search size={16} aria-hidden="true" />
+              {submit}
+            </button>
+            <Link className={styles.filterAction} href={path}>
+              <RotateCcw size={16} aria-hidden="true" />
+              重置
+            </Link>
+          </div>
         </div>
       </form>
       {applied.length > 0 && (
-        <div className="flex flex-wrap gap-2" aria-label="已应用筛选">
+        <div className={styles.appliedRow} aria-label="已应用筛选">
           {applied.map((item) => {
             const params = new URLSearchParams(
               Object.entries(filters).filter((entry): entry is [string, string] => !!entry[1]),

@@ -2,6 +2,8 @@
 
 import { FilePicker } from "./file-picker";
 import { containsInstructionOverride } from "@/lib/instruction-isolation";
+import { Upload } from "lucide-react";
+import styles from "./material-upload.module.css";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { MaterialRevisionEditor } from "./material-revision";
@@ -33,11 +35,11 @@ export function MaterialUpload({
     setMaterials(initialMaterials);
   }
   return (
-    <section aria-labelledby="materials-heading" className="min-w-0">
-      <h3 id="materials-heading" className="text-sm font-semibold">
+    <section aria-labelledby="materials-heading" className={`${styles.upload} min-w-0`}>
+      <h3 id="materials-heading" className={styles.heading}>
         上传待审查材料
       </h3>
-      <p className="mt-2 text-xs leading-6 text-muted-foreground">
+      <p className={styles.limits}>
         支持：PDF、DOCX、TXT、XLSX、CSV、JPG/JPEG、PNG、MD、JSON、YAML/YML、ZIP、MP4、WEBM、MOV
       </p>
       <div
@@ -46,9 +48,10 @@ export function MaterialUpload({
           event.preventDefault();
           queue.enqueue(Array.from(event.dataTransfer.files));
         }}
-        className="mt-4 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4"
+        className={styles.dropzone}
       >
-        <label htmlFor="material-files" className="block text-sm font-medium">
+        <label htmlFor="material-files" className={styles.dropzoneLabel}>
+          <Upload aria-hidden="true" />
           选择或拖入文件，自动上传并读取
         </label>
         <FilePicker
@@ -70,21 +73,19 @@ export function MaterialUpload({
       ) : (
         <ul className="mt-5 divide-y divide-border border-y border-border">
           {materials.map((material) => (
-            <li key={material.id} id={`material-${material.id}`} className="scroll-mt-6 py-4">
+            <li
+              key={material.id}
+              id={`material-${material.id}`}
+              className={`${styles.materialRow} scroll-mt-6`}
+            >
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
-                  <p className="break-words text-sm font-medium">{material.originalFileName}</p>
+                  <p className={styles.fileName}>{material.originalFileName}</p>
                   {material.segments.some((segment) =>
                     containsInstructionOverride(segment.text),
-                  ) && (
-                    <p className="mt-1 text-xs text-amber-800">
-                      该内容含疑似指令文字，已按普通内容处理。
-                    </p>
-                  )}
+                  ) && <p className={styles.warning}>该内容含疑似指令文字，已按普通内容处理。</p>}
                 </div>
-                <span className="text-xs font-medium text-muted-foreground">
-                  {statusLabels[material.parseStatus]}
-                </span>
+                <span className={styles.status}>{statusLabels[material.parseStatus]}</span>
               </div>
               <a
                 className="mt-2 inline-block text-xs text-primary underline"

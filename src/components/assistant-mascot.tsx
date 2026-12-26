@@ -135,11 +135,13 @@ export function AssistantMascot({
   mood = "idle",
   interactive = false,
   size = 48,
+  panel = false,
 }: {
   thinking?: boolean;
   mood?: Mood;
   interactive?: boolean;
   size?: number;
+  panel?: boolean;
 }): ReactElement {
   const state = thinking ? "thinking" : mood;
   const coatId = useId();
@@ -245,6 +247,50 @@ export function AssistantMascot({
         <path d="M35 57L28 53L29 63L36 60L43 64L46 54L38 57" fill="#17546e" />
         <circle cx="37" cy="58" r="2.6" fill="#f5faff" />
       </g>
+      {panel && (
+        <g className="mascot-panel-fx" aria-hidden="true">
+          <g className="mascot-bubbles">
+            <circle className="mascot-bubble" cx="66" cy="22" r="2" fill="#6d4fd8" />
+            <circle className="mascot-bubble" cx="72" cy="19" r="2" fill="#8b74e4" />
+            <circle className="mascot-bubble" cx="78" cy="22" r="2" fill="#a795ec" />
+          </g>
+          <g className="mascot-book">
+            <path
+              d="M62 16q8-5 16 0v12q-8-5-16 0zm0 0q-8-5-16 0v12q8-5 16 0"
+              fill="#fff"
+              stroke="#6d4fd8"
+              strokeWidth="1.6"
+            />
+            <path d="M62 16v12" stroke="#6d4fd8" strokeWidth="1.6" />
+          </g>
+          <g className="mascot-map">
+            <path
+              d="M60 16l8-4 9 4 8-4v14l-8 4-9-4-8 4z"
+              fill="#eef9ff"
+              stroke="#6d4fd8"
+              strokeWidth="1.6"
+            />
+            <path d="M64 20l4 2 9-4M68 22v8" fill="none" stroke="#2ea98b" strokeWidth="1.4" />
+          </g>
+          <g className="mascot-route">
+            <path
+              d="M58 26q10-12 24-6"
+              fill="none"
+              stroke="#6d4fd8"
+              strokeWidth="2"
+              strokeDasharray="4 3"
+            />
+            <circle cx="82" cy="20" r="2.4" fill="#6d4fd8" />
+          </g>
+          <g className="mascot-sparkle">
+            <path d="M70 10l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ff9a3c" />
+            <path
+              d="M8 16l1.5 3.5 3.5 1.5-3.5 1.5-1.5 3.5-1.5-3.5-3.5-1.5 3.5-1.5z"
+              fill="#ff9a3c"
+            />
+          </g>
+        </g>
+      )}
     </svg>
   );
 }

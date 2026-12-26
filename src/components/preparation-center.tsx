@@ -16,9 +16,11 @@ import {
   Check,
   ClipboardCheck,
   LoaderCircle,
+  Lock,
   Plus,
   Route,
   Sparkles,
+  Target,
   Trash2,
 } from "lucide-react";
 import type { PrepState, PrepTask, PrepStage, PrepAssessment } from "@/domain/preparation";
@@ -28,10 +30,11 @@ import { beijingDay } from "@/lib/portal-feed";
 import { notifyScheduleChanged } from "@/components/schedule-refresh";
 import { useUnsavedChanges } from "@/lib/use-unsaved-changes";
 import { BrowsePosition } from "@/components/browse-back";
-import { countdownLabel, formatExamTime } from "@/lib/goal-schedule";
+import { countdownLabel } from "@/lib/goal-schedule";
 import { learningDays, learningSummary, prepProgress, comparableScores } from "@/lib/preparation";
 import { PreparationVoyage } from "./preparation-voyage";
-import type { TopicProgress } from "@/lib/server/practice-store";
+import { TopicProgressList } from "./topic-progress";
+import type { PracticeMistake, TopicProgress } from "@/lib/server/practice-store";
 
 export interface PrepResource {
   id: string;
@@ -89,6 +92,8 @@ export function PreparationCenter({
   materialStatus,
   files,
   topics,
+  mistakes = [],
+  practiceHref,
   initialNow,
   initialView,
   initialStage,
@@ -104,6 +109,8 @@ export function PreparationCenter({
   materialStatus: string;
   files: { id: string; name: string; version: number; parseStatus: string; taskId: string }[];
   topics: TopicProgress[];
+  mistakes?: PracticeMistake[];
+  practiceHref?: string;
   initialNow: number;
   initialView: string;
   initialStage: string;
@@ -139,6 +146,7 @@ export function PreparationCenter({
     [planPreference, setPlanPreference] = useState(""),
     [planDay, setPlanDay] = useState(""),
     [heatPeriod, setHeatPeriod] = useState(84);
+  const heatScroll = useRef<HTMLDivElement | null>(null);
   const [selectedMaterial, setSelectedMaterial] = useState(materials[0]?.id ?? ""),
     [selectedFile, setSelectedFile] = useState(""),
     [heatMetric, setHeatMetric] = useState("tasks"),
@@ -160,6 +168,10 @@ export function PreparationCenter({
     const timer = setTimeout(() => setMessage(""), 2200);
     return () => clearTimeout(timer);
   }, [message]);
+  useEffect(() => {
+    if (view !== "records" || !heatScroll.current) return;
+    heatScroll.current.scrollLeft = heatScroll.current.scrollWidth;
+  }, [view, heatPeriod]);
   useEffect(() => {
     const restore = (): void => {
       const next = new URL(location.href).searchParams.get("view") ?? "overview";
@@ -237,8 +249,8 @@ export function PreparationCenter({
       <div className="prep-tasks">
         {tasks.length ? (
           tasks.map((task) => (
-            <div key={task.id} className="prep-task-row">
-              <label>
+            <div key={task.id} className={`prep-task-row${task.doneOn ? " prep-task-done" : ""}`}>
+              <label className="prep-task-check">
                 <input
                   aria-label={`完成：${task.title}`}
                   disabled={busy}
@@ -251,27 +263,32 @@ export function PreparationCenter({
                     })
                   }
                 />
-                <span className={task.doneOn ? "line-through text-muted-foreground" : ""}>
-                  {task.title}
-                </span>
+                <span className="prep-task-title">{task.title}</span>
               </label>
-              <span className="text-xs text-muted-foreground">
-                {task.minutes}分钟{task.date ? ` · ${task.date}` : " · 未排期"}
-                {task.locked ? " · 保留安排" : ""}
+              <span className="prep-task-meta">
+                <span className="prep-task-date">{task.date || "未排期"}</span>
+                <span className="prep-task-minutes">{task.minutes} 分钟</span>
+                {task.locked && (
+                  <span className="prep-task-lock">
+                    <Lock size={13} aria-hidden="true" />
+                    保留安排 · 已锁定，不参与重排与替换
+                  </span>
+                )}
                 {task.resourceId &&
                 resources.some(
                   (resource) =>
                     resource.id === task.resourceId &&
                     task.resourceVersion &&
                     resource.version !== task.resourceVersion,
-                )
-                  ? " · 资料有更新，可查看新版"
-                  : ""}
-                {task.resourceId && !resources.some((resource) => resource.id === task.resourceId)
-                  ? " · 关联资料已不可用，可编辑替换"
-                  : ""}
+                ) ? (
+                  <span className="prep-task-note">资料有更新，可查看新版</span>
+                ) : null}
+                {task.resourceId &&
+                !resources.some((resource) => resource.id === task.resourceId) ? (
+                  <span className="prep-task-note">关联资料已不可用，可编辑替换</span>
+                ) : null}
               </span>
-              <div className="flex flex-wrap gap-2">
+              <div className="prep-task-actions">
                 {task.resourceId && (
                   <Link
                     className="prep-link"
@@ -292,6 +309,7 @@ export function PreparationCenter({
                 </button>
                 <button
                   aria-label={`删除任务：${task.title}`}
+                  className="prep-icon-button"
                   type="button"
                   disabled={busy}
                   onClick={() => {
@@ -305,11 +323,66 @@ export function PreparationCenter({
             </div>
           ))
         ) : (
-          <p className="prep-muted">这里还没有任务，可以添加一个小目标。</p>
+          <p className="prep-empty-line">这里还没有任务，可以添加一个小目标。</p>
         )}
       </div>
     );
   }
+  const stateText =
+    goal.state === "active" ? "备考中" : goal.state === "paused" ? "已暂停" : "已归档";
+  const todayDone = state.tasks.filter((task) => task.date === today && task.doneOn).length;
+  const todayTotal = state.tasks.filter((task) => task.date === today).length;
+  const selectedDaily = new Map<string, number>();
+  for (const index of selected) {
+    const item = draftItems[index];
+    if (!item) continue;
+    selectedDaily.set(item.date, (selectedDaily.get(item.date) ?? 0) + item.minutes);
+  }
+  const overBudgetDays = draft
+    ? [...selectedDaily.entries()]
+        .filter(([, total]) => total > draft.minutes)
+        .sort(([a], [b]) => a.localeCompare(b))
+    : [];
+  const selectedTotal = [...selectedDaily.values()].reduce((sum, value) => sum + value, 0);
+  const lockedForDraft = draft
+    ? state.tasks.filter(
+        (task) =>
+          task.locked &&
+          !task.doneOn &&
+          selected.some((index) => draftItems[index]?.date === task.date),
+      )
+    : [];
+  const heatMax = heatMetric === "tasks" ? 10 : 120;
+  const heatDates = Array.from({ length: heatPeriod }, (_, index) =>
+    shiftDay(today, index - heatPeriod + 1),
+  );
+  const heatCell = (value: number): { backgroundColor: string; color: string } => {
+    if (!value) return { backgroundColor: "#F0EFF5", color: "#5E5878" };
+    const ratio = Math.min(1, value / heatMax);
+    const lightSide = ratio <= 0.55;
+    const progress = lightSide ? ratio / 0.55 : (ratio - 0.55) / 0.45;
+    const from = lightSide ? [238, 231, 255] : [109, 79, 216];
+    const to = lightSide ? [168, 146, 235] : [75, 50, 168];
+    const channels = from.map((channel, index) =>
+      Math.round(channel + (to[index]! - channel) * progress),
+    );
+    const channelValue = (part: number): number => {
+      const normalized = part / 255;
+      return normalized <= 0.03928
+        ? normalized / 12.92
+        : Math.pow((normalized + 0.055) / 1.055, 2.4);
+    };
+    const luminance =
+      0.2126 * channelValue(channels[0]!) +
+      0.7152 * channelValue(channels[1]!) +
+      0.0722 * channelValue(channels[2]!);
+    const contrast = (other: number): number =>
+      (Math.max(luminance, other) + 0.05) / (Math.min(luminance, other) + 0.05);
+    const light = contrast(1) >= contrast(0.0115) ? "#FFFFFF" : "#1F1B3A";
+    return { backgroundColor: `rgb(${channels.join(",")})`, color: light };
+  };
+  const tabItems = views;
+
   async function generate(form: HTMLFormElement): Promise<void> {
     if (pending.current) return;
     pending.current = true;
@@ -354,28 +427,46 @@ export function PreparationCenter({
     }
   }
   return (
-    <div className="prep-center space-y-6">
+    <div className={`prep-center${recordsOnly ? " prep-center-records" : ""}`}>
       <BrowsePosition identity={goal.id} />
-      <header className="page-heading">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <header className="page-heading prep-head">
+        <div className="prep-head-copy">
           <h1 className="text-3xl font-semibold">{recordsOnly ? "学习记录" : "目标详情"}</h1>
+          <p className="prep-head-sub">
+            {recordsOnly ? "回看每一天的坚持，调整下一步。" : "安排今天，稳步备考。"}
+          </p>
+        </div>
+        <div className="prep-head-actions">
+          {practiceHref && (
+            <Link className="button-secondary" href={practiceHref}>
+              练 5 题
+            </Link>
+          )}
+          {!recordsOnly && (
+            <Link className="button-secondary" href={`/me/records?goal=${goal.id}`}>
+              查看学习记录
+            </Link>
+          )}
           <Link className="button-secondary" href="/me">
             管理考试目标
           </Link>
         </div>
-        <p className="mt-2">安排今天，稳步备考。</p>
       </header>
-      <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold">{CATEGORY_LABELS[goal.category]}</h2>
-        <span className="prep-badge">
-          {goal.region} · {goal.edition}
+      <div className="prep-goalbar">
+        <span className="prep-goalbar-mark" aria-hidden="true">
+          <Target size={20} strokeWidth={1.8} />
         </span>
-        <span className="text-sm">
-          {goal.state === "active" ? "备考中" : goal.state === "paused" ? "已暂停" : "已归档"}
-        </span>
+        <div className="prep-goalbar-text">
+          <h2 className="prep-goalbar-name">{CATEGORY_LABELS[goal.category]}</h2>
+          <p className="prep-goalbar-meta">
+            <span className="prep-pill">{goal.region}</span>
+            <span className="prep-pill">{goal.edition}</span>
+            <span className="prep-state">{stateText}</span>
+          </p>
+        </div>
         {goals.length > 1 && (
-          <label className="ml-auto">
-            切换目标{" "}
+          <label className="prep-switcher">
+            <span>切换目标</span>
             <select
               aria-label="切换备考目标"
               value={goal.id}
@@ -402,8 +493,8 @@ export function PreparationCenter({
         )}
       </div>
       {!recordsOnly && (
-        <nav className="page-tabs" aria-label="备考中心页面">
-          {views.map(([id, label]) => (
+        <nav className="prep-tabs" aria-label="备考中心页面">
+          {tabItems.map(([id, label]) => (
             <button
               type="button"
               key={id}
@@ -414,11 +505,6 @@ export function PreparationCenter({
             </button>
           ))}
         </nav>
-      )}
-      {!recordsOnly && (
-        <Link className="text-sm text-primary underline" href={`/me/records?goal=${goal.id}`}>
-          查看此目标的学习记录 →
-        </Link>
       )}
       <div aria-live="polite" className="prep-feedback">
         {busy ? (
@@ -457,73 +543,66 @@ export function PreparationCenter({
       </div>
       {view === "overview" && (
         <>
-          <section className="prep-hero">
-            <div>
-              <span className="prep-badge">我的主要目标</span>
-              <h2 className="my-3 text-2xl font-semibold">今天，也离目标近一点</h2>
-              <p className="prep-muted">
-                {goal.minutesPerDay ? `每天${goal.minutesPerDay}分钟` : "每日学习时长未设置"} ·{" "}
-                {goal.studyStage}
+          <section className="prep-summary" aria-label="备考进度摘要">
+            <div className="prep-summary-copy">
+              <span className="prep-summary-eyebrow">备考概览 · {goal.studyStage}</span>
+              <h2>今天，也离目标近一点</h2>
+              <p className="prep-summary-sub">
+                {goal.minutesPerDay ? `每天 ${goal.minutesPerDay} 分钟` : "每日学习时长未设置"}
+                {upcoming[0]
+                  ? ` · ${upcoming[0].label}：${countdownLabel(upcoming[0].date, now)}`
+                  : " · 暂无近期安排"}
               </p>
               <button
-                className="button-primary mt-5"
+                className="button-primary prep-summary-action"
                 onClick={() => {
                   const next = state.tasks.find((task) => !task.doneOn);
                   if (next) setStageId(next.stageId);
                   navigate("roadmap");
                 }}
               >
-                {state.tasks.some((task) => !task.doneOn) ? "继续学习" : "制定学习路线"}{" "}
+                {state.tasks.some((task) => !task.doneOn) ? "继续学习" : "制定学习路线"}
                 <ArrowRight size={16} />
               </button>
             </div>
             <div
-              className="prep-progress-visual"
+              className="prep-summary-progress"
               aria-label={`计划任务已完成${progress.completed}项，共${progress.total}项`}
             >
-              <svg viewBox="0 0 120 120" aria-hidden="true">
-                <circle cx="60" cy="60" r="49" fill="none" stroke="#e8e2fa" strokeWidth="8" />
-                <circle
-                  cx="60"
-                  cy="60"
-                  r="49"
-                  fill="none"
-                  stroke="#6c55ce"
-                  strokeWidth="8"
-                  strokeLinecap="round"
-                  pathLength="100"
-                  strokeDasharray={`${progress.percent} 100`}
-                  transform="rotate(-90 60 60)"
-                />
-              </svg>
-              <span>
-                <strong>{progress.total ? `${progress.percent}%` : "待开始"}</strong>
-                <small>计划任务进度</small>
-              </span>
-            </div>
-            <div className="prep-countdown">
-              <p>{upcoming[0]?.label ?? "考试时间"}</p>
-              <strong>
-                {upcoming[0] ? countdownLabel(upcoming[0].date, now) : "暂无近期安排"}
-              </strong>
-              {upcoming[0] && <p>{formatExamTime(upcoming[0].date)}</p>}
+              <p className="prep-summary-label">已完成 / 总量</p>
+              <p className="prep-summary-count">
+                {progress.completed}
+                <span> / {progress.total}</span>
+              </p>
+              <div
+                className="prep-progress-line"
+                role="progressbar"
+                aria-label="计划任务完成比例"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress.percent}
+              >
+                <span style={{ width: `${progress.percent}%` }} />
+              </div>
+              <p className="prep-summary-percent">
+                {progress.total ? `已完成 ${progress.percent}%` : "计划任务待开始"}
+              </p>
             </div>
           </section>
-          <div className="prep-columns">
-            <section className="surface">
+          <div className="prep-overview-grid">
+            <section className="surface prep-panel prep-today">
               <div className="prep-panel-title">
                 <h2>今天的小目标</h2>
                 <span className="prep-badge">
-                  {state.tasks.filter((task) => task.date === today && task.doneOn).length}/
-                  {state.tasks.filter((task) => task.date === today).length}
+                  {todayDone}/{todayTotal}
                 </span>
               </div>
               {tasksList(state.tasks.filter((task) => task.date === today))}
             </section>
-            <section className="surface">
-              <h2 className="font-semibold mb-4">接下来的安排</h2>
+            <section className="surface prep-panel prep-upcoming">
+              <h2>接下来的安排</h2>
               {upcoming.slice(0, 3).map((event) => (
-                <p className="my-3" key={event.id}>
+                <p className="prep-upcoming-row" key={event.id}>
                   <Link className="prep-link" href={`/me/schedule?goal=${goal.id}`}>
                     {event.label} · {event.date.slice(0, 10)}
                   </Link>
@@ -538,33 +617,48 @@ export function PreparationCenter({
                     : "目标已暂停或归档，活动提醒已停止。"}
                 </p>
               )}
-              <Link className="button-secondary mt-4" href={`/me/schedule?goal=${goal.id}`}>
+              <Link
+                className="button-secondary prep-upcoming-link"
+                href={`/me/schedule?goal=${goal.id}`}
+              >
                 <CalendarDays size={16} />
                 查看相关日程
               </Link>
             </section>
-            <section className="surface">
+          </div>
+          <div className="prep-overview-secondary">
+            <section className="surface prep-panel">
               <div className="prep-panel-title">
                 <h2>我的备考路线</h2>
                 <span>{progress.total ? `${progress.percent}%` : "尚未制定计划"}</span>
               </div>
-              <progress aria-label="计划任务完成比例" max={100} value={progress.percent} />
-              <p className="mt-3 prep-muted">
-                已完成{progress.completed}/{progress.total}项任务
+              <div
+                className="prep-progress-line prep-progress-line-small"
+                role="progressbar"
+                aria-label="计划任务完成比例"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={progress.percent}
+              >
+                <span style={{ width: `${progress.percent}%` }} />
+              </div>
+              <p className="prep-overview-note">
+                已完成 {progress.completed} / {progress.total} 项任务
               </p>
-              <button className="prep-link mt-4" onClick={() => navigate("roadmap")}>
+              <button className="prep-link" onClick={() => navigate("roadmap")}>
                 展开路线 →
               </button>
             </section>
-            <section className="surface">
-              <h2 className="font-semibold mb-3">材料准备</h2>
-              <p>{materialStatus}</p>
-              <button className="button-secondary mt-4" onClick={() => navigate("materials")}>
+            <section className="surface prep-panel">
+              <h2>材料准备</h2>
+              <p className="prep-overview-note">{materialStatus}</p>
+              <button className="button-secondary" onClick={() => navigate("materials")}>
                 <ClipboardCheck size={16} />
                 查看自查结果
               </button>
             </section>
           </div>
+          <TopicProgressList goalId={goal.id} topics={topics} mistakes={mistakes} />
         </>
       )}
       {view === "roadmap" && (
@@ -891,7 +985,7 @@ export function PreparationCenter({
         </>
       )}
       {view === "plan" && (
-        <div className="prep-columns">
+        <div className="prep-columns prep-plan-layout">
           <section className="surface">
             <h2 className="font-semibold text-lg">为我的目标制定计划</h2>
             <p className="prep-muted text-sm mt-2">
@@ -1017,73 +1111,100 @@ export function PreparationCenter({
                     ))}
                   </select>
                 </label>
-                {draftItems.map(
-                  (item, index) =>
-                    (!planDay || item.date === planDay) && (
-                      <div className="prep-draft-task" key={`${draft.id}-${index}`}>
-                        <label>
+                <div className="prep-plan-list">
+                  {draftItems.map(
+                    (item, index) =>
+                      (!planDay || item.date === planDay) && (
+                        <div
+                          className={`prep-plan-row${selected.includes(index) ? " prep-plan-row-selected" : ""}${overBudgetDays.some(([date]) => date === item.date) && selected.includes(index) ? " prep-plan-row-over" : ""}`}
+                          key={`${draft.id}-${index}`}
+                        >
+                          <label className="prep-plan-check">
+                            <input
+                              aria-label={`采用任务${index + 1}`}
+                              type="checkbox"
+                              checked={selected.includes(index)}
+                              onChange={(event) =>
+                                setSelected(
+                                  event.target.checked
+                                    ? [...selected, index]
+                                    : selected.filter((value) => value !== index),
+                                )
+                              }
+                            />
+                            <span>采用</span>
+                          </label>
                           <input
-                            aria-label={`采用任务${index + 1}`}
-                            type="checkbox"
-                            checked={selected.includes(index)}
-                            onChange={(event) =>
-                              setSelected(
-                                event.target.checked
-                                  ? [...selected, index]
-                                  : selected.filter((value) => value !== index),
-                              )
-                            }
-                          />
-                          采用此项
-                        </label>
-                        <input
-                          aria-label={`计划任务${index + 1}`}
-                          value={item.title}
-                          maxLength={200}
-                          onChange={(event) =>
-                            setDraftItems(
-                              draftItems.map((task, i) =>
-                                i === index ? { ...task, title: event.target.value } : task,
-                              ),
-                            )
-                          }
-                        />
-                        <div className="flex flex-wrap gap-2">
-                          <CalendarInput
-                            aria-label={`任务日期${index + 1}`}
-                            type="date"
-                            value={item.date}
+                            className="prep-plan-title"
+                            aria-label={`计划任务${index + 1}`}
+                            value={item.title}
+                            maxLength={200}
                             onChange={(event) =>
                               setDraftItems(
                                 draftItems.map((task, i) =>
-                                  i === index ? { ...task, date: event.target.value } : task,
+                                  i === index ? { ...task, title: event.target.value } : task,
                                 ),
                               )
                             }
                           />
-                          <label>
-                            分钟
-                            <input
-                              aria-label={`任务分钟${index + 1}`}
-                              className="!w-24"
-                              type="number"
-                              min={1}
-                              max={720}
-                              value={item.minutes}
+                          <div className="prep-plan-when">
+                            <CalendarInput
+                              aria-label={`任务日期${index + 1}`}
+                              type="date"
+                              value={item.date}
                               onChange={(event) =>
                                 setDraftItems(
                                   draftItems.map((task, i) =>
-                                    i === index
-                                      ? { ...task, minutes: Number(event.target.value) }
-                                      : task,
+                                    i === index ? { ...task, date: event.target.value } : task,
                                   ),
                                 )
                               }
                             />
-                          </label>
+                            <label className="prep-plan-minutes">
+                              <span>分钟</span>
+                              <input
+                                aria-label={`任务分钟${index + 1}`}
+                                type="number"
+                                min={1}
+                                max={720}
+                                value={item.minutes}
+                                onChange={(event) =>
+                                  setDraftItems(
+                                    draftItems.map((task, i) =>
+                                      i === index
+                                        ? { ...task, minutes: Number(event.target.value) }
+                                        : task,
+                                    ),
+                                  )
+                                }
+                              />
+                            </label>
+                          </div>
                         </div>
-                      </div>
-                    ),
+                      ),
+                  )}
+                </div>
+                {overBudgetDays.length > 0 && (
+                  <div className="prep-budget-warn" role="status">
+                    <strong>所选任务超出每日学习预算</strong>
+                    <ul>
+                      {overBudgetDays.map(([date, total]) => (
+                        <li key={date}>
+                          {date} 已选 {total} 分钟，超出每日 {draft.minutes} 分钟预算{" "}
+                          {total - draft.minutes} 分钟
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {selectedTotal > 7 * draft.minutes && (
+                  <div className="prep-budget-warn" role="status">
+                    <strong>所选任务超出每周学习预算</strong>
+                    <p>
+                      本周已选 {selectedTotal} 分钟，超出每周 {7 * draft.minutes} 分钟预算{" "}
+                      {selectedTotal - 7 * draft.minutes} 分钟
+                    </p>
+                  </div>
                 )}
                 {!draft.adopted && (
                   <>
@@ -1119,6 +1240,16 @@ export function PreparationCenter({
                         </ul>
                         <p>已完成和保留的任务维持原样。</p>
                       </details>
+                    )}
+                    {replace && lockedForDraft.length > 0 && (
+                      <ul className="prep-locked-list" aria-label="保留的锁定任务">
+                        {lockedForDraft.map((task) => (
+                          <li key={task.id}>
+                            <Lock size={13} aria-hidden="true" />
+                            {task.date} · {task.title} · 已锁定，保留原安排
+                          </li>
+                        ))}
+                      </ul>
                     )}
                     <button
                       className="button-secondary mr-2"
@@ -1160,76 +1291,92 @@ export function PreparationCenter({
       )}
       {view === "materials" && (
         <>
-          <h2 className="text-xl font-semibold">提交之前，先检查一遍</h2>
-          <p className="prep-muted">帮助你检查考试材料的缺项、格式和信息一致性。</p>
-          <div className="prep-columns">
-            <section className="surface">
-              <p className="mb-4">{materialStatus}</p>
-              {files.length > 0 && (
-                <details className="mb-4">
+          <div className="prep-section-head">
+            <h2>提交之前，先检查一遍</h2>
+            <p className="prep-muted">帮助你检查考试材料的缺项、格式和信息一致性。</p>
+          </div>
+          <div className="prep-columns prep-materials-layout">
+            <section className="surface prep-panel prep-mat-groups">
+              <p className="prep-mat-status">{materialStatus}</p>
+              <div className="prep-mat-group">
+                <h3 className="prep-mat-group-title">按文件</h3>
+                <details className="prep-mat-files">
                   <summary>已提供材料 · {files.length}份</summary>
-                  {files.map((file) => (
-                    <div className="my-3 text-sm" key={file.id}>
-                      <p>
-                        {file.name} · 当前版本{file.version} ·{" "}
-                        {file.parseStatus === "text_extracted"
-                          ? "已读取"
-                          : file.parseStatus === "partial"
-                            ? "部分内容已读取"
-                            : "需要补充可读内容"}
-                      </p>
-                      <button
-                        className="button-secondary mt-2"
-                        onClick={() => setSelectedFile(selectedFile === file.id ? "" : file.id)}
-                      >
-                        {selectedFile === file.id ? "收起材料" : "查看材料"}
-                      </button>
-                      {selectedFile === file.id && (
-                        <EvidencePane
-                          key={`${file.id}-${file.version}`}
-                          taskId={file.taskId}
-                          evidence={{
-                            materialId: file.id,
-                            materialVersion: file.version,
-                            quotedText: "",
-                            location: "当前文件文本",
-                          }}
-                        />
-                      )}
-                    </div>
-                  ))}
+                  {files.length ? (
+                    files.map((file) => (
+                      <div className="prep-mat-file" key={file.id}>
+                        <div className="prep-mat-file-head">
+                          <span className="prep-mat-file-name">{file.name}</span>
+                          <span className="prep-mat-file-meta">
+                            当前版本 {file.version} ·{" "}
+                            {file.parseStatus === "text_extracted"
+                              ? "已读取"
+                              : file.parseStatus === "partial"
+                                ? "部分内容已读取"
+                                : "需要补充可读内容"}
+                          </span>
+                        </div>
+                        <button
+                          className="button-secondary"
+                          onClick={() => setSelectedFile(selectedFile === file.id ? "" : file.id)}
+                        >
+                          {selectedFile === file.id ? "收起材料" : "查看材料"}
+                        </button>
+                        {selectedFile === file.id && (
+                          <EvidencePane
+                            key={`${file.id}-${file.version}`}
+                            taskId={file.taskId}
+                            evidence={{
+                              materialId: file.id,
+                              materialVersion: file.version,
+                              quotedText: "",
+                              location: "当前文件文本",
+                            }}
+                          />
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p className="prep-mat-empty">尚未上传材料，可到材料任务中补充。</p>
+                  )}
                 </details>
-              )}
-              <h3 className="font-medium mb-2">要求与检查结果</h3>
-              {materials.map((item) => (
-                <button
-                  key={item.id}
-                  className="prep-material"
-                  aria-pressed={material?.id === item.id}
-                  onClick={() => setSelectedMaterial(item.id)}
-                >
-                  <span>
-                    {item.name}
-                    <small className="block prep-muted mt-1">
-                      材料准备：
-                      {item.verdict === "failed"
-                        ? "需调整"
-                        : item.references.length
-                          ? "已提供"
-                          : item.verdict === "not_started"
-                            ? "待检查"
-                            : "待核对"}
-                    </small>
-                  </span>
-                  <span className="prep-badge">{verdictLabels[item.verdict] ?? item.verdict}</span>
-                </button>
-              ))}
-              {!materials.length && (
-                <p className="prep-muted">尚无已执行结果，请确认要求并准备材料。</p>
-              )}
+              </div>
+              <div className="prep-mat-group">
+                <h3 className="prep-mat-group-title">按要求</h3>
+                <div className="prep-mat-requirements">
+                  {materials.map((item) => (
+                    <button
+                      key={item.id}
+                      className="prep-material"
+                      aria-pressed={material?.id === item.id}
+                      onClick={() => setSelectedMaterial(item.id)}
+                    >
+                      <span>
+                        {item.name}
+                        <small className="block prep-muted mt-1">
+                          材料准备：
+                          {item.verdict === "failed"
+                            ? "需调整"
+                            : item.references.length
+                              ? "已提供"
+                              : item.verdict === "not_started"
+                                ? "待检查"
+                                : "待核对"}
+                        </small>
+                      </span>
+                      <span className="prep-badge">
+                        {verdictLabels[item.verdict] ?? item.verdict}
+                      </span>
+                    </button>
+                  ))}
+                  {!materials.length && (
+                    <p className="prep-muted">尚无已执行结果，请确认要求并准备材料。</p>
+                  )}
+                </div>
+              </div>
               <GoalMaterialAction goal={goal} />
             </section>
-            <section className="surface" aria-live="polite">
+            <section className="surface prep-panel" aria-live="polite">
               {material ? (
                 <>
                   <h3 className="font-semibold">{material.name}</h3>
@@ -1276,73 +1423,86 @@ export function PreparationCenter({
       )}
       {view === "records" && (
         <>
-          <section className="surface">
-            <div className="prep-panel-title">
-              <h2>最近12周学习记录</h2>
-              <label>
-                记录范围{" "}
-                <select
-                  value={heatPeriod}
-                  onChange={(event) => setHeatPeriod(Number(event.target.value))}
-                >
-                  <option value={84}>最近12周</option>
-                  <option value={28}>最近4周</option>
-                </select>
-              </label>
-              <label>
-                显示指标
-                <select value={heatMetric} onChange={(event) => setHeatMetric(event.target.value)}>
-                  <option value="tasks">已完成任务数</option>
-                  <option value="minutes">实际学习分钟</option>
-                </select>
-              </label>
-            </div>
-            <div className="prep-heatmap" aria-label="每日学习记录">
-              {Array.from({ length: heatPeriod }, (_, index) =>
-                shiftDay(today, index - heatPeriod + 1),
-              ).map((date) => {
-                const value = days[date]?.[heatMetric === "tasks" ? "tasks" : "minutes"] ?? 0;
-                return (
-                  <button
-                    key={date}
-                    aria-label={`${date}：${value}${heatMetric === "tasks" ? "项" : "分钟"}`}
-                    aria-pressed={heatDay === date}
-                    style={{
-                      backgroundColor: "var(--muted)",
-                      background: value
-                        ? `color-mix(in srgb, var(--primary) ${Math.min(90, 25 + (value / (heatMetric === "tasks" ? 10 : 120)) * 65)}%, var(--card))`
-                        : "var(--muted)",
-                      color:
-                        value / (heatMetric === "tasks" ? 10 : 120) > 0.6
-                          ? "#fff"
-                          : "var(--foreground)",
-                    }}
-                    onClick={() => setHeatDay(date)}
+          <section className="surface prep-panel prep-heat-panel">
+            <div className="prep-heat-head">
+              <div>
+                <h2>最近12周学习记录</h2>
+                <p className="prep-muted">
+                  按天记录完成情况，颜色越深完成越多；预计时长不计入实际学习。
+                </p>
+              </div>
+              <div className="prep-heat-controls">
+                <label>
+                  记录范围
+                  <select
+                    value={heatPeriod}
+                    onChange={(event) => setHeatPeriod(Number(event.target.value))}
                   >
-                    <span className="text-[10px]">{date.slice(5)}</span>
-                  </button>
-                );
-              })}
+                    <option value={84}>最近12周</option>
+                    <option value={28}>最近4周</option>
+                  </select>
+                </label>
+                <label>
+                  显示指标
+                  <select
+                    value={heatMetric}
+                    onChange={(event) => setHeatMetric(event.target.value)}
+                  >
+                    <option value="tasks">已完成任务数</option>
+                    <option value="minutes">实际学习分钟</option>
+                  </select>
+                </label>
+              </div>
             </div>
-            <p className="prep-muted text-sm mt-3">
-              浅色：无记录；颜色越深，记录越多。预计时长不计入实际学习。
-            </p>
-            <div className="mt-4" aria-live="polite">
-              <strong>{heatDay}</strong>
-              <p>
-                已完成{days[heatDay]?.tasks ?? 0}项 ·{" "}
-                {days[heatDay]?.recorded
-                  ? `实际记录${days[heatDay]!.minutes}分钟`
-                  : "实际时长未记录"}
-              </p>
+            <div className="prep-heat-scroll" ref={heatScroll}>
+              <div className="prep-heatmap" role="group" aria-label="每日学习记录">
+                {heatDates.map((date) => {
+                  const value = days[date]?.[heatMetric === "tasks" ? "tasks" : "minutes"] ?? 0;
+                  const unit = heatMetric === "tasks" ? "项" : "分钟";
+                  return (
+                    <button
+                      key={date}
+                      type="button"
+                      className="prep-heat-cell"
+                      aria-label={`${date}：${value}${unit}`}
+                      title={`${date} · ${value}${unit}`}
+                      aria-pressed={heatDay === date}
+                      style={heatCell(value)}
+                      onClick={() => setHeatDay(date)}
+                    >
+                      {value > 0 ? value : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div className="prep-heat-legend" aria-hidden="true">
+              <span>少</span>
+              <i style={{ backgroundColor: "#F0EFF5" }} />
+              <i style={{ backgroundColor: "#D9CCFF" }} />
+              <i style={{ backgroundColor: "#A58BF0" }} />
+              <i style={{ backgroundColor: "#7C5FD8" }} />
+              <i style={{ backgroundColor: "#4B32A8" }} />
+              <span>多</span>
+            </div>
+            <div className="prep-heat-detail" aria-live="polite">
+              <div className="prep-heat-detail-head">
+                <strong>{heatDay}</strong>
+                <span>
+                  已完成 {days[heatDay]?.tasks ?? 0} 项 ·{" "}
+                  {days[heatDay]?.recorded
+                    ? `实际记录 ${days[heatDay]!.minutes} 分钟`
+                    : "实际时长未记录"}
+                </span>
+              </div>
               {tasksList(state.tasks.filter((task) => task.doneOn === heatDay))}
             </div>
-            <div className="mt-4 prep-muted">
-              最近7天完成{thisWeek.tasks}项；前7天完成{lastWeek.tasks}项。实际时长：
-              {thisWeek.minutes === null ? "未记录" : `${thisWeek.minutes}分钟`}（前7天：
-              {lastWeek.minutes === null ? "未记录" : `${lastWeek.minutes}分钟`}）；记录天数
-              {thisWeek.days}天。
-            </div>
+            <p className="prep-muted prep-heat-summary">
+              最近7天完成 {thisWeek.tasks} 项；前7天完成 {lastWeek.tasks} 项。实际时长：
+              {thisWeek.minutes === null ? "未记录" : `${thisWeek.minutes} 分钟`}（前7天：
+              {lastWeek.minutes === null ? "未记录" : `${lastWeek.minutes} 分钟`}）；记录天数{" "}
+              {thisWeek.days} 天。
+            </p>
           </section>
           <div className="prep-columns">
             <section className="surface">
@@ -1559,6 +1719,12 @@ export function PreparationCenter({
               )}
             </section>
           </div>
+          <TopicProgressList
+            goalId={goal.id}
+            topics={topics}
+            mistakes={mistakes}
+            defaultView="map"
+          />
         </>
       )}
     </div>

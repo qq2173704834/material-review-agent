@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { Bookmark, Check, Eye, EyeOff } from "lucide-react";
+import { Bookmark, CheckCheck, Eye, EyeOff } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type { ReactElement } from "react";
+import styles from "./learning/learning-shelf.module.css";
+
 export function LearningActions({
   id,
   saved = false,
@@ -43,43 +45,40 @@ export function LearningActions({
     }
   }
   return (
-    <div className="resource-actions space-y-2 text-sm">
-      <div className="flex flex-wrap gap-4">
-        <button
-          disabled={busy}
-          className="button-secondary"
-          aria-pressed={saved}
-          onClick={() => void act("saved", !saved)}
-        >
-          <Bookmark size={16} aria-hidden="true" />
-          {saved ? "已收藏" : "收藏资料"}
-        </button>
-        <button
-          disabled={busy}
-          className="button-secondary"
-          aria-pressed={seen}
-          onClick={() => void act("seen", !seen)}
-        >
-          <Check size={16} aria-hidden="true" />
-          {seen ? "已看" : "未看"}
-        </button>
-        <button
-          disabled={busy}
-          className="button-secondary"
-          onClick={() => void act("dismissed", !dismissed)}
-        >
-          {dismissed ? (
-            <Eye size={16} aria-hidden="true" />
-          ) : (
-            <EyeOff size={16} aria-hidden="true" />
-          )}
-          {dismissed ? "恢复推荐" : "不感兴趣"}
-        </button>
-      </div>
-      <p role="status">{message}</p>
+    <div className={styles.actions}>
+      <button
+        disabled={busy}
+        className={`${styles.actionButton} ${saved ? styles.actionSelected : ""}`}
+        aria-pressed={saved}
+        onClick={() => void act("saved", !saved)}
+      >
+        <Bookmark size={16} aria-hidden="true" />
+        {saved ? "已收藏" : "收藏资料"}
+      </button>
+      <button
+        disabled={busy}
+        className={`${styles.actionButton} ${seen ? styles.actionSelected : ""}`}
+        aria-pressed={seen}
+        onClick={() => void act("seen", !seen)}
+      >
+        <CheckCheck size={16} aria-hidden="true" />
+        {seen ? "已看" : "未看"}
+      </button>
+      <button
+        disabled={busy}
+        className={styles.actionButton}
+        onClick={() => void act("dismissed", !dismissed)}
+      >
+        {dismissed ? <Eye size={16} aria-hidden="true" /> : <EyeOff size={16} aria-hidden="true" />}
+        {dismissed ? "恢复推荐" : "不感兴趣"}
+      </button>
+      <p role="status" className={styles.actionStatus}>
+        {message}
+      </p>
     </div>
   );
 }
+
 export function LearningPreferences({
   personalized,
   retainChat,
@@ -120,11 +119,11 @@ export function LearningPreferences({
   }, []);
   return (
     <details
-      className="surface"
+      className={styles.preferences}
       open={open}
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
-      <summary className="goal-summary font-medium">学习偏好</summary>
+      <summary className={styles.preferencesSummary}>学习偏好</summary>
       <form
         className="preferences-panel surface"
         aria-label="学习与隐私偏好"

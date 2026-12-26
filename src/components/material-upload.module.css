@@ -1,0 +1,67 @@
+/* NAT-10: dashed paper drop zone and readable material list. */
+.upload:not(#\#):not(#\#) {
+  color: var(--foreground);
+}
+
+.upload .heading:not(#\#):not(#\#) {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.upload .limits:not(#\#):not(#\#) {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.upload .dropzone:not(#\#):not(#\#) {
+  margin-top: 16px;
+  padding: 20px;
+  border: 1.5px dashed #827c9a;
+  border-radius: 12px;
+  background: #f7f5ff;
+}
+
+.upload .dropzoneLabel:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.upload .dropzoneLabel svg:not(#\#):not(#\#) {
+  width: 24px;
+  height: 24px;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.upload .materialRow:not(#\#):not(#\#) {
+  padding: 14px 0;
+}
+
+.upload .fileName:not(#\#):not(#\#) {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.upload .status:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.upload .warning:not(#\#):not(#\#) {
+  margin-top: 6px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #974709;
+}

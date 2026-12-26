@@ -1,0 +1,308 @@
+/* NAT-10 / D12: campus bulletin board, two-part school profile and isometric island. */
+.notices:not(#\#):not(#\#) {
+  color: #1f1b3a;
+}
+
+.notices .title:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.notices .title svg:not(#\#):not(#\#) {
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.notices .subtitle:not(#\#):not(#\#) {
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+}
+
+.notices .secondaryButton:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+.notices .secondaryButton:hover:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  color: #4b32a8;
+}
+
+.notices .profileBanner:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+  border: 1px solid #cdeae4;
+  border-radius: 20px;
+  background: #e8f7f4;
+  padding: 20px 24px;
+}
+
+.notices .profileBody:not(#\#):not(#\#) {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.notices .profileTop:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #cdeae4;
+}
+
+.notices .profileHeading:not(#\#):not(#\#) {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.notices .profileMeta:not(#\#):not(#\#) {
+  margin-top: 4px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.notices .profileLink:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #0b6e61;
+  text-decoration: underline;
+}
+
+.notices .profileBottom:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding-top: 12px;
+}
+
+.notices .noticeCount:not(#\#):not(#\#) {
+  font-size: 14px;
+  line-height: 22px;
+  color: #1f1b3a;
+}
+
+.notices .countBadge:not(#\#):not(#\#) {
+  display: inline-flex;
+  margin-left: 8px;
+  padding: 2px 10px;
+  border-radius: 8px;
+  background: #fff;
+  color: #0b6e61;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.notices .sourceLinks:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.notices .sourceLink:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #cdeae4;
+  border-radius: 10px;
+  background: #fff;
+  color: #0b6e61;
+  font-size: 13px;
+  text-decoration: underline;
+}
+
+.notices .illustration:not(#\#):not(#\#) {
+  width: 172px;
+  height: 102px;
+  flex: 0 0 172px;
+  overflow: hidden;
+  border-radius: 12px;
+}
+
+.notices .illustrationEnter:not(#\#):not(#\#) {
+  animation: island-fade 240ms ease-out both;
+}
+
+.notices .categoryRow:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notices .categoryChip:not(#\#):not(#\#) {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  color: #5e5878;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.notices .categoryChip[aria-pressed="true"]:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  background: #eee9ff;
+  color: #4b32a8;
+  font-weight: 600;
+}
+
+.notices .noticeCard:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 20px;
+  box-shadow: 0 6px 24px #3322600d;
+}
+
+.notices .noticeMeta:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.notices .readState:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.notices .unreadDot:not(#\#):not(#\#) {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #6d4fd8;
+}
+
+.notices .noticeTitle:not(#\#):not(#\#) {
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.notices .noticeActions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.notices .noticeActions button:not(#\#):not(#\#),
+.notices .noticeActions a:not(#\#):not(#\#) {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 10px;
+  background: #fff;
+  color: #4b32a8;
+  font-size: 13px;
+  line-height: 20px;
+  text-decoration: none;
+}
+
+.notices .noticeActions button:hover:not(#\#):not(#\#),
+.notices .noticeActions a:hover:not(#\#):not(#\#) {
+  background: #f7f5ff;
+}
+
+.notices .bookmarkIcon:not(#\#):not(#\#) {
+  width: 18px;
+  height: 18px;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.notices .formPanel:not(#\#):not(#\#) {
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 24px;
+}
+
+@keyframes island-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 899px) {
+  .notices .title:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+
+  .notices .illustration:not(#\#):not(#\#) {
+    width: 84px;
+    height: 54px;
+    flex-basis: 84px;
+  }
+}
+
+@media (max-width: 639px) {
+  .notices .profileBanner:not(#\#):not(#\#),
+  .notices .formPanel:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .notices .profileTop:not(#\#):not(#\#),
+  .notices .profileBottom:not(#\#):not(#\#) {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 400px) {
+  .notices .illustration:not(#\#):not(#\#) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notices .illustrationEnter:not(#\#):not(#\#) {
+    animation: none;
+  }
+}

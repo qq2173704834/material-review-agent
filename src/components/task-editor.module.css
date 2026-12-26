@@ -1,0 +1,113 @@
+/* NAT-10: compact top-label task form with inline validation. */
+.editor:not(#\#):not(#\#) {
+  color: var(--foreground);
+}
+
+.editor.newForm:not(#\#):not(#\#) {
+  max-width: 760px;
+  padding: 24px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.editor .sectionHeading:not(#\#):not(#\#) {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.editor .sourceTabs:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.editor .sourceTabs button:not(#\#):not(#\#) {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #e7e2fa;
+  border-left-width: 1px;
+  border-radius: 10px;
+  font-size: 14px;
+  line-height: 22px;
+  color: #5e5878;
+  background: #fff;
+}
+
+.editor .sourceTabs button[aria-pressed="true"]:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  background: #6d4fd8;
+  color: #fff;
+  font-weight: 600;
+}
+
+.editor label:not(#\#):not(#\#) {
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.editor .field:not(#\#):not(#\#) {
+  display: block;
+  margin-top: 6px;
+  min-height: 44px;
+  width: 100%;
+  border: 1px solid #827c9a;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f1b3a;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 400;
+  padding: 8px 12px;
+}
+
+.editor textarea.field:not(#\#):not(#\#) {
+  min-height: 180px;
+  resize: vertical;
+}
+
+.editor .error:not(#\#):not(#\#) {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border: 1px solid #ad344b;
+  border-radius: 10px;
+  background: #fdebf0;
+  color: #ad344b;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.editor .actions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid #e7e2fa;
+}
+
+.editor .actions button[type="submit"]:not(#\#):not(#\#) {
+  min-height: 48px;
+  border-radius: 10px;
+  padding: 0 20px;
+  background: #6d4fd8;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.editor .actions button[type="submit"]:hover:not(:disabled):not(#\#):not(#\#) {
+  background: #4b32a8;
+}
+
+@media (max-width: 639px) {
+  .editor.newForm:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+}

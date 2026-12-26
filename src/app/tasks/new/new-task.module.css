@@ -1,0 +1,45 @@
+/* NAT-10: new task page header aligned with the 760px form. */
+.newTask:not(#\#):not(#\#) {
+  color: #1f1b3a;
+}
+
+.newTask .header:not(#\#):not(#\#) {
+  max-width: 760px;
+}
+
+.newTask .eyebrow:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #4b32a8;
+}
+
+.newTask .heading:not(#\#):not(#\#) {
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.newTask .description:not(#\#):not(#\#) {
+  font-size: 15px;
+  line-height: 24px;
+  color: #5e5878;
+}
+
+.newTask .reference:not(#\#):not(#\#) {
+  max-width: 760px;
+  border: 1px solid #e7e2fa;
+  border-left: 3px solid #6d4fd8;
+  border-radius: 10px;
+  background: #f7f5ff;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (max-width: 639px) {
+  .newTask .heading:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}

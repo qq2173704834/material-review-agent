@@ -1,0 +1,77 @@
+/* NAT-20: centered white-paper evaluation report. */
+.evaluation:not(#\#):not(#\#) {
+  color: #1f1b3a;
+}
+
+.report:not(#\#):not(#\#) {
+  max-width: 920px;
+  border: 1px solid #e7e2fa;
+  border-radius: 20px;
+  background: #fff;
+  padding: 32px;
+  box-shadow: 0 6px 24px #33226012;
+}
+
+.backLink:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #6d4fd8;
+}
+
+.heading:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  font-size: 28px;
+  line-height: 36px;
+  font-weight: 700;
+}
+
+.heading svg:not(#\#):not(#\#) {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  stroke-width: 1.8;
+  color: #6d4fd8;
+}
+
+.reportContent:not(#\#):not(#\#) {
+  margin-top: 20px;
+}
+
+.reportBody:not(#\#):not(#\#) {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 26px;
+  color: #3b3558;
+}
+
+.reportTable:not(#\#):not(#\#) {
+  margin: 0;
+  overflow-x: auto;
+  white-space: pre;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 22px;
+  color: #3b3558;
+  padding-bottom: 4px;
+}
+
+@media (max-width: 639px) {
+  .report:not(#\#):not(#\#) {
+    padding: 16px;
+  }
+
+  .heading:not(#\#):not(#\#) {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}
