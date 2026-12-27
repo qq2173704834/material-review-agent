@@ -37,10 +37,10 @@ git clone --branch national-final --single-branch https://github.com/qq217370483
 cd material-review-agent
 ```
 
-在项目目录安装依赖，并构建 SQLite 原生模块。
+在项目目录安装依赖。安装时跳过依赖包的自动脚本，再单独构建 SQLite 原生模块。
 
 ```bash
-pnpm install --frozen-lockfile
+pnpm install --frozen-lockfile --ignore-scripts
 npm rebuild better-sqlite3
 ```
 
