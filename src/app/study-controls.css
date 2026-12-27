@@ -3290,3 +3290,14 @@ dialog[open]:not(#\#):not(#\#) {
     animation: none !important;
   }
 }
+
+.prep-overview-grid:not(#\#):not(#\#):not(#\#),.prep-overview-secondary:not(#\#):not(#\#):not(#\#) {align-items:stretch!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+@container prep-center (max-width:879px){.prep-overview-grid:not(#\#):not(#\#):not(#\#),.prep-overview-secondary:not(#\#):not(#\#):not(#\#) {grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:900px){.prep-overview-grid:not(#\#):not(#\#):not(#\#),.prep-overview-secondary:not(#\#):not(#\#):not(#\#) {grid-template-columns:minmax(0,1fr)!important}}
+.practice-filters:not(#\#):not(#\#):not(#\#) {display:flex!important;flex-wrap:wrap;gap:10px!important}
+.practice-filters:not(#\#):not(#\#):not(#\#) > :first-child {flex:1 0 100%;min-width:0}
+.practice-filters:not(#\#):not(#\#):not(#\#) label:has(input),.preferences-panel:not(#\#):not(#\#):not(#\#) label,.preferences-panel:not(#\#):not(#\#):not(#\#) summary,.practice-filters:not(#\#):not(#\#):not(#\#) button {display:flex!important;align-items:center;gap:8px;border:1px solid #ccc4ef!important;border-radius:12px;padding:8px 12px;cursor:pointer;min-height:44px}
+.practice-filters:not(#\#):not(#\#):not(#\#) input[type=checkbox],.preferences-panel:not(#\#):not(#\#):not(#\#) input[type=checkbox],.prep-task:not(#\#):not(#\#):not(#\#) input[type=checkbox]{appearance:auto!important;accent-color:#6547cc;width:18px!important;height:18px!important;min-height:0!important}
+.practice-filters:not(#\#):not(#\#):not(#\#) label:has(:checked),.preferences-panel:not(#\#):not(#\#):not(#\#) label:has(:checked){background:#eeeaff!important;color:#452a9c!important}
+.preferences-panel:not(#\#):not(#\#):not(#\#) .preference-options{display:flex;flex-wrap:wrap;gap:10px}
+.prep-heat-cell:not(#\#):not(#\#):not(#\#) {font-size:12px!important;padding:0!important;overflow-wrap:anywhere}

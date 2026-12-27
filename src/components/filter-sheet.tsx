@@ -6,7 +6,13 @@ import styles from "./exams/exam-center.module.css";
 
 const CLOSE_ANIMATION_MS = 160;
 
-export function FilterSheet({ children }: { children: ReactNode }): ReactElement {
+export function FilterSheet({
+  children,
+  submitOnApply = false,
+}: {
+  children: ReactNode;
+  submitOnApply?: boolean;
+}): ReactElement {
   const dialog = useRef<HTMLDialogElement>(null);
   const closeTimer = useRef<number | null>(null);
   const [isClosing, setIsClosing] = useState(false);
@@ -72,11 +78,11 @@ export function FilterSheet({ children }: { children: ReactNode }): ReactElement
         </header>
         <div className={styles.sheetGrid}>{children}</div>
         <button
-          type="button"
+          type={submitOnApply ? "submit" : "button"}
           className={`${styles.filterSubmit} mt-4 w-full`}
-          onClick={requestClose}
+          onClick={submitOnApply ? undefined : requestClose}
         >
-          完成选择
+          {submitOnApply ? "应用筛选" : "完成选择"}
         </button>
       </dialog>
     </>

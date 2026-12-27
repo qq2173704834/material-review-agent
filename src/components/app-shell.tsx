@@ -3,6 +3,7 @@ import {
   ClipboardCheck,
   LayoutDashboard,
   Compass,
+  Fish,
   GraduationCap,
   Sailboat,
 } from "lucide-react";
@@ -22,7 +23,16 @@ import type { ReactElement, ReactNode } from "react";
 
 interface AppShellProps {
   activePage:
-    "home" | "learn" | "tasks" | "setup" | "task-detail" | "exams" | "me" | "admin" | "campus";
+    | "home"
+    | "learn"
+    | "tasks"
+    | "setup"
+    | "task-detail"
+    | "exams"
+    | "me"
+    | "partner"
+    | "admin"
+    | "campus";
   children: ReactNode;
 }
 
@@ -32,6 +42,7 @@ const navigationItems = [
   { page: "campus", href: "/campus", title: "校园通知", icon: GraduationCap },
   { page: "learn", href: "/learn", title: "学习资源", icon: BookOpen },
   { page: "me", href: "/me", title: "我的备考", icon: ClipboardCheck },
+  { page: "partner", href: "/partner", title: "我的伙伴", icon: Fish },
 ] as const;
 
 export function AppShell({ activePage, children }: AppShellProps): ReactElement {
@@ -100,11 +111,13 @@ export function AppShell({ activePage, children }: AppShellProps): ReactElement 
                       ? "考试中心"
                       : activePage === "me"
                         ? "我的备考"
-                        : activePage === "campus"
-                          ? "校园通知"
-                          : activePage === "admin"
-                            ? "内容管理"
-                            : "审查任务"}
+                        : activePage === "partner"
+                          ? "我的伙伴"
+                          : activePage === "campus"
+                            ? "校园通知"
+                            : activePage === "admin"
+                              ? "内容管理"
+                              : "审查任务"}
             </p>
             <Link
               href="/campus"

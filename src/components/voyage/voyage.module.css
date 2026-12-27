@@ -1349,3 +1349,120 @@
     animation: none !important;
   }
 }
+
+/* Voyage3D only. The existing stage buttons remain the accessible controls. */
+.archipelago {
+  position: relative;
+  min-width: 0;
+  min-height: inherit;
+  height: 100%;
+  overflow: hidden;
+  background: #20285c;
+}
+.archipelago > canvas,
+.shoreLabels {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.shoreLabels {
+  z-index: 1;
+  pointer-events: none;
+  user-select: none;
+}
+.shoreLabel:not([hidden]) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 5px;
+  padding: 4px 12px;
+  border-radius: 16px;
+  border: 1px solid #b3dfff66;
+  background: rgb(19 24 67 / 92%);
+  color: #f8fbff;
+  box-shadow: 0 3px 10px #0813362b;
+  font-size: 14px;
+  line-height: 21px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.shoreLabel > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.shoreLabel > svg {
+  flex: none;
+  color: #81ffda;
+}
+.shoreLabel[data-current="true"] {
+  background: #fff5df;
+  color: #382664;
+  border-color: #ffe0a1;
+}
+.shoreLabel[data-current="true"] > svg {
+  color: #be520b;
+  fill: #ffac52;
+}
+.shoreLabel[data-selected="true"] {
+  outline: 2px solid #ffda8d;
+  outline-offset: 2px;
+}
+@media (max-width: 767px) {
+  .shoreLabel:not([hidden]) {
+    font-size: 13px;
+    padding-inline: 9px;
+  }
+}
+.archipelago:not(:has(> canvas[data-rendered])) .shoreLabels {
+  visibility: hidden;
+}
+
+
+/* A2 home integration: full-width world inside CoachView (data-coach-world). */
+:global([data-coach-world]) .home .map:not(#\#):not(#\#) {
+  height: 420px;
+  min-height: 420px;
+  border-radius: 0;
+  box-shadow: none;
+}
+@media (min-width: 1100px) and (max-height: 780px) {
+  :global([data-coach-world]) .home .map:not(#\#):not(#\#) {
+    height: 360px;
+    min-height: 360px;
+  }
+}
+@media (min-width: 768px) and (max-width: 1099px) {
+  :global([data-coach-world]) .home .map:not(#\#):not(#\#) {
+    height: 360px;
+    min-height: 360px;
+  }
+}
+@media (max-width: 767px) {
+  :global([data-coach-world]) .home .map:not(#\#):not(#\#) {
+    height: 264px;
+    min-height: 264px;
+  }
+}
+:global([data-coach-world]) .mobileMarkers:not(#\#):not(#\#) {
+  margin-inline: 4px;
+}
+:global([data-coach-world]) .stageList:not(#\#):not(#\#) {
+  padding: 8px 4px 4px;
+}
+:global([data-coach-world]) .taskPanel:not(#\#):not(#\#) {
+  margin: 4px 4px 0;
+  padding: 10px 14px;
+  border-color: #e7e2fa;
+  border-radius: 16px;
+  background: #faf9ff;
+}
+:global([data-coach-world]) .deadlineList:not(#\#):not(#\#) {
+  margin: 0;
+  padding: 8px 4px 14px;
+}

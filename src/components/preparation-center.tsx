@@ -1,7 +1,7 @@
 "use client";
 
 import { CalendarInput } from "./calendar-input";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactElement } from "react";
 import Link from "next/link";
 import { GoalMaterialAction } from "./goal-material-action";
@@ -14,16 +14,34 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
+  ChevronDown,
   ClipboardCheck,
   LoaderCircle,
   Lock,
+  Pencil,
   Plus,
   Route,
-  Sparkles,
   Target,
   Trash2,
 } from "lucide-react";
-import type { PrepState, PrepTask, PrepStage, PrepAssessment } from "@/domain/preparation";
+import {
+  DAILY_MAX,
+  DAILY_MIN,
+  DAYS_MAX,
+  sortPlanDays,
+  type PlanItem,
+  type PrepDraft,
+  type PrepState,
+  type PrepTask,
+  type PrepStage,
+  type PrepAssessment,
+} from "@/domain/preparation";
+import { dailyMinutesError, nextDays } from "./preparation-plan/date-selection";
+import { PlanTools } from "./preparation-plan/PlanTools";
+import { PlanWorkspace } from "./preparation-plan/PlanWorkspace";
+import { RoadmapBoard } from "./preparation-plan/RoadmapBoard";
+import type { SendResult } from "./preparation-plan/types";
+import planStyles from "./preparation-plan/plan.module.css";
 import type { StudentGoal } from "@/domain/student-goal";
 import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import { beijingDay } from "@/lib/portal-feed";
@@ -128,6 +146,11 @@ export function PreparationCenter({
   const [view, setView] = useState(
     recordsOnly ? "records" : views.some(([id]) => id === initialView) ? initialView : "overview",
   );
+  const [previousInitialView, setPreviousInitialView] = useState(initialView);
+  if (previousInitialView !== initialView) {
+    setPreviousInitialView(initialView);
+    if (!recordsOnly) setView(views.some(([id]) => id === initialView) ? initialView : "overview");
+  }
   const [now, setNow] = useState(initialNow);
   const [stageId, setStageId] = useState(
       initialState.stages.find((stage) => stage.id === initialStage)?.id ??
@@ -137,23 +160,40 @@ export function PreparationCenter({
     [editingTask, setEditingTask] = useState<PrepTask | null>(null),
     [editingStage, setEditingStage] = useState<PrepStage | null>(null),
     [editingAssessment, setEditingAssessment] = useState<PrepAssessment | null>(null);
-  const [minutes, setMinutes] = useState(goal.minutesPerDay || 45),
-    [draftItems, setDraftItems] = useState(
-      initialState.drafts[initialState.drafts.length - 1]?.items ?? [],
-    ),
-    [selected, setSelected] = useState<number[]>([]),
-    [replace, setReplace] = useState(false),
+  const [minutesText, setMinutesText] = useState(() => {
+      const preset = goal.minutesPerDay;
+      return typeof preset === "number" && preset >= DAILY_MIN && preset <= DAILY_MAX
+        ? String(preset)
+        : "45";
+    }),
+    [planDates, setPlanDates] = useState<string[]>(() => nextDays(beijingDay(initialNow), 7)),
     [planPreference, setPlanPreference] = useState(""),
-    [planDay, setPlanDay] = useState(""),
+    [activeDraftId, setActiveDraftId] = useState<string | null>(() => {
+      const latest = initialState.drafts[initialState.drafts.length - 1];
+      return latest && !latest.adopted ? latest.id : null;
+    }),
+    [generating, setGenerating] = useState(false),
+    [genError, setGenError] = useState(""),
+    [draftDirty, setDraftDirty] = useState(false),
+    [focusTaskId, setFocusTaskId] = useState(""),
+    [manageOpen, setManageOpen] = useState(false),
+    [taskFormOpen, setTaskFormOpen] = useState(false),
+    [stageFormOpen, setStageFormOpen] = useState(false),
     [heatPeriod, setHeatPeriod] = useState(84);
   const heatScroll = useRef<HTMLDivElement | null>(null);
+  const planTitleRef = useRef<HTMLHeadingElement | null>(null);
+  const focusFormRef = useRef(false);
+  const genPending = useRef(false);
+  const genAttempt = useRef<{ key: string; id: string; reuse: boolean } | null>(null);
   const [selectedMaterial, setSelectedMaterial] = useState(materials[0]?.id ?? ""),
     [selectedFile, setSelectedFile] = useState(""),
     [heatMetric, setHeatMetric] = useState("tasks"),
     [heatDay, setHeatDay] = useState(beijingDay(initialNow)),
     [assessmentId, setAssessmentId] = useState(""),
     [compareId, setCompareId] = useState("");
-  useUnsavedChanges(!!editingTask || !!editingStage || !!editingAssessment);
+  useUnsavedChanges(
+    !!editingTask || !!editingStage || !!editingAssessment || draftDirty || taskFormOpen,
+  );
   const controller = useRef<AbortController | null>(null),
     pending = useRef(false);
   useEffect(() => {
@@ -174,20 +214,52 @@ export function PreparationCenter({
   }, [view, heatPeriod]);
   useEffect(() => {
     const restore = (): void => {
-      const next = new URL(location.href).searchParams.get("view") ?? "overview";
+      const params = new URL(location.href).searchParams;
+      const next = params.get("view") ?? "overview";
       setView(recordsOnly ? "records" : views.some(([id]) => id === next) ? next : "overview");
+      const stage = params.get("stage");
+      if (stage && state.stages.some((item) => item.id === stage)) setStageId(stage);
+      else if (!stage)
+        setStageId((current) =>
+          state.stages.some((item) => item.id === current) ? current : (state.stages[0]?.id ?? ""),
+        );
     };
     window.addEventListener("popstate", restore);
     return () => window.removeEventListener("popstate", restore);
-  }, [recordsOnly]);
-  function navigate(next: string): void {
+  }, [recordsOnly, state.stages]);
+  useEffect(() => {
+    if (view !== "plan" || recordsOnly) return;
+    const node = planTitleRef.current;
+    if (!node) return;
+    const reduce =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ block: "start", behavior: reduce ? "auto" : "smooth" });
+    node.focus({ preventScroll: true });
+  }, [view, activeDraftId, recordsOnly]);
+  useEffect(() => {
+    if (view !== "roadmap" || !manageOpen || !focusFormRef.current) return;
+    const form = document.getElementById("prep-task-form");
+    if (!form) return;
+    focusFormRef.current = false;
+    form.scrollIntoView({ block: "center" });
+    form.querySelector<HTMLInputElement>('input[name="title"]')?.focus({ preventScroll: true });
+  }, [view, manageOpen, editingTask, taskFormOpen]);
+  function navigate(next: string, options?: { stage?: string }): void {
     setView(next);
     const url = new URL(location.href);
     url.searchParams.set("view", next);
+    if (options?.stage) {
+      setStageId(options.stage);
+      url.searchParams.set("stage", options.stage);
+    }
     window.history.pushState(null, "", url);
   }
-  async function send(command: unknown): Promise<boolean> {
-    if (pending.current) return false;
+  async function send(
+    command: unknown,
+    options?: { successMessage?: string },
+  ): Promise<SendResult> {
+    if (pending.current) return { ok: false, error: "正在保存，请稍候再试。" };
     pending.current = true;
     setBusy(true);
     setError("");
@@ -198,19 +270,196 @@ export function PreparationCenter({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ goalId: goal.id, expectedRevision: state.revision, command }),
       });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error);
+      const body = (await response.json()) as { error?: string; state?: PrepState };
+      if (!response.ok) throw new Error(body.error ?? "保存失败，请重试。");
+      if (!body.state) throw new Error("保存失败，请重试。");
       setState(body.state);
       notifyScheduleChanged();
-      setMessage("已保存");
-      return true;
+      setMessage(options?.successMessage !== undefined ? options.successMessage : "已保存");
+      return { ok: true, error: "", state: body.state };
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "保存失败，请重试。");
-      return false;
+      const text = cause instanceof Error ? cause.message : "保存失败，请重试。";
+      setError(text);
+      return { ok: false, error: text };
     } finally {
       pending.current = false;
       setBusy(false);
     }
+  }
+  function cancelGenerate(): void {
+    if (genAttempt.current) genAttempt.current.reuse = false;
+    controller.current?.abort();
+  }
+  async function generatePlan(): Promise<void> {
+    if (genPending.current || generating) return;
+    const dates = sortPlanDays(planDates);
+    const minutes = minutesText.trim() === "" ? null : Number(minutesText);
+    if (!dates.length) {
+      setGenError("请至少选择 1 个学习日，再生成计划草稿。");
+      return;
+    }
+    if (dates.length > DAYS_MAX) {
+      setGenError(`一次最多选择 ${DAYS_MAX} 个学习日。`);
+      return;
+    }
+    if (
+      minutes === null ||
+      !Number.isInteger(minutes) ||
+      minutes < DAILY_MIN ||
+      minutes > DAILY_MAX
+    ) {
+      setGenError(dailyMinutesError(minutes));
+      return;
+    }
+    const preference = planPreference.trim();
+    const key = JSON.stringify({ dates, minutes, preference });
+    if (!genAttempt.current || genAttempt.current.key !== key || !genAttempt.current.reuse) {
+      genAttempt.current = { key, id: createClientId(), reuse: true };
+    }
+    const attempt = genAttempt.current;
+    genPending.current = true;
+    setGenerating(true);
+    setGenError("");
+    setError("");
+    setMessage("");
+    controller.current = new AbortController();
+    try {
+      const response = await fetch("/api/preparation?generate=1", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.current.signal,
+        body: JSON.stringify({
+          goalId: goal.id,
+          expectedRevision: state.revision,
+          requestId: attempt.id,
+          minutes,
+          dates,
+          preference,
+        }),
+      });
+      let body: { error?: string; state?: PrepState } | null = null;
+      try {
+        body = (await response.json()) as { error?: string; state?: PrepState };
+      } catch {
+        body = null;
+      }
+      if (!response.ok) {
+        attempt.reuse = false;
+        throw new Error(body?.error ?? "生成失败，请重试。");
+      }
+      if (!body?.state) throw new Error("生成失败，请重试。");
+      const next = body.state;
+      const newest = next.drafts[next.drafts.length - 1];
+      setState(next);
+      setActiveDraftId(newest?.id ?? attempt.id);
+      setDraftDirty(false);
+      setMessage("计划草稿已生成，请核对后采用。");
+      genAttempt.current = null;
+    } catch (cause) {
+      if (cause instanceof Error && cause.name === "AbortError") {
+        setGenError("已取消生成，输入与已有计划都保留，可再次生成。");
+      } else if (cause instanceof TypeError) {
+        setGenError("网络异常，请检查连接后重试。输入已保留。");
+      } else {
+        setGenError(cause instanceof Error ? cause.message : "生成失败，请重试。输入已保留。");
+      }
+    } finally {
+      genPending.current = false;
+      setGenerating(false);
+      controller.current = null;
+    }
+  }
+  function regenerateFromDraft(source: PrepDraft): void {
+    setPlanDates(sortPlanDays(source.dates));
+    setMinutesText(String(source.minutes));
+    setActiveDraftId(null);
+    setGenError("");
+  }
+  function handleAdopted(nextState: PrepState): void {
+    setActiveDraftId(null);
+    setDraftDirty(false);
+    const pendingTasks = nextState.tasks
+      .map((task, index) => ({ task, index }))
+      .filter((entry) => !entry.task.doneOn)
+      .sort((a, b) => (a.task.date || "z").localeCompare(b.task.date || "z") || a.index - b.index)
+      .map((entry) => entry.task);
+    const target =
+      pendingTasks.find((task) => task.date === today) ??
+      pendingTasks.find((task) => task.date > today) ??
+      pendingTasks.filter((task) => task.date && task.date < today).at(-1) ??
+      pendingTasks[0];
+    if (target) {
+      setStageId(target.stageId);
+      setFocusTaskId(target.id);
+    }
+    navigate("roadmap", target ? { stage: target.stageId } : undefined);
+  }
+  function openDraft(id: string): void {
+    setActiveDraftId(id);
+    setGenError("");
+    if (view !== "plan") navigate("plan");
+  }
+  function editTask(task: PrepTask | null): void {
+    setEditingTask(task);
+    setTaskFormOpen(true);
+    setStageFormOpen(false);
+    setEditingStage(null);
+    setManageOpen(true);
+    focusFormRef.current = true;
+    if (view !== "roadmap") navigate("roadmap");
+  }
+  function editStage(stage: PrepStage | null): void {
+    setEditingStage(stage);
+    setStageFormOpen(true);
+    setEditingTask(null);
+    setTaskFormOpen(false);
+    setManageOpen(true);
+  }
+  function joinResource(resource: PrepResource): void {
+    if (busy || !activeStage) return;
+    if (state.tasks.some((task) => task.resourceId === resource.id && !task.doneOn)) {
+      setError("已在未完成任务中，可到路线中编辑。");
+      return;
+    }
+    setEditingTask({
+      id: createClientId(),
+      title: `学习：${resource.title}`,
+      stageId: activeStage.id,
+      date: today,
+      minutes: 15,
+      actualMinutes: null,
+      doneOn: "",
+      resourceId: resource.id,
+      locked: false,
+    });
+    setTaskFormOpen(true);
+    setStageFormOpen(false);
+    setEditingStage(null);
+    setManageOpen(true);
+    focusFormRef.current = true;
+  }
+  const handleFocusHandled = useCallback(() => setFocusTaskId(""), []);
+  async function saveDraft(draftId: string, items: PlanItem[]): Promise<SendResult> {
+    return send(
+      { action: "draft", draft: { id: draftId, items } },
+      { successMessage: "草稿调整已保存，尚未加入计划。" },
+    );
+  }
+  async function adoptDraft(
+    draftId: string,
+    replace: boolean,
+    selected: number[],
+    addedCount: number,
+  ): Promise<SendResult> {
+    const result = await send(
+      { action: "adopt", draftId, replace, selected },
+      { successMessage: "" },
+    );
+    if (result.ok && result.state) {
+      setMessage(`已加入 ${addedCount} 项任务。`);
+      handleAdopted(result.state);
+    }
+    return result;
   }
   const today = beijingDay(now),
     progress = prepProgress(state.tasks),
@@ -220,8 +469,7 @@ export function PreparationCenter({
       event.date.includes("T") ? Date.parse(event.date) >= now : event.date.slice(0, 10) >= today,
     )
     .sort((a, b) => a.date.localeCompare(b.date));
-  const draft = state.drafts[state.drafts.length - 1],
-    days = learningDays(state.tasks);
+  const days = learningDays(state.tasks);
   const thisWeek = learningSummary(state.tasks, shiftDay(today, -6), today),
     lastWeek = learningSummary(state.tasks, shiftDay(today, -13), shiftDay(today, -7));
   const assessments = [...state.assessments].sort((a, b) => a.date.localeCompare(b.date));
@@ -231,7 +479,6 @@ export function PreparationCenter({
     (item) => item.id === compareId && assessment && comparableScores(item, assessment),
   );
   const material = materials.find((item) => item.id === selectedMaterial) ?? materials[0];
-  const stageTasks = state.tasks.filter((task) => task.stageId === activeStage?.id);
   const officialExam = upcoming.find((event) => /笔试|考试|口试|面试/.test(event.label));
   const shownResources = resources
     .filter(
@@ -297,14 +544,7 @@ export function PreparationCenter({
                     查看资料
                   </Link>
                 )}
-                <button
-                  type="button"
-                  className="prep-link"
-                  onClick={() => {
-                    setEditingTask(task);
-                    navigate("roadmap");
-                  }}
-                >
+                <button type="button" className="prep-link" onClick={() => editTask(task)}>
                   编辑
                 </button>
                 <button
@@ -332,26 +572,7 @@ export function PreparationCenter({
     goal.state === "active" ? "备考中" : goal.state === "paused" ? "已暂停" : "已归档";
   const todayDone = state.tasks.filter((task) => task.date === today && task.doneOn).length;
   const todayTotal = state.tasks.filter((task) => task.date === today).length;
-  const selectedDaily = new Map<string, number>();
-  for (const index of selected) {
-    const item = draftItems[index];
-    if (!item) continue;
-    selectedDaily.set(item.date, (selectedDaily.get(item.date) ?? 0) + item.minutes);
-  }
-  const overBudgetDays = draft
-    ? [...selectedDaily.entries()]
-        .filter(([, total]) => total > draft.minutes)
-        .sort(([a], [b]) => a.localeCompare(b))
-    : [];
-  const selectedTotal = [...selectedDaily.values()].reduce((sum, value) => sum + value, 0);
-  const lockedForDraft = draft
-    ? state.tasks.filter(
-        (task) =>
-          task.locked &&
-          !task.doneOn &&
-          selected.some((index) => draftItems[index]?.date === task.date),
-      )
-    : [];
+  const pendingDraft = state.drafts.filter((item) => !item.adopted).at(-1) ?? null;
   const heatMax = heatMetric === "tasks" ? 10 : 120;
   const heatDates = Array.from({ length: heatPeriod }, (_, index) =>
     shiftDay(today, index - heatPeriod + 1),
@@ -382,50 +603,293 @@ export function PreparationCenter({
     return { backgroundColor: `rgb(${channels.join(",")})`, color: light };
   };
   const tabItems = views;
+  const manageContent = (
+    <div className={planStyles.manage}>
+      <div className={planStyles.manageRow}>
+        {state.stages.length > 0 ? (
+          <>
+            <button
+              type="button"
+              className={planStyles.btn}
+              disabled={busy}
+              onClick={() => editTask(null)}
+            >
+              <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+              添加任务
+            </button>
+            <button
+              type="button"
+              className={planStyles.btn}
+              disabled={busy || !activeStage}
+              onClick={() => activeStage && editStage(activeStage)}
+            >
+              <Pencil size={16} strokeWidth={1.8} aria-hidden="true" />
+              编辑阶段
+            </button>
+            <button
+              type="button"
+              className={planStyles.btn}
+              disabled={busy || !activeStage}
+              onClick={() => {
+                if (activeStage && confirm("删除该阶段？请先移走其中任务。"))
+                  void send(
+                    { action: "removeStage", id: activeStage.id },
+                    { successMessage: "阶段已删除。" },
+                  );
+              }}
+            >
+              <Trash2 size={16} strokeWidth={1.8} aria-hidden="true" />
+              删除阶段
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            className={planStyles.btn}
+            disabled={busy}
+            onClick={() => {
+              const end = officialExam?.date.slice(0, 10);
+              if (
+                end &&
+                Date.parse(end) - Date.parse(today) >= 2 * 86400000 &&
+                confirm(
+                  `按${today}至${end}平均安排3个学习建议阶段？这只设置个人区间，不变更考试日期。`,
+                )
+              )
+                void send(
+                  { action: "template", start: today, end },
+                  { successMessage: "已建立阶段。" },
+                );
+              else if (!end || confirm("改为建立无日期的通用阶段？可自行编辑区间。"))
+                void send({ action: "template" }, { successMessage: "已建立阶段。" });
+            }}
+          >
+            <Route size={16} strokeWidth={1.8} aria-hidden="true" />
+            建立通用备考路线
+          </button>
+        )}
+        <button
+          type="button"
+          className={planStyles.btn}
+          disabled={busy}
+          onClick={() => editStage(null)}
+        >
+          <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+          添加阶段
+        </button>
+      </div>
+      {(taskFormOpen || editingTask) && state.stages.length > 0 && (
+        <form
+          id="prep-task-form"
+          key={editingTask?.id ?? "new-task"}
+          className={planStyles.formGrid}
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const data = new FormData(form);
+            const task: PrepTask = {
+              id: editingTask?.id ?? createClientId(),
+              stageId: String(data.get("stage")),
+              title: String(data.get("title")),
+              date: String(data.get("date")),
+              minutes: Number(data.get("minutes")),
+              actualMinutes: data.get("actual") === "" ? null : Number(data.get("actual")),
+              doneOn: String(data.get("doneOn")),
+              resourceId: String(data.get("resource")),
+              locked: data.has("locked"),
+            };
+            const result = await send(
+              { action: "task", task },
+              { successMessage: editingTask ? "任务已更新。" : "任务已添加。" },
+            );
+            if (result.ok) {
+              setEditingTask(null);
+              setTaskFormOpen(false);
+              form.reset();
+            }
+          }}
+        >
+          <label className={`${planStyles.field} ${planStyles.fullField}`}>
+            任务名称
+            <input name="title" required maxLength={200} defaultValue={editingTask?.title} />
+          </label>
+          <label className={planStyles.field}>
+            所属阶段
+            <select name="stage" required defaultValue={editingTask?.stageId ?? activeStage?.id}>
+              {state.stages.map((stage) => (
+                <option key={stage.id} value={stage.id}>
+                  {stage.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className={planStyles.field}>
+            安排日期（可留空）
+            <CalendarInput name="date" type="date" defaultValue={editingTask?.date ?? today} />
+          </label>
+          <label className={planStyles.field}>
+            预计分钟
+            <input
+              name="minutes"
+              type="number"
+              min={0}
+              max={720}
+              defaultValue={editingTask?.minutes ?? 15}
+            />
+          </label>
+          <label className={planStyles.field}>
+            实际分钟（未记录可留空）
+            <input
+              name="actual"
+              type="number"
+              min={0}
+              max={1440}
+              defaultValue={editingTask?.actualMinutes ?? ""}
+            />
+          </label>
+          <label className={planStyles.field}>
+            完成日期（未完成留空）
+            <CalendarInput name="doneOn" type="date" defaultValue={editingTask?.doneOn} />
+          </label>
+          <label className={`${planStyles.field} ${planStyles.fullField}`}>
+            关联资料
+            <select name="resource" defaultValue={editingTask?.resourceId ?? ""}>
+              <option value="">不关联资料</option>
+              {resources.map((resource) => (
+                <option key={resource.id} value={resource.id}>
+                  {resource.title}
+                </option>
+              ))}
+              {editingTask?.resourceId &&
+                !resources.some((resource) => resource.id === editingTask.resourceId) && (
+                  <option value={editingTask.resourceId}>原资料已不可用，可替换</option>
+                )}
+            </select>
+          </label>
+          <label className={`${planStyles.checkField} ${planStyles.fullField}`}>
+            <input name="locked" type="checkbox" defaultChecked={editingTask?.locked} />
+            锁定：重排与替换时保留此安排
+          </label>
+          <div className={`${planStyles.formActions} ${planStyles.fullField}`}>
+            <button className={`${planStyles.btn} ${planStyles.primary}`} disabled={busy}>
+              保存任务
+            </button>
+            <button
+              type="button"
+              className={planStyles.btn}
+              onClick={() => {
+                setEditingTask(null);
+                setTaskFormOpen(false);
+              }}
+            >
+              取消
+            </button>
+          </div>
+        </form>
+      )}
+      {(stageFormOpen || editingStage) && (
+        <form
+          key={editingStage?.id ?? "new-stage"}
+          className={planStyles.formGrid}
+          onSubmit={async (event) => {
+            event.preventDefault();
+            const form = event.currentTarget;
+            const data = new FormData(form);
+            const result = await send(
+              {
+                action: "stage",
+                stage: {
+                  id: editingStage?.id ?? createClientId(),
+                  name: String(data.get("name")),
+                  start: String(data.get("start")),
+                  end: String(data.get("end")),
+                },
+                position: Number(data.get("position")),
+              },
+              { successMessage: editingStage ? "阶段已更新。" : "阶段已添加。" },
+            );
+            if (result.ok) {
+              setEditingStage(null);
+              setStageFormOpen(false);
+              form.reset();
+            }
+          }}
+        >
+          <label className={planStyles.field}>
+            阶段名称
+            <input name="name" required maxLength={80} defaultValue={editingStage?.name} />
+          </label>
+          <label className={planStyles.field}>
+            顺序
+            <input
+              name="position"
+              type="number"
+              min={0}
+              max={20}
+              defaultValue={
+                editingStage
+                  ? state.stages.findIndex((stage) => stage.id === editingStage.id)
+                  : state.stages.length
+              }
+            />
+          </label>
+          <label className={planStyles.field}>
+            个人阶段开始
+            <CalendarInput type="date" name="start" defaultValue={editingStage?.start} />
+          </label>
+          <label className={planStyles.field}>
+            个人阶段结束
+            <CalendarInput type="date" name="end" defaultValue={editingStage?.end} />
+          </label>
+          <div className={`${planStyles.formActions} ${planStyles.fullField}`}>
+            <button className={`${planStyles.btn} ${planStyles.primary}`} disabled={busy}>
+              保存阶段
+            </button>
+            <button
+              type="button"
+              className={planStyles.btn}
+              onClick={() => {
+                setEditingStage(null);
+                setStageFormOpen(false);
+              }}
+            >
+              取消
+            </button>
+          </div>
+        </form>
+      )}
+      <div>
+        <h4 className={planStyles.manageTitle}>这一阶段可以用</h4>
+        {shownResources.map((resource) => (
+          <div className={planStyles.resourceItem} key={resource.id}>
+            <Link
+              className={planStyles.link}
+              href={`/learn/${resource.id}?from=prep&goal=${goal.id}&stage=${activeStage?.id ?? ""}`}
+            >
+              {resource.title}
+            </Link>
+            <p>{resource.reason}</p>
+            <button
+              type="button"
+              className={planStyles.btn}
+              disabled={busy || !activeStage}
+              onClick={() => joinResource(resource)}
+            >
+              <Plus size={16} strokeWidth={1.8} aria-hidden="true" />
+              加入任务
+            </button>
+          </div>
+        ))}
+        {!shownResources.length && (
+          <p className={planStyles.small}>暂时没有匹配资料，可到学习页查找。</p>
+        )}
+        <Link className={planStyles.link} href={`/learn?goal=${goal.id}`}>
+          浏览目标学习资料 →
+        </Link>
+      </div>
+    </div>
+  );
 
-  async function generate(form: HTMLFormElement): Promise<void> {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setError("");
-    setMessage("");
-    controller.current = new AbortController();
-    const values = new FormData(form),
-      dates = values.getAll("date").map(String);
-    try {
-      const response = await fetch("/api/preparation?generate=1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.current.signal,
-        body: JSON.stringify({
-          goalId: goal.id,
-          expectedRevision: state.revision,
-          requestId: createClientId(),
-          minutes,
-          dates,
-          preference: String(values.get("preference") ?? ""),
-        }),
-      });
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error);
-      const next = body.state as PrepState;
-      setState(next);
-      setDraftItems(next.drafts[next.drafts.length - 1]?.items ?? []);
-      setSelected(next.drafts[next.drafts.length - 1]?.items.map((_, i) => i) ?? []);
-      setMessage("计划草稿已生成，请核对后采用");
-    } catch (cause) {
-      setError(
-        cause instanceof Error && cause.name === "AbortError"
-          ? "生成已取消，已有计划保留。"
-          : cause instanceof Error
-            ? cause.message
-            : "生成失败，请重试。",
-      );
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  }
   return (
     <div className={`prep-center${recordsOnly ? " prep-center-records" : ""}`}>
       <BrowsePosition identity={goal.id} />
@@ -472,7 +936,7 @@ export function PreparationCenter({
               value={goal.id}
               onChange={(event) => {
                 if (
-                  (editingTask || editingStage || editingAssessment) &&
+                  (editingTask || editingStage || editingAssessment || draftDirty) &&
                   !window.confirm("有尚未保存的编辑，切换目标将丢失这些内容，是否继续？")
                 )
                   return;
@@ -512,7 +976,7 @@ export function PreparationCenter({
             <LoaderCircle size={16} className="animate-spin" />
             处理中…
           </span>
-        ) : message ? (
+        ) : message && view !== "roadmap" ? (
           <span className="text-primary inline-flex items-center gap-2">
             <Check size={16} />
             {message}
@@ -654,7 +1118,7 @@ export function PreparationCenter({
               <p className="prep-overview-note">{materialStatus}</p>
               <button className="button-secondary" onClick={() => navigate("materials")}>
                 <ClipboardCheck size={16} />
-                查看自查结果
+                打开材料检查
               </button>
             </section>
           </div>
@@ -663,631 +1127,105 @@ export function PreparationCenter({
       )}
       {view === "roadmap" && (
         <>
-          <PreparationVoyage
-            goalId={goal.id}
-            view="editor"
-            stages={state.stages}
-            tasks={state.tasks}
-            topics={topics}
-            today={today}
-            events={events.map((event) => ({
-              date: event.date,
-              label: event.label,
-              href: event.href,
-            }))}
-          />
-          <section className="surface">
-            <div className="prep-panel-title">
-              <h2>把一个目标，拆成每一步</h2>
-              <span>{progress.total ? `${progress.percent}%` : "尚未制定计划"}</span>
-            </div>
-            <progress max={100} value={progress.percent} aria-label="路线完成进度" />
-            <div className="prep-stage-list">
-              {state.stages.map((stage) => (
-                <button
-                  key={stage.id}
-                  aria-pressed={activeStage?.id === stage.id}
-                  onClick={() => {
-                    setStageId(stage.id);
-                    const url = new URL(location.href);
-                    url.searchParams.set("stage", stage.id);
-                    window.history.replaceState(null, "", url);
-                  }}
-                >
-                  <Route size={17} />
-                  <strong>{stage.name}</strong>
-                  <span>
-                    {
-                      prepProgress(state.tasks.filter((task) => task.stageId === stage.id))
-                        .completed
-                    }
-                    /{state.tasks.filter((task) => task.stageId === stage.id).length}
-                  </span>
-                  <small>
-                    {stage.start ||
-                      `建议第${state.stages.indexOf(stage) * 2 + 1}—${state.stages.indexOf(stage) * 2 + 2}周`}
-                    {stage.end ? `—${stage.end}` : ""}
-                  </small>
-                </button>
-              ))}
-            </div>
-            <p className="prep-muted text-sm my-3">按自己的节奏调整阶段与任务。</p>
-            {!state.stages.length && (
-              <button
-                className="button-primary"
-                disabled={busy}
-                onClick={() => {
-                  const end = officialExam?.date.slice(0, 10);
-                  if (
-                    end &&
-                    Date.parse(end) - Date.parse(today) >= 2 * 86400000 &&
-                    confirm(
-                      `按${today}至${end}平均安排3个学习建议阶段？这只设置个人区间，不变更考试日期。`,
-                    )
-                  )
-                    void send({ action: "template", start: today, end });
-                  else if (!end || confirm("改为建立无日期的通用阶段？可自行编辑区间。"))
-                    void send({ action: "template" });
-                }}
-              >
-                <Plus size={16} />
-                建立通用备考路线
-              </button>
-            )}
-            {activeStage && (
-              <>
-                <h3 className="font-semibold mb-2">{activeStage.name}</h3>
-                {tasksList(stageTasks)}
-                <div className="flex flex-wrap gap-3 mt-3">
-                  <button className="prep-link" onClick={() => setEditingStage(activeStage)}>
-                    编辑阶段
-                  </button>
-                  <button
-                    className="prep-link"
-                    disabled={busy}
-                    onClick={() => {
-                      if (confirm("删除该阶段？请先移走其中任务。"))
-                        void send({ action: "removeStage", id: activeStage.id });
-                    }}
-                  >
-                    删除阶段
-                  </button>
-                </div>
-              </>
-            )}
-          </section>
-          <div className="prep-columns">
-            <section className="surface">
-              <details open={!!editingTask}>
-                <summary className="font-semibold">
-                  {editingTask ? "编辑任务" : "＋ 添加学习任务"}
-                </summary>
-                <form
-                  key={editingTask?.id ?? "new-task"}
-                  className="prep-form mt-4"
-                  onSubmit={async (event) => {
-                    event.preventDefault();
-                    const form = event.currentTarget,
-                      data = new FormData(form);
-                    const task: PrepTask = {
-                      id: editingTask?.id ?? createClientId(),
-                      stageId: String(data.get("stage")),
-                      title: String(data.get("title")),
-                      date: String(data.get("date")),
-                      minutes: Number(data.get("minutes")),
-                      actualMinutes: data.get("actual") === "" ? null : Number(data.get("actual")),
-                      doneOn: String(data.get("doneOn")),
-                      resourceId: String(data.get("resource")),
-                      locked: data.has("locked"),
-                    };
-                    if (await send({ action: "task", task })) {
-                      setEditingTask(null);
-                      form.reset();
-                    }
-                  }}
-                >
-                  <label>
-                    任务名称
-                    <input
-                      name="title"
-                      required
-                      maxLength={200}
-                      defaultValue={editingTask?.title}
-                    />
-                  </label>
-                  <label>
-                    所属阶段
-                    <select
-                      name="stage"
-                      required
-                      defaultValue={editingTask?.stageId ?? activeStage?.id}
-                    >
-                      {state.stages.map((stage) => (
-                        <option key={stage.id} value={stage.id}>
-                          {stage.name}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label>
-                    安排日期（可留空）
-                    <CalendarInput name="date" type="date" defaultValue={editingTask?.date} />
-                  </label>
-                  <label>
-                    预计分钟
-                    <input
-                      name="minutes"
-                      type="number"
-                      min={0}
-                      max={720}
-                      defaultValue={editingTask?.minutes ?? 15}
-                    />
-                  </label>
-                  <label>
-                    实际分钟（未记录可留空）
-                    <input
-                      name="actual"
-                      type="number"
-                      min={0}
-                      max={1440}
-                      defaultValue={editingTask?.actualMinutes ?? ""}
-                    />
-                  </label>
-                  <label>
-                    完成日期（未完成留空）
-                    <CalendarInput name="doneOn" type="date" defaultValue={editingTask?.doneOn} />
-                  </label>
-                  <label className="sm:col-span-2">
-                    关联资料
-                    <select name="resource" defaultValue={editingTask?.resourceId ?? ""}>
-                      <option value="">不关联资料</option>
-                      {resources.map((resource) => (
-                        <option key={resource.id} value={resource.id}>
-                          {resource.title}
-                        </option>
-                      ))}
-                      {editingTask?.resourceId &&
-                        !resources.some((resource) => resource.id === editingTask.resourceId) && (
-                          <option value={editingTask.resourceId}>原资料已不可用，可替换</option>
-                        )}
-                    </select>
-                  </label>
-                  <label>
-                    <input name="locked" type="checkbox" defaultChecked={editingTask?.locked} />{" "}
-                    重排时保留此安排
-                  </label>
-                  <div className="flex gap-2">
-                    <button className="button-primary" disabled={busy || !state.stages.length}>
-                      保存任务
-                    </button>
-                    <button
-                      type="button"
-                      className="button-secondary"
-                      onClick={() => setEditingTask(null)}
-                    >
-                      取消编辑
-                    </button>
-                  </div>
-                </form>
-              </details>
-              <details className="mt-5" open={!!editingStage}>
-                <summary>＋ 添加或编辑阶段</summary>
-                <form
-                  className="prep-form mt-3"
-                  key={editingStage?.id ?? "stage"}
-                  onSubmit={async (event) => {
-                    event.preventDefault();
-                    const form = event.currentTarget,
-                      data = new FormData(form);
-                    if (
-                      await send({
-                        action: "stage",
-                        stage: {
-                          id: editingStage?.id ?? createClientId(),
-                          name: String(data.get("name")),
-                          start: String(data.get("start")),
-                          end: String(data.get("end")),
-                        },
-                        position: Number(data.get("position")),
-                      })
-                    ) {
-                      setEditingStage(null);
-                      form.reset();
-                    }
-                  }}
-                >
-                  <label>
-                    阶段名称
-                    <input name="name" required maxLength={80} defaultValue={editingStage?.name} />
-                  </label>
-                  <label>
-                    顺序
-                    <input
-                      name="position"
-                      type="number"
-                      min={0}
-                      max={20}
-                      defaultValue={
-                        editingStage
-                          ? state.stages.findIndex((stage) => stage.id === editingStage.id)
-                          : state.stages.length
-                      }
-                    />
-                  </label>
-                  <label>
-                    个人阶段开始
-                    <CalendarInput type="date" name="start" defaultValue={editingStage?.start} />
-                  </label>
-                  <label>
-                    个人阶段结束
-                    <CalendarInput type="date" name="end" defaultValue={editingStage?.end} />
-                  </label>
-                  <button disabled={busy} className="button-primary">
-                    保存阶段
-                  </button>
-                  <button type="button" onClick={() => setEditingStage(null)}>
-                    取消编辑
-                  </button>
-                </form>
-              </details>
-            </section>
-            <section className="surface">
-              <h3 className="font-semibold">这一阶段可以用</h3>
-              {shownResources.map((resource) => (
-                <article className="my-4" key={resource.id}>
-                  <Link
-                    className="prep-link font-medium"
-                    href={`/learn/${resource.id}?from=prep&goal=${goal.id}&stage=${activeStage?.id ?? ""}`}
-                  >
-                    {resource.title}
-                  </Link>
-                  <p className="prep-muted text-sm">{resource.reason}</p>
-                  <button
-                    type="button"
-                    className="button-secondary mt-2"
-                    disabled={busy || !activeStage}
-                    onClick={() => {
-                      if (
-                        state.tasks.some((task) => task.resourceId === resource.id && !task.doneOn)
-                      ) {
-                        setError("已在未完成任务中，可到路线中编辑。");
-                        return;
-                      }
-                      setEditingTask({
-                        id: createClientId(),
-                        title: `学习：${resource.title}`,
-                        stageId: activeStage!.id,
-                        date: today,
-                        minutes: 15,
-                        actualMinutes: null,
-                        doneOn: "",
-                        resourceId: resource.id,
-                        locked: false,
-                      });
-                    }}
-                  >
-                    ＋ 加入任务
-                  </button>
-                </article>
-              ))}
-              {!shownResources.length && (
-                <p className="prep-muted my-3">暂时没有匹配资料，可到学习页查找。</p>
-              )}
-              <Link className="prep-link" href={`/learn?goal=${goal.id}`}>
-                浏览目标学习资料 →
-              </Link>
-              <button className="button-secondary mt-4" onClick={() => navigate("plan")}>
-                <Sparkles size={16} />
-                调整本周学习计划
-              </button>
-            </section>
+          <div className={planStyles.root}>
+            <RoadmapBoard
+              goalId={goal.id}
+              today={today}
+              stages={state.stages}
+              tasks={state.tasks}
+              activeStageId={activeStage?.id ?? ""}
+              resources={resources}
+              busy={busy}
+              notice={message}
+              pendingDraft={pendingDraft}
+              voyage={
+                state.stages.length > 0 ? (
+                  <details className={planStyles.voyageFold}>
+                    <summary>
+                      <span>查看备考航线</span>
+                      <span className={planStyles.chev} aria-hidden="true">
+                        <ChevronDown size={18} />
+                      </span>
+                    </summary>
+                    <div className={planStyles.voyageInner}>
+                      <PreparationVoyage
+                        goalId={goal.id}
+                        view="editor"
+                        hideHeading
+                        stages={state.stages}
+                        tasks={state.tasks}
+                        topics={topics}
+                        today={today}
+                        events={events.map((event) => ({
+                          date: event.date,
+                          label: event.label,
+                          href: event.href,
+                        }))}
+                      />
+                    </div>
+                  </details>
+                ) : undefined
+              }
+              focusTaskId={focusTaskId}
+              onFocusHandled={handleFocusHandled}
+              onChangeStage={(id) => {
+                setStageId(id);
+                const url = new URL(location.href);
+                url.searchParams.set("stage", id);
+                window.history.replaceState(null, "", url);
+              }}
+              onOpenPlan={() => navigate("plan")}
+              onOpenDraft={openDraft}
+              onEditTask={(task) => editTask(task)}
+              send={send}
+            />
+            <PlanTools
+              drafts={state.drafts}
+              history={state.history}
+              tasksCount={state.tasks.length}
+              busy={busy}
+              send={send}
+              onOpenDraft={openDraft}
+              manage={manageContent}
+              manageOpen={manageOpen}
+              onManageToggle={setManageOpen}
+            />
           </div>
         </>
       )}
       {view === "plan" && (
-        <div className="prep-columns prep-plan-layout">
-          <section className="surface">
-            <h2 className="font-semibold text-lg">为我的目标制定计划</h2>
-            <p className="prep-muted text-sm mt-2">
-              当前目标：{CATEGORY_LABELS[goal.category]} · {goal.studyStage}·{" "}
-              {goal.subject || "科目未设置"} · {goal.foundation || "基础未设置"}。
-            </p>
-            <form
-              className="space-y-4 mt-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void generate(event.currentTarget);
-              }}
-            >
-              <label className="block">
-                每天可学习分钟
-                <input
-                  aria-label="每天可学习分钟"
-                  type="number"
-                  min={5}
-                  max={720}
-                  value={minutes}
-                  onChange={(event) => setMinutes(Number(event.target.value))}
-                  required
-                />
-              </label>
-              <fieldset>
-                <legend>可学习日期</legend>
-                <div className="flex flex-wrap gap-3 mt-2">
-                  {Array.from({ length: 7 }, (_, i) => shiftDay(today, i)).map((date) => (
-                    <label key={date}>
-                      <input name="date" type="checkbox" value={date} defaultChecked />
-                      {date.slice(5)}
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-              <label className="block">
-                希望重点练习什么？
-                <textarea
-                  name="preference"
-                  value={planPreference}
-                  onChange={(event) => setPlanPreference(event.target.value)}
-                  maxLength={1000}
-                  rows={3}
-                  placeholder="例如：每天练习听力，周末复习错题"
-                />
-              </label>
-              <div className="flex flex-wrap gap-2">
-                <button className="button-primary" disabled={busy}>
-                  <Sparkles size={16} />
-                  生成计划草稿
-                </button>
-                {busy && (
-                  <button
-                    type="button"
-                    className="button-secondary"
-                    onClick={() => controller.current?.abort()}
-                  >
-                    取消生成
-                  </button>
-                )}
-              </div>
-            </form>
-            <Link className="prep-link mt-4 inline-block" href="/learn#assistant-privacy">
-              学习与AI偏好
-            </Link>
-            <details className="mt-5">
-              <summary>计划版本与撤销</summary>
-              {state.history.map((history) => (
-                <div className="mt-3" key={history.id}>
-                  <p className="text-sm">
-                    {new Date(history.at).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}
-                  </p>
-                  <button
-                    className="button-secondary mt-1"
-                    disabled={busy || history.undone}
-                    onClick={() => {
-                      if (
-                        confirm(
-                          `撤销此次采用：当前${state.tasks.length}项任务将恢复为${history.tasks.length}项。之后修改过任务时将拒绝覆盖。确认撤销？`,
-                        )
-                      )
-                        void send({ action: "undo", id: history.id });
-                    }}
-                  >
-                    {history.undone ? "已撤销" : "预览并撤销"}
-                  </button>
-                  <p className="text-xs prep-muted">
-                    撤销后恢复为{history.tasks.length}项任务；有后续修改时保留当前记录。
-                  </p>
-                </div>
-              ))}
-            </details>
-          </section>
-          <section className="surface">
-            <h2 className="font-semibold text-lg">一周学习安排</h2>
-            {draft ? (
-              <>
-                <span className="prep-badge my-3">
-                  {draft.mode === "mock" ? "模拟计划草稿" : "AI学习建议"} ·{" "}
-                  {draft.adopted ? "已采用" : "待核对"}
-                </span>
-                <p className="prep-muted text-sm">{draft.reason}</p>
-                <ul className="my-3 text-sm space-y-1" aria-label="每日计划时长">
-                  {draft.dates.map((date) => (
-                    <li key={date}>
-                      {date} ·{" "}
-                      {draftItems
-                        .filter((item) => item.date === date)
-                        .reduce((sum, item) => sum + item.minutes, 0)}{" "}
-                      / {draft.minutes}分钟
-                    </li>
-                  ))}
-                </ul>
-                <label className="block my-3">
-                  查看计划日期{" "}
-                  <select value={planDay} onChange={(event) => setPlanDay(event.target.value)}>
-                    <option value="">全部日期</option>
-                    {draft.dates.map((date) => (
-                      <option key={date} value={date}>
-                        {date}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <div className="prep-plan-list">
-                  {draftItems.map(
-                    (item, index) =>
-                      (!planDay || item.date === planDay) && (
-                        <div
-                          className={`prep-plan-row${selected.includes(index) ? " prep-plan-row-selected" : ""}${overBudgetDays.some(([date]) => date === item.date) && selected.includes(index) ? " prep-plan-row-over" : ""}`}
-                          key={`${draft.id}-${index}`}
-                        >
-                          <label className="prep-plan-check">
-                            <input
-                              aria-label={`采用任务${index + 1}`}
-                              type="checkbox"
-                              checked={selected.includes(index)}
-                              onChange={(event) =>
-                                setSelected(
-                                  event.target.checked
-                                    ? [...selected, index]
-                                    : selected.filter((value) => value !== index),
-                                )
-                              }
-                            />
-                            <span>采用</span>
-                          </label>
-                          <input
-                            className="prep-plan-title"
-                            aria-label={`计划任务${index + 1}`}
-                            value={item.title}
-                            maxLength={200}
-                            onChange={(event) =>
-                              setDraftItems(
-                                draftItems.map((task, i) =>
-                                  i === index ? { ...task, title: event.target.value } : task,
-                                ),
-                              )
-                            }
-                          />
-                          <div className="prep-plan-when">
-                            <CalendarInput
-                              aria-label={`任务日期${index + 1}`}
-                              type="date"
-                              value={item.date}
-                              onChange={(event) =>
-                                setDraftItems(
-                                  draftItems.map((task, i) =>
-                                    i === index ? { ...task, date: event.target.value } : task,
-                                  ),
-                                )
-                              }
-                            />
-                            <label className="prep-plan-minutes">
-                              <span>分钟</span>
-                              <input
-                                aria-label={`任务分钟${index + 1}`}
-                                type="number"
-                                min={1}
-                                max={720}
-                                value={item.minutes}
-                                onChange={(event) =>
-                                  setDraftItems(
-                                    draftItems.map((task, i) =>
-                                      i === index
-                                        ? { ...task, minutes: Number(event.target.value) }
-                                        : task,
-                                    ),
-                                  )
-                                }
-                              />
-                            </label>
-                          </div>
-                        </div>
-                      ),
-                  )}
-                </div>
-                {overBudgetDays.length > 0 && (
-                  <div className="prep-budget-warn" role="status">
-                    <strong>所选任务超出每日学习预算</strong>
-                    <ul>
-                      {overBudgetDays.map(([date, total]) => (
-                        <li key={date}>
-                          {date} 已选 {total} 分钟，超出每日 {draft.minutes} 分钟预算{" "}
-                          {total - draft.minutes} 分钟
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-                {selectedTotal > 7 * draft.minutes && (
-                  <div className="prep-budget-warn" role="status">
-                    <strong>所选任务超出每周学习预算</strong>
-                    <p>
-                      本周已选 {selectedTotal} 分钟，超出每周 {7 * draft.minutes} 分钟预算{" "}
-                      {selectedTotal - 7 * draft.minutes} 分钟
-                    </p>
-                  </div>
-                )}
-                {!draft.adopted && (
-                  <>
-                    <label className="block mt-4">
-                      <input
-                        type="checkbox"
-                        checked={replace}
-                        onChange={(event) => setReplace(event.target.checked)}
-                      />
-                      替换所选日期的未完成任务（保留已完成/锁定任务）
-                    </label>
-                    <p className="prep-muted my-3">
-                      将采用{selected.length}项；
-                      {replace ? "替换范围为所选任务日期" : "与现有任务合并，相同日期同名任务跳过"}
-                      。请核对日期和时间。
-                    </p>
-                    {replace && (
-                      <details className="my-3 text-sm">
-                        <summary>查看将替换的安排</summary>
-                        <ul>
-                          {state.tasks
-                            .filter(
-                              (task) =>
-                                !task.doneOn &&
-                                !task.locked &&
-                                selected.some((index) => draftItems[index]?.date === task.date),
-                            )
-                            .map((task) => (
-                              <li key={task.id}>
-                                {task.date} · {task.title}
-                              </li>
-                            ))}
-                        </ul>
-                        <p>已完成和保留的任务维持原样。</p>
-                      </details>
-                    )}
-                    {replace && lockedForDraft.length > 0 && (
-                      <ul className="prep-locked-list" aria-label="保留的锁定任务">
-                        {lockedForDraft.map((task) => (
-                          <li key={task.id}>
-                            <Lock size={13} aria-hidden="true" />
-                            {task.date} · {task.title} · 已锁定，保留原安排
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                    <button
-                      className="button-secondary mr-2"
-                      disabled={busy}
-                      onClick={() =>
-                        void send({ action: "draft", draft: { id: draft.id, items: draftItems } })
-                      }
-                    >
-                      保存草稿调整
-                    </button>
-                    <button
-                      className="button-primary"
-                      disabled={busy || !selected.length}
-                      onClick={async () => {
-                        if (JSON.stringify(draftItems) !== JSON.stringify(draft.items)) {
-                          setError("请先保存草稿调整，再采用。");
-                          return;
-                        }
-                        if (
-                          confirm(
-                            `确认将${selected.length}项任务加入${CATEGORY_LABELS[goal.category]}的计划？`,
-                          )
-                        )
-                          await send({ action: "adopt", draftId: draft.id, replace, selected });
-                      }}
-                    >
-                      ＋ 加入我的计划
-                    </button>
-                  </>
-                )}
-              </>
-            ) : (
-              <p className="prep-muted mt-4">
-                先生成草稿，核对后再加入个人计划；也可以在路线中手动添加任务。
-              </p>
-            )}
-          </section>
-        </div>
+        <PlanWorkspace
+          goal={goal}
+          today={today}
+          state={state}
+          busy={busy}
+          generating={generating}
+          genError={genError}
+          dates={planDates}
+          onDatesChange={setPlanDates}
+          minutesText={minutesText}
+          onMinutesTextChange={(value) => {
+            setMinutesText(value);
+            setGenError("");
+          }}
+          preference={planPreference}
+          onPreferenceChange={setPlanPreference}
+          activeDraftId={activeDraftId}
+          onSelectDraft={(id) => {
+            setActiveDraftId(id);
+            setGenError("");
+          }}
+          onGenerate={() => void generatePlan()}
+          onCancelGenerate={cancelGenerate}
+          onBack={() => navigate("roadmap")}
+          titleRef={planTitleRef}
+          send={send}
+          onSaveDraft={saveDraft}
+          onAdopt={adoptDraft}
+          onRegenerate={regenerateFromDraft}
+          onOpenRoadmap={() => navigate("roadmap")}
+          onDraftDirtyChange={setDraftDirty}
+        />
       )}
       {view === "materials" && (
         <>
@@ -1428,7 +1366,7 @@ export function PreparationCenter({
               <div>
                 <h2>最近12周学习记录</h2>
                 <p className="prep-muted">
-                  按天记录完成情况，颜色越深完成越多；预计时长不计入实际学习。
+                  每格代表一天，点击查看当天记录。
                 </p>
               </div>
               <div className="prep-heat-controls">
@@ -1470,7 +1408,7 @@ export function PreparationCenter({
                       style={heatCell(value)}
                       onClick={() => setHeatDay(date)}
                     >
-                      {value > 0 ? value : ""}
+                      {value > 0 ? `${value}${heatMetric === "tasks" ? "项" : "分"}` : ""}
                     </button>
                   );
                 })}

@@ -1,5 +1,5 @@
 import "server-only";
-import { CAMPUS_SOURCES } from "@/domain/campus-schools";
+import { ALL_CAMPUS_SOURCES } from "@/domain/campus-schools";
 import { campusArticle, campusPublicationDate, campusArticleTitle } from "@/lib/campus-article";
 import { decodeHtml } from "@/lib/html-decoding";
 import { campusSourceLinks } from "@/lib/campus-source-links";
@@ -8,7 +8,7 @@ import { extractWebpageContent, fetchPublicResource } from "./webpage-fetcher";
 import { campusDb, campusDigest, saveCampusNotice } from "./campus-store";
 
 export async function collectCampusSource(id: string): Promise<number> {
-  const source = CAMPUS_SOURCES.find((item) => item.id === id);
+  const source = ALL_CAMPUS_SOURCES.find((item) => item.id === id);
   if (!source) throw new Error("来源未登记。");
   const db = campusDb(),
     now = Date.now();
@@ -83,6 +83,13 @@ export async function collectCampusSource(id: string): Promise<number> {
         const title = campusArticleTitle(html, source.profile);
         const publishedAt = campusPublicationDate(html, url, source.profile);
         if (!title) throw new Error("通知标题或日期缺失。");
+        const publishedMs = Date.parse(publishedAt);
+        if (
+          source.profile === "fudan" &&
+          (!Number.isFinite(publishedMs) || now - publishedMs > 365 * 24 * 3600000)
+        ) {
+          continue;
+        }
         saveCampusNotice({
           id: campusDigest(url).slice(0, 32),
           schoolId: source.schoolId,
@@ -91,13 +98,24 @@ export async function collectCampusSource(id: string): Promise<number> {
           url,
           text,
           publishedAt,
-          category: /奖学金|评优|资助/u.test(title)
-            ? "奖助评优"
-            : /竞赛|大赛/u.test(title)
-              ? "竞赛"
-              : /教务|本科生院/u.test(source.department)
-                ? "教务考试"
-                : "校园活动",
+          category:
+            source.profile === "fudan"
+              ? /招聘|就业|实习/u.test(title)
+                ? "就业实习"
+                : /竞赛|大赛|征集/u.test(title)
+                  ? "竞赛"
+                  : /考试|招生|研考|章程|提醒/u.test(title)
+                    ? "教务考试"
+                    : /艺术节|剧种|文化列车|讲座|活动/u.test(title)
+                      ? "校园活动"
+                      : "教务考试"
+              : /奖学金|评优|资助/u.test(title)
+                ? "奖助评优"
+                : /竞赛|大赛/u.test(title)
+                  ? "竞赛"
+                  : /教务|本科生院/u.test(source.department)
+                    ? "教务考试"
+                    : "校园活动",
           digest: campusDigest(title + text),
           updatedAt: new Date().toISOString(),
         });
@@ -140,7 +158,7 @@ export async function campusCollectorTick(): Promise<void> {
     return;
   isTicking = true;
   try {
-    for (const source of CAMPUS_SOURCES) {
+    for (const source of ALL_CAMPUS_SOURCES) {
       const settings = campusDb()
         .prepare<[string], { enabled: number }>(
           "SELECT enabled FROM campus_source_settings WHERE id=?",

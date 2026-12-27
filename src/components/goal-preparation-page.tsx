@@ -146,7 +146,7 @@ export default async function Page({
         topics={history.topics}
         mistakes={history.mistakes}
         practiceHref={recordsOnly ? undefined : `/practice?goal=${goal.id}`}
-        materialStatus={`${execution?.metadata?.mode === "mock" ? "模拟自查 · " : ""}${status} · 当前已上传${task?.materials.length ?? 0}份材料`}
+        materialStatus={task?.name === "示例报名材料自检" ? "示例材料 · 可新建自查，检查自己的文件" : `${execution?.metadata?.mode === "mock" ? "模拟自查 · " : ""}${status} · 当前已上传${task?.materials.length ?? 0}份材料`}
         initialNow={await requestTime()}
       />
     </AppShell>

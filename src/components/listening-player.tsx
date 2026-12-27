@@ -135,12 +135,12 @@ export function ListeningPlayer({
         </div>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">
-          当前浏览器无法朗读，答题后可查看听力原文。
+          当前浏览器无法朗读，请展开对话。
         </p>
       )}
-      {revealed && (
+      {(
         <details>
-          <summary className="min-h-10 cursor-pointer text-sm">查看听力原文</summary>
+          <summary className="min-h-10 cursor-pointer text-sm">{revealed ? "查看听力原文" : "展开对话文本"}</summary>
           <p className="whitespace-pre-wrap rounded-lg bg-white p-3 text-sm leading-6">{script}</p>
         </details>
       )}

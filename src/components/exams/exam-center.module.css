@@ -757,15 +757,16 @@
 @media (min-width: 840px) {
   .filterRow:not(#\#):not(#\#) {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: flex-start;
   }
 
   .filterKeyword:not(#\#):not(#\#) {
-    flex: 1 1 22rem;
+    flex: 1 1 14rem;
   }
 
   .filterConditions:not(#\#):not(#\#) {
     flex: 2 1 auto;
+    padding-bottom: 0;
     flex-wrap: wrap;
     overflow-x: visible;
   }
@@ -785,6 +786,8 @@
 
   .noticeMain:not(#\#):not(#\#) {
     grid-area: main;
+    grid-template-areas: "meta" "title" "source";
+    grid-template-columns: minmax(0,1fr);
     display: grid;
     gap: 6px;
   }
@@ -846,3 +849,34 @@
     transition: none;
   }
 }
+
+@media (max-width: 839px) {
+  .examSearchPage .filterConditions:not(#\#):not(#\#) {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+
+  .examSearchPage .filterFieldNarrow:not(#\#):not(#\#) {
+    flex: 1 1 8rem;
+    min-width: 0;
+  }
+
+  .examSearchPage .filterFieldNarrow .filterControl:not(#\#):not(#\#) {
+    width: 100%;
+    min-width: 0;
+    text-overflow: ellipsis;
+  }
+
+  .examSearchPage .filterAction:not(#\#):not(#\#) {
+    flex-grow: 1;
+    padding-inline: 8px;
+  }
+}
+
+.portalGroupSummary:not(#\#):not(#\#):not(#\#) {display:grid!important;grid-template-columns:minmax(0,1fr) 6em;gap:12px}
+.portalGroupSummary:not(#\#):not(#\#):not(#\#) span:last-child {text-align:right;font-variant-numeric:tabular-nums}
+.portalGroupSummary:not(#\#):not(#\#):not(#\#)::after {display:none!important}
+.filterConditions:not(#\#):not(#\#):not(#\#) {flex-wrap:wrap;overflow:visible}
+.filterField:not(#\#):not(#\#):not(#\#) {max-width:100%}
+.noticeMain:not(#\#):not(#\#):not(#\#) {min-width:0}
+@media(min-width:900px){.noticeRow:not(#\#):not(#\#):not(#\#) {display:grid!important;justify-content:stretch!important}}

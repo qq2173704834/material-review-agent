@@ -157,9 +157,7 @@ export function LearningPreferences({
           }
         }}
       >
-        <div className="mb-4">
-          <h2 className="font-semibold">学习偏好</h2>
-        </div>
+        <div className="mb-4"></div>
         <div className="preference-options">
           <label>
             <input
@@ -192,7 +190,7 @@ export function LearningPreferences({
               checked={draft.externalEnabled}
               onChange={(event) => setDraft({ ...draft, externalEnabled: event.target.checked })}
             />
-            使用AI生成回答
+            启用 AI 回答
           </label>
           <details className="mt-2 text-xs leading-6 text-muted-foreground">
             <summary>隐私说明</summary>

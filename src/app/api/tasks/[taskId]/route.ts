@@ -2,9 +2,14 @@ import { rm } from "node:fs/promises";
 import { resolve, sep } from "node:path";
 
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { reviewTaskIdSchema, reviewTaskInputSchema } from "@/domain/review-task";
 import { getReviewStore } from "@/lib/server/review-store";
+
+const taskPatchSchema = reviewTaskInputSchema
+  .extend({ noticeManualConfirmed: z.boolean().optional() })
+  .strict();
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -42,7 +47,7 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Ne
     return NextResponse.json({ error: "请求内容不是有效的 JSON。" }, { status: 400 });
   }
 
-  const parsedInput = reviewTaskInputSchema.safeParse(body);
+  const parsedInput = taskPatchSchema.safeParse(body);
   if (!parsedInput.success) {
     return NextResponse.json(
       { error: parsedInput.error.issues[0]?.message ?? "任务信息不符合要求。" },
@@ -51,7 +56,12 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Ne
   }
 
   try {
-    const task = getReviewStore().updateTask({ taskId, ...parsedInput.data });
+    const { noticeManualConfirmed, ...taskInput } = parsedInput.data;
+    const task = getReviewStore().updateTask({
+      taskId,
+      ...taskInput,
+      noticeManualConfirmed: noticeManualConfirmed === true,
+    });
     return task
       ? NextResponse.json({ task }, { headers: { "Cache-Control": "no-store" } })
       : NextResponse.json({ error: "没有找到该任务。" }, { status: 404 });

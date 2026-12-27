@@ -119,7 +119,7 @@ test("首页展示三维备考群岛并保留可访问的平面航线", async ({
   await expect(voyage.getByText("本周", { exact: true })).toBeVisible();
   await expect(assistantTrigger).not.toBeVisible();
   await expect(assistantDialog.locator(".assistant-mascot")).toHaveAttribute("width", "56");
-  await assistantDialog.getByRole("button", { name: "关闭" }).click();
+  await assistantDialog.getByRole("button", { name: "关闭", exact: true }).click();
   await expect(assistantTrigger).toBeVisible();
   await expect(voyage.getByText("本周", { exact: true })).toHaveCount(0);
 
@@ -605,7 +605,7 @@ test("助手检索和规划事件驱动鲸鱼状态，开合面板不重复提�
     };
   });
   for (let count = 0; count < 3; count++) {
-    await dialog.getByRole("button", { name: "关闭" }).click();
+    await dialog.getByRole("button", { name: "关闭", exact: true }).click();
     await trigger.click();
     dialog = page.getByRole("dialog", { name: "考试学习AI助手" });
     await expect(dialog).toBeVisible();

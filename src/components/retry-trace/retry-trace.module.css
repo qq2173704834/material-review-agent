@@ -1,0 +1,98 @@
+.trace:not(#\#):not(#\#) {
+  min-width: 0;
+  padding: 16px 20px;
+  scroll-margin-block: 80px 100px;
+  background: white;
+  color: #1f1b3a;
+  border: 1px solid #e0d9fa;
+  border-radius: 20px;
+  box-shadow: 0 4px 16px #3322600a;
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+.trace:not(#\#):not(#\#) h2 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 650;
+}
+.trace:not(#\#):not(#\#) h2 svg {
+  color: #6d4fd8;
+}
+.trace:not(#\#):not(#\#) p {
+  margin: 0;
+  color: #5e5878;
+  font-size: 15px;
+  line-height: 24px;
+}
+.batch:not(#\#):not(#\#) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: #f7f5ff;
+}
+.batch:not(#\#):not(#\#) + .batch:not(#\#):not(#\#) {
+  margin-top: 8px;
+}
+.batch:not(#\#):not(#\#) time {
+  font-weight: 600;
+}
+.outcome:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #ebe6fc;
+  color: #493296;
+  padding: 5px 10px;
+  border-radius: 12px;
+  font-weight: 600;
+}
+.outcome:not(#\#):not(#\#)[data-submitted="true"] {
+  background: #d9f5f2;
+  color: #135451;
+}
+.trace:not(#\#):not(#\#) .note {
+  margin-top: 10px;
+}
+.trace:not(#\#):not(#\#) summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+  color: #5539b7;
+  font-weight: 600;
+}
+.trace:not(#\#):not(#\#) summary:focus-visible {
+  outline: 3px solid #6d4fd8;
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+@media (max-width: 520px) {
+  .trace:not(#\#):not(#\#) {
+    padding: 14px;
+  }
+  .batch:not(#\#):not(#\#) {
+    padding: 8px 10px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .trace:not(#\#):not(#\#),
+  .trace:not(#\#):not(#\#) details[open] .batch:not(#\#):not(#\#) {
+    animation: appear 160ms ease-out both;
+  }
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

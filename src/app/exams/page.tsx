@@ -33,12 +33,19 @@ import {
 } from "@/lib/server/exam-store";
 import styles from "@/components/exams/exam-center.module.css";
 export const dynamic = "force-dynamic";
+function provinceLink(source: (typeof provincialSources)[number]): string {
+  return source.status === "accessible" && source.url.startsWith("https://")
+    ? source.url
+    : source.referenceUrl;
+}
+
 export default async function Page({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }): Promise<ReactElement> {
   const filters = normalizeSearchFilters(await searchParams);
+  const province = provincialSources.find((source) => source.region === filters.region);
   const now = await requestTime();
   const account = sessionAccount(new Request("http://local", { headers: await headers() }));
   const knowledge = learningEntries();
@@ -71,6 +78,15 @@ export default async function Page({
     1,
     Math.min(Math.ceil(results.length / 20) || 1, Number.parseInt(filters.page ?? "1") || 1),
   );
+  function allRegionsUrl(): string {
+    const params = new URLSearchParams(
+      Object.entries(filters).filter(
+        (entry): entry is [string, string] =>
+          entry[1] !== undefined && entry[0] !== "region" && entry[0] !== "page",
+      ),
+    );
+    return params.size ? `/exams?${params}` : "/exams";
+  }
   function pageUrl(number: number): string {
     const params = new URLSearchParams(
       Object.entries(filters).filter((entry): entry is [string, string] => entry[1] !== undefined),
@@ -134,7 +150,7 @@ export default async function Page({
   }
   return (
     <AppShell activePage="exams">
-      <div className={styles.page}>
+      <div className={`${styles.page} ${styles.examSearchPage}`}>
         <header className={styles.pageHeader}>
           <div className={styles.titleGroup}>
             <span className={styles.titleMark} aria-hidden="true">
@@ -143,7 +159,7 @@ export default async function Page({
             <h1 className={styles.title}>考试中心</h1>
           </div>
           <p role="status" className={styles.resultCount}>
-            找到{results.length}条公告 · 第{page}页
+            找到{results.length}条公告{results.length > 0 && ` · 第${page}页`}
           </p>
         </header>
         {account && <BrowsePosition identity={account.id} />}
@@ -156,6 +172,25 @@ export default async function Page({
         />
         {!results.length && (
           <WhaleEmptyState message={all.length ? "没有匹配的考试公告" : "考试公告正在整理中"}>
+            {province && (
+              <div className="mb-3 flex flex-col items-center gap-2">
+                <p className={styles.readingSource}>
+                  暂未收录符合条件的地方公告。全国公告可能也适用，报名时间请以主办方通知为准。
+                </p>
+                <Link className="button-secondary" href={allRegionsUrl()}>
+                  查看所有地区
+                </Link>
+                <a
+                  className="inline-flex min-h-11 items-center gap-1 underline"
+                  href={provinceLink(province)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {province.name}
+                  <ArrowUpRight size={16} aria-hidden="true" />
+                </a>
+              </div>
+            )}
             <Link href={all.length ? "/exams" : "#exam-directory"} className="button-primary">
               {all.length ? "清除筛选" : "浏览考试目录"}
             </Link>
@@ -206,11 +241,13 @@ export default async function Page({
             </article>
           ))}
         </div>
-        <nav aria-label="公告分页" className={styles.pagination}>
-          {page > 1 && <Link href={pageUrl(page - 1)}>上一页</Link>}
-          <span>第{page}页</span>
-          {page * 20 < results.length && <Link href={pageUrl(page + 1)}>下一页</Link>}
-        </nav>
+        {results.length > 20 && (
+          <nav aria-label="公告分页" className={styles.pagination}>
+            {page > 1 && <Link href={pageUrl(page - 1)}>上一页</Link>}
+            <span>第{page}页</span>
+            {page * 20 < results.length && <Link href={pageUrl(page + 1)}>下一页</Link>}
+          </nav>
+        )}
         <div className={styles.sections}>
           <ExamDirectory
             query={filters.q}
@@ -218,7 +255,7 @@ export default async function Page({
             category={filters.category}
             region={filters.region}
             sourceList={sourceList}
-            notices={all}
+            notices={results}
           />
           <details className={styles.compactSection}>
             <summary className={styles.compactSummary}>各省考试院</summary>
@@ -234,12 +271,16 @@ export default async function Page({
                   <li key={source.region}>
                     <a
                       className={styles.portalRow}
-                      href={source.referenceUrl}
+                      href={provinceLink(source)}
                       target="_blank"
                       rel="noreferrer"
                     >
                       <span className={styles.portalName}>
                         {source.region} · {source.name}
+                        <span className={styles.portalRegion}>
+                          {source.status === "accessible" ? "历史核验" : "访问状态待确认"} ·{" "}
+                          {source.checkedAt.slice(0, 10)}
+                        </span>
                       </span>
                       <ArrowUpRight size={18} aria-hidden="true" />
                     </a>

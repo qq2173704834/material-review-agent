@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import type { MistakeVectorRecord, SearchableMistake } from "@/domain/mistake-search";
 import {
-  EMBEDDING_MODEL_BYTES,
+
   mistakeFingerprint,
   rankMistakesByText,
   rankMistakesByVector,
@@ -148,7 +148,7 @@ export function MistakeSemanticSearch({
           if (!active) return;
           setExtractor(() => pipe);
           setEnabled(true);
-          setStatus("本机语义搜索已启用");
+          setStatus("相似题搜索已启用");
         })
         .catch(() => {
           try {
@@ -156,7 +156,7 @@ export function MistakeSemanticSearch({
           } catch {
             // The preference is optional when browser storage is unavailable.
           }
-          if (active) setStatus("模型未就绪，继续使用关键词搜索");
+          if (active) setStatus("准备中，继续使用关键词搜索");
         })
         .finally(() => {
           if (active) setBusy(false);
@@ -170,7 +170,7 @@ export function MistakeSemanticSearch({
           return item && record.fingerprint === mistakeFingerprint(item);
         });
         setRecords(valid);
-        if (valid.length) setStatus("本机语义搜索已就绪");
+        if (valid.length) setStatus("相似题搜索已就绪");
       })
       .catch(() => {
         if (active) setStatus("本机存储不可用，使用关键词搜索");
@@ -228,11 +228,11 @@ export function MistakeSemanticSearch({
         if (!active || !queryVector) return;
         const all = [...records.filter((record) => current.has(record.id)), ...added];
         onVisibleChange(rankMistakesByVector(queryVector, all));
-        setStatus("本机语义搜索 · 内容未发送到服务器");
+        setStatus("相似题搜索 · 内容未发送到服务器");
       } catch {
         if (!active) return;
         onVisibleChange(rankMistakesByText(text, mistakes));
-        setStatus("语义搜索暂不可用，已切换关键词搜索");
+        setStatus("相似题搜索暂不可用，已切换关键词搜索");
       }
     })();
     return () => {
@@ -242,7 +242,7 @@ export function MistakeSemanticSearch({
 
   async function enable(): Promise<void> {
     setBusy(true);
-    setStatus("正在下载并准备本机模型…");
+    setStatus("正在准备相似题搜索…");
     try {
       const pipe = await loadExtractor();
       setExtractor(() => pipe);
@@ -252,7 +252,7 @@ export function MistakeSemanticSearch({
       } catch {
         // Search remains available for this page even when preference storage is blocked.
       }
-      setStatus("模型已准备，本机语义搜索已启用");
+      setStatus("相似题搜索已启用");
     } catch (error) {
       console.error("本机语义模型加载失败", error);
       extractorPromise = undefined;
@@ -261,7 +261,7 @@ export function MistakeSemanticSearch({
       } catch {
         // The preference is optional when browser storage is unavailable.
       }
-      setStatus("模型无法加载，继续使用关键词搜索");
+      setStatus("加载失败，继续使用关键词搜索");
     } finally {
       setBusy(false);
     }
@@ -297,13 +297,13 @@ export function MistakeSemanticSearch({
           >
             {busy
               ? "准备中…"
-              : `启用本机语义搜索（约 ${Math.ceil(EMBEDDING_MODEL_BYTES / 1_000_000)} MB）`}
+              : "查找相似题"}
           </button>
         )}
       </div>
       {!enabled && (
         <p className="text-xs text-muted-foreground">
-          启用后模型会保存在此浏览器，搜索内容仅在本机处理。
+          首次使用需下载，内容仅在本机处理。
         </p>
       )}
     </div>

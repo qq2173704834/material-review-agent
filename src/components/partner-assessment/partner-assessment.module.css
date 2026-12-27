@@ -1,0 +1,686 @@
+.assessment {
+  --pa-bg: #f7f5ff;
+  --pa-purple: #6d4fd8;
+  --pa-purple-dark: #5739bd;
+  --pa-purple-soft: #eeeaff;
+  --pa-ink: #1f1b3a;
+  --pa-muted: #5c5878;
+  --pa-aqua: #d9f5f2;
+  --pa-aqua-ink: #0f6e64;
+  --pa-border: #e4e0f5;
+  --pa-card: #ffffff;
+  --pa-focus: #ffac5c;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 28px;
+  border: 1px solid var(--pa-border);
+  border-radius: 20px;
+  background: var(--pa-bg);
+  color: var(--pa-ink);
+  font-size: 15px;
+  line-height: 24px;
+  box-shadow: 0 10px 28px #3b2f8a0d;
+}
+
+.assessment *,
+.assessment *::before,
+.assessment *::after {
+  box-sizing: border-box;
+}
+
+.assessment button,
+.assessment textarea {
+  font: inherit;
+  color: inherit;
+}
+
+.assessment button {
+  min-height: 44px;
+  border: 0;
+  border-radius: 11px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.assessment button:focus-visible,
+.assessment textarea:focus-visible,
+.assessment label:focus-within {
+  outline: 3px solid var(--pa-focus);
+  outline-offset: 2px;
+}
+
+.assessment button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.headerCopy {
+  min-width: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 24px;
+  background: var(--pa-aqua);
+  color: var(--pa-aqua-ink);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.title {
+  margin: 12px 0 6px;
+  font-size: 24px;
+  line-height: 34px;
+  font-weight: 700;
+}
+
+.disclaimer {
+  margin: 0;
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.ghostButton {
+  flex: none;
+  padding: 0 14px;
+  border: 1px solid var(--pa-border);
+  background: var(--pa-card);
+  color: var(--pa-purple);
+  font-weight: 600;
+}
+
+.ghostButton:hover {
+  background: var(--pa-purple-soft);
+}
+
+.body {
+  margin-top: 20px;
+}
+
+.progressRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.progressText {
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.questionNumbers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.numberChip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 48px;
+  padding: 0 10px;
+  border: 1px solid var(--pa-border);
+  background: var(--pa-card);
+  color: var(--pa-muted);
+  font-weight: 600;
+}
+
+.numberChip svg {
+  color: var(--pa-aqua-ink);
+}
+
+.numberChipAnswered {
+  border-color: #b9e6df;
+  background: var(--pa-aqua);
+  color: var(--pa-ink);
+}
+
+.numberChipActive {
+  border-color: var(--pa-purple);
+  background: var(--pa-purple);
+  color: #ffffff;
+}
+
+.numberChipActive svg {
+  color: #ffffff;
+}
+
+.questionCard,
+.explanationCard,
+.suggestionCard,
+.selfSummary {
+  padding: 22px;
+  border: 1px solid var(--pa-border);
+  border-radius: 18px;
+  background: var(--pa-card);
+}
+
+.dimensionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dimensionTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 20px;
+  background: var(--pa-purple-soft);
+  color: var(--pa-purple-dark);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.sourceHint {
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.passage,
+.explanationPassage {
+  margin: 0;
+  padding: 14px 16px;
+  border-left: 3px solid var(--pa-purple);
+  border-radius: 10px;
+  background: var(--pa-bg);
+  color: var(--pa-ink);
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.stem {
+  margin: 16px 0 12px;
+  font-size: 17px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.options {
+  display: grid;
+  gap: 10px;
+}
+
+.option {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 1px solid var(--pa-border);
+  border-radius: 12px;
+  background: var(--pa-card);
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.option:hover {
+  border-color: #c4b5f5;
+  background: var(--pa-bg);
+}
+
+.optionSelected {
+  border-color: var(--pa-purple);
+  background: var(--pa-purple-soft);
+}
+
+.optionLetter {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--pa-bg);
+  color: var(--pa-purple-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.optionSelected .optionLetter {
+  background: var(--pa-purple);
+  color: #ffffff;
+}
+
+.optionLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.optionCheck {
+  flex: none;
+  color: var(--pa-purple);
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.footerStatus {
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.primaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 18px;
+  background: var(--pa-purple);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 4px 12px #5137bd24;
+}
+
+.primaryButton:hover {
+  background: var(--pa-purple-dark);
+}
+
+.secondaryButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 1px solid var(--pa-border);
+  background: var(--pa-card);
+  color: var(--pa-purple-dark);
+  font-weight: 600;
+}
+
+.secondaryButton:hover {
+  background: var(--pa-purple-soft);
+}
+
+.sectionHead {
+  margin-bottom: 14px;
+}
+
+.sectionTitle {
+  margin: 0 0 6px;
+  font-size: 19px;
+  line-height: 28px;
+  font-weight: 700;
+}
+
+.sectionHint {
+  margin: 0;
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.selfPrompts {
+  display: grid;
+  gap: 16px;
+}
+
+.selfFieldset {
+  margin: 0;
+  padding: 18px;
+  border: 1px solid var(--pa-border);
+  border-radius: 16px;
+  background: var(--pa-card);
+}
+
+.selfLegend {
+  display: block;
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.selfOptions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selfOption {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px;
+  border: 1px solid var(--pa-border);
+  background: var(--pa-bg);
+  font-weight: 500;
+}
+
+.selfOption:hover {
+  border-color: #c4b5f5;
+  background: var(--pa-purple-soft);
+}
+
+.selfOptionSelected {
+  border-color: var(--pa-purple);
+  background: var(--pa-purple-soft);
+  color: var(--pa-purple-dark);
+  font-weight: 600;
+}
+
+.freeTextGroup {
+  margin-top: 16px;
+  padding: 18px;
+  border: 1px solid var(--pa-border);
+  border-radius: 16px;
+  background: var(--pa-card);
+}
+
+.textarea {
+  display: block;
+  width: 100%;
+  min-height: 68px;
+  padding: 10px 12px;
+  border: 1px solid var(--pa-border);
+  border-radius: 10px;
+  background: var(--pa-bg);
+  color: var(--pa-ink);
+  resize: vertical;
+}
+
+.charCount {
+  display: block;
+  margin-top: 4px;
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+  text-align: right;
+}
+
+.resultIntro {
+  margin-bottom: 14px;
+}
+
+.dimensionGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.dimensionCard {
+  padding: 14px 16px;
+  border: 1px solid var(--pa-border);
+  border-radius: 14px;
+  background: var(--pa-card);
+}
+
+.dimensionCardHead {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dimensionCardLabel {
+  font-weight: 600;
+}
+
+.dimensionValue {
+  color: var(--pa-purple-dark);
+  font-weight: 700;
+}
+
+.dimensionUnevaluated {
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--pa-bg);
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.barTrack {
+  height: 8px;
+  margin: 10px 0 8px;
+  border-radius: 8px;
+  background: var(--pa-purple-soft);
+  overflow: hidden;
+}
+
+.barFill {
+  height: 100%;
+  border-radius: 8px;
+  background: var(--pa-purple);
+  transition: width 160ms ease;
+}
+
+.dimensionNote {
+  margin: 0;
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.suggestionCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-top: 14px;
+  border-color: #b9e6df;
+  background: var(--pa-aqua);
+}
+
+.suggestionIcon {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: #ffffff;
+  color: var(--pa-aqua-ink);
+}
+
+.suggestionTitle {
+  margin: 0 0 4px;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+}
+
+.suggestionText,
+.selfFreeText {
+  margin: 0;
+  line-height: 24px;
+}
+
+.selfSummary {
+  margin-top: 14px;
+}
+
+.selfList {
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+
+.selfList li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.selfQuestion {
+  color: var(--pa-muted);
+}
+
+.selfAnswer {
+  font-weight: 600;
+}
+
+.selfFreeText {
+  overflow-wrap: anywhere;
+}
+
+.explanations {
+  margin-top: 18px;
+}
+
+.explanationsTitle {
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 700;
+}
+
+.explanationCard + .explanationCard {
+  margin-top: 10px;
+}
+
+.explanationHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.explanationNumber {
+  font-weight: 700;
+}
+
+.resultCorrect,
+.resultWrong {
+  margin-left: auto;
+  padding: 3px 10px;
+  border-radius: 12px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.resultCorrect {
+  background: var(--pa-aqua);
+  color: var(--pa-aqua-ink);
+}
+
+.resultWrong {
+  background: #ffedd9;
+  color: #b75a16;
+}
+
+.explanationStem {
+  margin: 12px 0 6px;
+  font-weight: 700;
+}
+
+.explanationAnswers {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 0 0 8px;
+  color: var(--pa-purple-dark);
+  font-weight: 600;
+}
+
+.explanationRationale {
+  margin: 0 0 8px;
+}
+
+.explanationSource {
+  margin: 0;
+  color: var(--pa-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+@media (max-width: 640px) {
+  .assessment {
+    padding: 18px 14px;
+    border-radius: 16px;
+  }
+
+  .title {
+    font-size: 21px;
+    line-height: 30px;
+  }
+
+  .header {
+    flex-wrap: wrap;
+  }
+
+  .questionCard,
+  .explanationCard,
+  .suggestionCard,
+  .selfSummary,
+  .selfFieldset,
+  .freeTextGroup {
+    padding: 14px;
+  }
+
+  .footer {
+    align-items: stretch;
+  }
+
+  .footerStatus {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .assessment *,
+  .assessment *::before,
+  .assessment *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

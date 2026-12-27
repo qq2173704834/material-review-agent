@@ -124,7 +124,7 @@ export function LearningAdmin(): ReactElement {
         <div className={styles.panelBody}>
           <div className={styles.scheduleForm}>
             <label>
-              每日补查时点（北京时间0—23时）
+              每日补查时点（0—23时）
               <input
                 type="number"
                 min={0}

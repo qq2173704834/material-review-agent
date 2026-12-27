@@ -26,6 +26,10 @@ function sourceSummary(source: ReviewTaskDetails["noticeSource"]): string {
   return `- ${plain(source.displayName)} · ${source.inputType} · v${source.version} · ${source.parseStatus}${address}`;
 }
 
+function reuseLabel(reuse: NonNullable<ReviewExecution["results"][number]["reusedFrom"]>): string {
+  return `复用结果：原执行 ${reuse.executionId}，原检查时间 ${reuse.checkedAt}；本轮未重复调用。`;
+}
+
 function ruleSourceLabel(source: { displayName: string; version: number }): string {
   return `${plain(source.displayName)} · v${source.version}`;
 }
@@ -109,11 +113,7 @@ export function createReviewReport(
         ),
         "",
       );
-    if (result.reusedFrom)
-      lines.push(
-        `复用结果：原执行 ${result.reusedFrom.executionId}，原检查时间 ${result.reusedFrom.checkedAt}；本轮未重复调用。`,
-        "",
-      );
+    if (result.reusedFrom) lines.push(reuseLabel(result.reusedFrom), "");
     lines.push(
       `### ${result.ruleCode} · ${verdictLabels[result.verdict]}`,
       "",
@@ -244,13 +244,35 @@ function createSimpleReport(
     `## ${summary.title}`,
     summary.description,
     `检查时间：${new Date(execution.completedAt || execution.createdAt).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", hour12: false })}`,
-    `需修改 ${summary.failed} 项 · 待确认 / 未完成 ${summary.pending} 项 · 已通过 ${summary.passed} 项`,
+    `检查记录编号：${plain(execution.id)}`,
+    ...(onlyActionable
+      ? [
+          `需修改 ${summary.failed} 项 · 待确认 / 未完成 ${summary.pending} 项 · 已通过 ${summary.passed} 项`,
+        ]
+      : [
+          "",
+          "| 检查结果 | 数量 |",
+          "| --- | ---: |",
+          `| 需修改 | ${summary.failed} |`,
+          `| 待确认 / 未完成 | ${summary.pending} |`,
+          `| 通过 | ${summary.passed} |`,
+          "",
+        ]),
     ...(execution.metadata?.mode === "mock" ? ["检查模式：演示模式"] : []),
     ...(execution.validity === "needs_recheck"
       ? ["材料或要求已更新，需要重新检查。以下保留上次结果。"]
       : []),
     ...(execution.unexecutedCount ? [`还有 ${execution.unexecutedCount} 项未完成检查。`] : []),
-    `检查文件：${execution.materialSnapshot.map((snapshot) => plain(task.materials.find((material) => material.id === snapshot.materialId && material.version === snapshot.version)?.originalFileName || "检查时的材料")).join("、") || "未上传材料"}`,
+    `检查文件：${
+      execution.materialSnapshot
+        .map((snapshot) => {
+          const file = task.materials.find(
+            (item) => item.id === snapshot.materialId && item.version === snapshot.version,
+          );
+          return `${plain(file?.originalFileName || "检查时的材料")} · v${snapshot.version}`;
+        })
+        .join("、") || "未上传材料"
+    }`,
     "",
   ];
   const groups = [
@@ -290,6 +312,7 @@ function createSimpleReport(
         `### ${plain(result.requirement)}`,
         `${verdictLabels[result.verdict]}${result.strength === "recommended" ? " · 建议项" : result.strength === "optional" ? " · 可选项" : ""}：${plain(result.reason)}`,
       );
+      if (result.reusedFrom) lines.push(reuseLabel(result.reusedFrom));
       if (result.recommendation) lines.push(`下一步：${plain(result.recommendation)}`);
       lines.push(
         `要求依据：${plain(result.source.displayName || "检查要求")} · ${plain(result.source.quotedText)}`,
@@ -300,7 +323,7 @@ function createSimpleReport(
             material.id === evidence.materialId && material.version === evidence.materialVersion,
         );
         lines.push(
-          `材料依据：${plain(file?.originalFileName || "检查时的材料")} · ${plain(evidence.location)} · ${plain(evidence.quotedText)}`,
+          `材料依据：${plain(file?.originalFileName || "检查时的材料")} · v${evidence.materialVersion} · ${plain(evidence.location)} · ${plain(evidence.quotedText)}`,
         );
       }
       if (result.coverage && !result.coverage.isComplete)

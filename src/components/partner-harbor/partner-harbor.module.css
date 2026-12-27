@@ -1,0 +1,286 @@
+/* Partner harbour: the confirmed v3 sea canvas (718/419) with an independent
+   action bar below (64 desktop / 52 mobile). Every rule carries the repository's
+   specificity guard so Tailwind's reset can never flatten the painted sky, the
+   action bar or the focus ring. */
+
+.frame:not(#\#):not(#\#) {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fbfaff;
+  color: #1f1b3a;
+  font-family:
+    "Noto Sans SC", "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", "Study Sans", system-ui,
+    sans-serif;
+  font-size: 15px;
+  line-height: 24px;
+  isolation: isolate;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sea:not(#\#):not(#\#) {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 718 / 419;
+  overflow: hidden;
+  background: #46a9c4;
+  isolation: isolate;
+}
+
+.sky:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(circle at 29% 21%, #fffbe0 0 5.2%, #fff3c4aa 5.6%, transparent 16%),
+    linear-gradient(
+      180deg,
+      #b9a4e4 0%,
+      #d6aed6 15%,
+      #f8cbc0 28%,
+      #5ca8c9 34%,
+      #239fb3 44%,
+      #189aa9 68%,
+      #45c8c5 100%
+    );
+  pointer-events: none;
+}
+
+.hills:not(#\#):not(#\#) {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 34%;
+  pointer-events: none;
+}
+
+.backdrop:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+}
+
+.art:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  line-height: 0;
+  pointer-events: none;
+}
+
+.art:not(#\#):not(#\#) > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.stage:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+}
+
+.stage:not(#\#):not(#\#) canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.hotspots:not(#\#):not(#\#) {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+}
+
+.hotspot:not(#\#):not(#\#) {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hotspot:not(#\#):not(#\#):hover {
+  box-shadow: inset 0 0 0 2px #6d4fd855;
+  background: #ffffff12;
+}
+
+.controls:not(#\#):not(#\#) {
+  display: flex;
+  flex: 0 0 64px;
+  width: 100%;
+  height: 64px;
+  align-items: stretch;
+  gap: 0;
+  background: #fbfaff;
+  border-top: 1px solid #e6e3f4;
+}
+
+.pill:not(#\#):not(#\#) {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: #433967;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease,
+    transform 120ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pill:not(#\#):not(#\#) + .pill:not(#\#):not(#\#)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 1px;
+  height: 19px;
+  background: #dfd8f0;
+  transform: translateY(-50%);
+}
+
+.pill:not(#\#):not(#\#) svg {
+  flex: 0 0 auto;
+}
+
+.talkPill:not(#\#):not(#\#) svg {
+  color: #6d4fd8;
+}
+
+.memoryPill:not(#\#):not(#\#) svg {
+  color: #07827c;
+}
+
+.settingsPill:not(#\#):not(#\#) svg {
+  color: #b86020;
+}
+
+.pill:not(#\#):not(#\#):hover {
+  background: #f3f0ff;
+  color: #5836c0;
+}
+
+.pill:not(#\#):not(#\#):active {
+  transform: translateY(1px);
+}
+
+.pill:not(#\#):not(#\#):focus-visible {
+  /* The app-wide focus ring flattens buttons to 4px; keep the 12px control radius. */
+  border-radius: 12px;
+  outline: 3px solid #6d4fd8;
+  outline-offset: -3px;
+}
+
+.pill:not(#\#):not(#\#)[data-linked="true"] {
+  background: #f0ebff;
+  color: #5836c0;
+}
+
+.pill:not(#\#):not(#\#)[data-feedback="true"] {
+  animation: harborFeedback 160ms ease-out both;
+}
+
+.pillLabel:not(#\#):not(#\#) {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.srOnly:not(#\#):not(#\#) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@keyframes harborFeedback {
+  from {
+    background: #fbfaff;
+    box-shadow: 0 0 0 0 #6d4fd800;
+  }
+  to {
+    background: #f0ebff;
+    box-shadow: inset 0 0 0 2px #6d4fd8;
+  }
+}
+
+@media (max-width: 600px) {
+  .controls:not(#\#):not(#\#) {
+    flex-basis: 52px;
+    height: 52px;
+  }
+
+  .pill:not(#\#):not(#\#) {
+    gap: 5px;
+    font-size: 13px;
+    line-height: 19px;
+  }
+
+  .pill:not(#\#):not(#\#) svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+@media (max-width: 365px) {
+  .pill:not(#\#):not(#\#) {
+    gap: 4px;
+    font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pill:not(#\#):not(#\#),
+  .hotspot:not(#\#):not(#\#) {
+    animation: none;
+    transition: none;
+  }
+
+  .pill:not(#\#):not(#\#):active {
+    transform: none;
+  }
+}

@@ -49,7 +49,7 @@ export function registrationDeadline(
         : remainingMs === 0
           ? "已到报名截止时刻"
           : `距报名截止${days ? `${days}天` : ""}${hours ? `${hours}小时` : ""}${remainingMinutes ? `${remainingMinutes}分钟` : ""}`,
-    date: `${day} ${value.slice(11, 16)}（北京时间）`,
+    date: `${day} ${value.slice(11, 16)}`,
     urgent: remainingMs > 0 && remainingMs <= 86400000,
   };
 }

@@ -27,6 +27,12 @@ const connectedSchools = [
     status: "已收录教务公开通知",
   },
   {
+    id: "moe-4131010246",
+    name: "复旦大学",
+    url: "https://jwc.fudan.edu.cn/9397/list.htm",
+    status: "已收录教务公开通知",
+  },
+  {
     id: "moe-4132010284",
     name: "南京大学",
     url: "https://jw.nju.edu.cn/ggtz/list.htm",
@@ -263,6 +269,24 @@ export const CAMPUS_SOURCES: readonly CampusSource[] = [
   },
 ] as const;
 
+/**
+ * 复旦大学新闻网「通知公告」为公开可访问全文来源；教务处列表详情需校内统一身份认证，
+ * 因此单独登记额外来源，不改动既有 9 校来源清单与既有断言。
+ */
+export const CAMPUS_EXTRA_SOURCES: readonly CampusSource[] = [
+  {
+    id: "fudan-news",
+    schoolId: "moe-4131010246",
+    department: "新闻网·通知公告",
+    url: "https://news.fudan.edu.cn/45/list.htm",
+    pattern: "^/20\\d{2}/\\d{4}/c45a\\d+/page\\.htm$",
+    profile: "fudan",
+  },
+] as const;
+export const ALL_CAMPUS_SOURCES: readonly CampusSource[] = [
+  ...CAMPUS_SOURCES,
+  ...CAMPUS_EXTRA_SOURCES,
+];
 export function hasCampusNoticeSource(schoolId: string): boolean {
-  return CAMPUS_SOURCES.some((source) => source.schoolId === schoolId);
+  return ALL_CAMPUS_SOURCES.some((source) => source.schoolId === schoolId);
 }

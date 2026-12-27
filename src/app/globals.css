@@ -1783,6 +1783,9 @@ body {
 }
 
 @media (max-width: 767px) {
+  html {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
   .review-stamp {
     min-height: auto;
     padding: 0;

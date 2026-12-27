@@ -81,7 +81,7 @@ export function ScheduleExamCard({ node, now }: { node: ScheduleNode; now: numbe
         <p className="text-sm text-muted-foreground">
           {formatScheduleTime(node.value)}
           {node.endValue && ` 至 ${formatScheduleTime(node.endValue)}`}
-          {node.value.length === 10 ? " · 仅日期" : " · 北京时间"}
+          {node.value.length === 10 ? " · 仅日期" : ""}
           {node.manual ? " · 我的安排" : ""}
         </p>
       )}

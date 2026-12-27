@@ -1,0 +1,516 @@
+/* C2: one-sentence trial plan for tonight. Local styles only. */
+.todayIntent:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #ddd4fa;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f1b3a;
+  font-size: 15px;
+  line-height: 24px;
+}
+
+.todayIntent .head:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
+.todayIntent .title:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1f1b3a;
+}
+
+.todayIntent .titleIcon:not(#\#):not(#\#) {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: #6d4fd8;
+}
+
+.todayIntent .note:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.todayIntent .form:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.todayIntent .label:not(#\#):not(#\#) {
+  display: block;
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  color: #1f1b3a;
+}
+
+.todayIntent .inputRow:not(#\#):not(#\#) {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  min-width: 0;
+}
+
+.todayIntent .input:not(#\#):not(#\#) {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  height: 44px;
+  padding: 0 12px;
+  border: 1.5px solid #c9bbff;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f1b3a;
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 24px;
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.todayIntent .input:not(#\#):not(#\#)::placeholder {
+  color: #8d86ab;
+  opacity: 1;
+}
+
+.todayIntent .input:focus:not(#\#):not(#\#) {
+  border-color: #6d4fd8;
+  box-shadow: 0 0 0 3px #e4dcff;
+  outline: none;
+}
+
+.todayIntent .input:focus-visible:not(#\#):not(#\#) {
+  border-radius: 12px;
+  outline: 2px solid #6d4fd8;
+  outline-offset: 2px;
+}
+
+.todayIntent .input[aria-invalid="true"]:not(#\#):not(#\#) {
+  border-color: #c95454;
+  background: #fffafa;
+}
+
+.todayIntent .hint:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.todayIntent .submitButton:not(#\#):not(#\#),
+.todayIntent .applyButton:not(#\#):not(#\#) {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #6d4fd8;
+  border-radius: 12px;
+  background: #6d4fd8;
+  color: #ffffff;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.todayIntent .submitButton:hover:not(:disabled):not(#\#):not(#\#),
+.todayIntent .applyButton:hover:not(:disabled):not(#\#):not(#\#) {
+  border-color: #573cc0;
+  background: #573cc0;
+}
+
+.todayIntent .submitButton:focus-visible:not(#\#):not(#\#),
+.todayIntent .applyButton:focus-visible:not(#\#):not(#\#),
+.todayIntent .cancelButton:focus-visible:not(#\#):not(#\#) {
+  border-radius: 12px;
+  outline: 2px solid #6d4fd8;
+  outline-offset: 2px;
+}
+
+.todayIntent .submitButton:disabled:not(#\#):not(#\#),
+.todayIntent .applyButton:disabled:not(#\#):not(#\#) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.todayIntent .cancelButton:not(#\#):not(#\#) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid #cfc5f3;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1f1b3a;
+  font-family: inherit;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease;
+}
+
+.todayIntent .cancelButton:hover:not(:disabled):not(#\#):not(#\#) {
+  border-color: #b3a3ef;
+  background: #f3eeff;
+}
+
+.todayIntent .titleIcon:not(#\#):not(#\#),
+.todayIntent .submitButton svg:not(#\#):not(#\#),
+.todayIntent .applyButton svg:not(#\#):not(#\#),
+.todayIntent .cancelButton svg:not(#\#):not(#\#) {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+}
+
+.todayIntent .status:not(#\#):not(#\#) {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .statusInfo:not(#\#):not(#\#) {
+  border-color: #d9cffa;
+  background: #f3eeff;
+  color: #33275d;
+}
+
+.todayIntent .statusWarning:not(#\#):not(#\#) {
+  border-color: #ffb25c;
+  background: #fff4e8;
+  color: #5a2e00;
+}
+
+.todayIntent .statusError:not(#\#):not(#\#) {
+  border-color: #e7a3a3;
+  background: #fdecec;
+  color: #8c1d18;
+}
+
+.todayIntent .statusSuccess:not(#\#):not(#\#) {
+  border-color: #9bdcd3;
+  background: #d9f5f2;
+  color: #104e45;
+}
+
+.todayIntent .preview:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid #e7e2fa;
+  border-radius: 12px;
+  background: #faf8ff;
+}
+
+.todayIntent .previewSummary:not(#\#):not(#\#) {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #d9f5f2;
+  color: #1f1b3a;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .metrics:not(#\#):not(#\#) {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.todayIntent .metric:not(#\#):not(#\#) {
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.todayIntent .metric dt:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+.todayIntent .metric dd:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1f1b3a;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .warning:not(#\#):not(#\#) {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #ff9a3c;
+  border-radius: 12px;
+  background: #fff4e8;
+  color: #5a2e00;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .firstLine:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1f1b3a;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .selectedList:not(#\#):not(#\#),
+.todayIntent .deferredList:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.todayIntent .item:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.todayIntent .itemFirst:not(#\#):not(#\#) {
+  border-color: #c9bbff;
+  background: #f6f2ff;
+}
+
+.todayIntent .itemTop:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.todayIntent .firstBadge:not(#\#):not(#\#),
+.todayIntent .orderBadge:not(#\#):not(#\#) {
+  flex: 0 0 auto;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.todayIntent .firstBadge:not(#\#):not(#\#) {
+  background: #6d4fd8;
+  color: #ffffff;
+}
+
+.todayIntent .orderBadge:not(#\#):not(#\#) {
+  background: #ede7ff;
+  color: #4b32a8;
+  font-variant-numeric: tabular-nums;
+}
+
+.todayIntent .itemTitle:not(#\#):not(#\#) {
+  flex: 1 1 120px;
+  min-width: 0;
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 600;
+  color: #1f1b3a;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .itemMinutes:not(#\#):not(#\#) {
+  flex: 0 0 auto;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.todayIntent .itemReason:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .deferredBlock:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e7e2fa;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.todayIntent .blockTitle:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #5e5878;
+}
+
+.todayIntent .deferredItem:not(#\#):not(#\#) {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding-top: 8px;
+  border-top: 1px dashed #e7e2fa;
+}
+
+.todayIntent .deferredItem:first-child:not(#\#):not(#\#) {
+  padding-top: 0;
+  border-top: 0;
+}
+
+.todayIntent .deferredTitle:not(#\#):not(#\#) {
+  font-size: 15px;
+  line-height: 24px;
+  font-weight: 500;
+  color: #1f1b3a;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .deferredReason:not(#\#):not(#\#) {
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .disabledHint:not(#\#):not(#\#) {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid #d9cffa;
+  border-radius: 12px;
+  background: #f3eeff;
+  color: #33275d;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.todayIntent .actions:not(#\#):not(#\#) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.todayIntent .scopeNote:not(#\#):not(#\#) {
+  margin: 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: #5e5878;
+}
+
+@keyframes todayIntentRise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.todayIntent .status:not(#\#):not(#\#),
+.todayIntent .preview:not(#\#):not(#\#) {
+  animation: todayIntentRise 160ms ease-out both;
+}
+
+@media (max-width: 639px) {
+  .todayIntent .inputRow:not(#\#):not(#\#) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .todayIntent .submitButton:not(#\#):not(#\#) {
+    width: 100%;
+  }
+
+  .todayIntent .actions:not(#\#):not(#\#) {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .todayIntent .applyButton:not(#\#):not(#\#),
+  .todayIntent .cancelButton:not(#\#):not(#\#) {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todayIntent .status:not(#\#):not(#\#),
+  .todayIntent .preview:not(#\#):not(#\#) {
+    animation: none;
+  }
+
+  .todayIntent .input:not(#\#):not(#\#),
+  .todayIntent .submitButton:not(#\#):not(#\#),
+  .todayIntent .applyButton:not(#\#):not(#\#),
+  .todayIntent .cancelButton:not(#\#):not(#\#) {
+    transition: none;
+  }
+}

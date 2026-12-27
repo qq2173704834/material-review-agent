@@ -1,3 +1,4 @@
+import practiceSupplement from "@/domain/practice-supplement.json";
 import nationalLessons from "@/domain/national-lessons.json";
 import certificateKnowledge from "@/domain/certificate-knowledge.json";
 import { EXAM_PORTALS } from "@/domain/exam-portals";
@@ -227,7 +228,7 @@ export function seedPortalReferences(): void {
       prefix: "national-lesson:",
       actor: "national-original-study",
     })),
-    ...studyCollection.entries.map((record) => ({
+    ...[...studyCollection.entries, ...practiceSupplement.entries].map((record) => ({
       record,
       prefix: "study-collection:",
       actor: "curated-original-study",

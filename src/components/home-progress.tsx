@@ -10,7 +10,6 @@ import { sessionAccount } from "@/lib/server/account-auth";
 import { preparationState } from "@/lib/server/preparation-store";
 import { practiceHistory } from "@/lib/server/practice-store";
 import { personalSchedule } from "@/lib/server/personal-schedule";
-import { CATEGORY_LABELS } from "@/domain/exam-catalog";
 import { scheduleDate } from "@/lib/schedule";
 import { campusState, campusNotices } from "@/lib/server/campus-store";
 import { CAMPUS_SCHOOLS } from "@/domain/campus-schools";
@@ -18,6 +17,8 @@ import { GoalMaterialAction } from "./goal-material-action";
 import { OpenStudyAssistant } from "./open-study-assistant";
 import { PreparationVoyage } from "./preparation-voyage";
 import { AssistantStartup } from "./assistant-startup";
+import { CoachBridge } from "./coach-bridge";
+import { buildCoachHomeData, loadCoachAdvice } from "@/lib/server/coach-home";
 
 export async function HomeProgress({ now }: { now: number }): Promise<ReactElement | null> {
   const account = sessionAccount(new Request("http://local", { headers: await headers() }));
@@ -58,18 +59,89 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
         .map(({ id, title, publishedAt }) => ({ id, title, publishedAt }))
     : [];
   const schedule = personalSchedule(account.id);
-  const next = goal
-    ? schedule
-        .filter(
-          (item) =>
-            !item.done &&
-            item.goalIds.includes(goal.id) &&
-            /报名|截止|作业|考试/.test(item.label) &&
-            /^\d{4}-\d{2}-\d{2}/u.test(item.value) &&
-            scheduleDate(item.value) >= today,
-        )
-        .sort((a, b) => a.value.localeCompare(b.value))[0]
-    : undefined;
+
+  const voyage =
+    goal && preparation ? (
+      <PreparationVoyage
+        key={goal.id}
+        title="我的备考航线"
+        view="home"
+        goalId={goal.id}
+        campus={{
+          schoolId: selectedSchool?.id,
+          schoolName: selectedSchool?.name,
+          notices: schoolNotices,
+        }}
+        stages={preparation.stages}
+        tasks={preparation.tasks}
+        topics={history?.topics ?? []}
+        reviewDueCount={
+          history?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now).length ?? 0
+        }
+        today={today}
+        events={schedule
+          .filter((item) => !item.done && item.goalIds.includes(goal.id))
+          .map((item) => ({
+            date: item.value,
+            label: item.label,
+            href: `/me/schedule?goal=${goal.id}`,
+          }))}
+      />
+    ) : null;
+
+  // 首页快捷入口：保留既有练 5 题 / 长难句拆解 / 目标资料入口，由 CoachView 在场景下方单次展示。
+  const shortcuts = goal ? (
+    <>
+      <Link href={"/practice?" + new URLSearchParams({ goal: goal.id })}>练 5 题</Link>
+      <Link href="/learn/sentence">长难句拆解</Link>
+      <GoalMaterialAction goal={goal} prominent={false} />
+    </>
+  ) : null;
+  const assistantAction = goal ? <OpenStudyAssistant goalId={goal.id} /> : null;
+
+  // 仅替换“有活动目标”的首页展示：数据适配或建议读取失败时回退到原首屏（下方原样渲染）。
+  let coachData: ReturnType<typeof buildCoachHomeData> | null = null;
+  if (goal && preparation) {
+    try {
+      const advice = loadCoachAdvice(account.id, goal.id, now);
+      coachData = buildCoachHomeData({
+        userId: account.id,
+        goalId: goal.id,
+        goalCategory: goal.category,
+        minutesPerDay: goal.minutesPerDay,
+        today,
+        now,
+        weekDone,
+        weekTotal: weekTasks.length,
+        tasks: preparation.tasks,
+        history: history ?? { mistakes: [], topics: [] },
+        advice,
+      });
+    } catch {
+      coachData = null;
+    }
+  }
+  const coach =
+    goal && voyage && coachData ? (
+      <CoachBridge
+        key={coachData.stateKey}
+        stateKey={coachData.stateKey}
+        scene={voyage}
+        goalId={goal.id}
+        goalTitle={coachData.goalTitle}
+        dateLabel={coachData.dateLabel}
+        weekDone={coachData.weekDone}
+        weekTotal={coachData.weekTotal}
+        entries={coachData.entries}
+        initialBudget={coachData.initialBudget}
+        budgetKnown={coachData.budgetKnown}
+        advice={coachData.advice}
+        relatedEntryIds={coachData.relatedEntryIds}
+        nowIso={new Date(now).toISOString()}
+        shortcuts={shortcuts}
+        assistantAction={assistantAction}
+      />
+    ) : null;
 
   return (
     <>
@@ -79,66 +151,7 @@ export async function HomeProgress({ now }: { now: number }): Promise<ReactEleme
           <SampleButton reset />
         </div>
       )}
-      {goal && preparation ? (
-        <PreparationVoyage
-          key={goal.id}
-          title="我的备考航线"
-          view="home"
-          goalId={goal.id}
-          campus={{
-            schoolId: selectedSchool?.id,
-            schoolName: selectedSchool?.name,
-            notices: schoolNotices,
-          }}
-          stages={preparation.stages}
-          tasks={preparation.tasks}
-          topics={history?.topics ?? []}
-          reviewDueCount={
-            history?.mistakes.filter((item) => !item.mastered && item.nextReviewAt <= now).length ??
-            0
-          }
-          today={today}
-          events={schedule
-            .filter((item) => !item.done && item.goalIds.includes(goal.id))
-            .map((item) => ({
-              date: item.value,
-              label: item.label,
-              href: `/me/schedule?goal=${goal.id}`,
-            }))}
-          summary={
-            <div className="bay-summary">
-              <div className="bay-summary-info">
-                <h1 className="bay-summary-eyebrow">我的考试进度</h1>
-                <h2 className="bay-summary-exam">{CATEGORY_LABELS[goal.category]}</h2>
-                <p className="bay-summary-date">
-                  {next ? `${next.label} · ${next.value.slice(0, 10)}` : "考试时间待公布"}
-                </p>
-                <p className="bay-summary-count">
-                  本周完成 {weekDone} / {weekTasks.length} 项
-                </p>
-                {weekTasks.length > 0 && (
-                  <div className="bay-summary-progress" aria-hidden="true">
-                    <span style={{ width: `${(weekDone / weekTasks.length) * 100}%` }} />
-                  </div>
-                )}
-              </div>
-              <div className="bay-summary-actions">
-                <Link
-                  className="button-primary"
-                  href={`/practice?${new URLSearchParams({ goal: goal.id })}`}
-                >
-                  练 5 题
-                </Link>
-                <OpenStudyAssistant goalId={goal.id} />
-              </div>
-              <div className="bay-summary-more">
-                <Link href="/learn/sentence">长难句拆解</Link>
-                <GoalMaterialAction goal={goal} prominent={false} />
-              </div>
-            </div>
-          }
-        />
-      ) : (
+      {coach ?? voyage ?? (
         <section className="home-hero">
           <div className="home-hero-copy">
             <h1 className="font-semibold tracking-tight">我的考试进度</h1>

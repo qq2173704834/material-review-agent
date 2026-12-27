@@ -26,7 +26,14 @@ export interface AssistantSafetyChecks {
     pendingProposal: boolean;
   };
 }
+export interface PreferenceConsent {
+  goalId: string;
+  goalUpdatedAt: string;
+  refs: Array<{ id: string; version: number }>;
+}
 export interface AssistantAnswer {
+  /** 仅随本次响应返回，不进入会话和后续提示。 */
+  preferenceReceipt?: PreferenceConsent | "not-provided" | "changed" | "withheld";
   agentSteps?: AgentStep[];
   planCard?: PlanCard;
   scheduleCard?: ScheduleCard;

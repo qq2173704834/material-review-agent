@@ -11,7 +11,8 @@ export const practiceQuestionSchema = z
     resourceId: z.string().min(1).max(100),
     version: z.number().int().positive(),
     quote: phrase,
-    audioScript: z.string().trim().min(1).max(2000).optional(),
+    readingText: z.string().trim().min(1).max(2000).optional(),
+  audioScript: z.string().trim().min(1).max(2000).optional(),
   })
   .superRefine((question, context) => {
     const options = question.options.map(normalizeAnswer);
@@ -72,6 +73,7 @@ export const practiceItemSchema = z.strictObject({
   topic: z.string().trim().min(1).max(90),
   resourceId: z.string().min(1).max(100),
   version: z.number().int().positive(),
+  readingText: z.string().trim().min(1).max(2000).optional(),
   audioScript: z.string().trim().min(1).max(2000).optional(),
 });
 export type PracticeItem = z.infer<typeof practiceItemSchema>;

@@ -158,11 +158,7 @@ export async function seedSample(userId: string): Promise<void> {
         userId,
         goalInputSchema.parse({ category: "cet6", region: "全国", minutesPerDay: 45 }),
       );
-      db.prepare("UPDATE student_goals SET task_id=? WHERE id=? AND user_id=?").run(
-        task.id,
-        g.id,
-        userId,
-      );
+      // 示例自查单独保留在记录中，不关联个人备考目标。
       const sampleNow = Date.now();
       const sampleToday = scheduleDate(new Date(sampleNow).toISOString());
       const stages = [

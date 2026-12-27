@@ -13,7 +13,7 @@ export function ExamDirectory({
   query = "",
   group,
   category,
-  region = "全国",
+  region,
   notices,
 }: {
   query?: string;
@@ -50,7 +50,7 @@ export function ExamDirectory({
               .map(([id, name]) => {
                 const profile = examProfile(id),
                   portals = EXAM_PORTALS.filter((portal) => portal.category === id),
-                  lifecycle = catalogLifecycle(knowledge, id, region),
+                  lifecycle = catalogLifecycle(knowledge, id, region || "全国"),
                   facts = knowledge
                     .filter(
                       (entry) =>
@@ -65,14 +65,14 @@ export function ExamDirectory({
                   <li key={id} data-exam-category={id} className={styles.directoryItem}>
                     <Link
                       className="font-medium text-primary underline"
-                      href={`/exams?category=${id}#exam-directory`}
+                      href={`/exams?category=${id}${region ? `&region=${encodeURIComponent(region)}` : ""}#exam-directory`}
                     >
                       {name}
                     </Link>
                     <p>
                       {profile.kind} ·{" "}
                       {notices.filter((notice) => matchesExamCategory(notice.content, id)).length}
-                      条已发布
+                      条匹配公告
                     </p>
                     {lifecycle.evidence.length > 0 && (
                       <>

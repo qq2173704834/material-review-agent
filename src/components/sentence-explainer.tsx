@@ -2,8 +2,18 @@
 
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactElement } from "react";
 import { Pause, Play, RotateCcw, Volume2 } from "lucide-react";
+import { TeachingPermission } from "./teaching-permission";
+import { consentHeaders, receiptText, teachingReceiptSchema } from "@/lib/teaching-receipt";
 import { FilePicker } from "@/components/file-picker";
-import { SENTENCE_DEMO, type SentenceExplanation } from "@/domain/sentence-explanation";
+import {
+  SENTENCE_DEMO,
+  mockSentenceExplanation,
+  sentenceExplanationSchema,
+  validateSentenceExplanation,
+  type SentenceExplanation,
+} from "@/domain/sentence-explanation";
+import { linkedQuestion, wordRanges } from "@/lib/sentence-lab";
+import { SentenceLab, type LessonMode } from "./sentence-lab/sentence-lab";
 import styles from "./sentence/sentence-reader.module.css";
 
 type SentenceComponent = SentenceExplanation["components"][number];
@@ -64,8 +74,14 @@ export function SentenceExplainer({
   imageOcrAvailable: boolean;
 }): ReactElement {
   const [sentence, setSentence] = useState(SENTENCE_DEMO);
+  const [lesson, setLesson] = useState<LessonMode | null>(null);
+  const practiceTrigger = useRef<HTMLButtonElement>(null);
+  const teachTrigger = useRef<HTMLButtonElement>(null);
+  const analysis = useRef<AbortController | null>(null);
   const [explanation, setExplanation] = useState<SentenceExplanation | null>(null);
-  const [mode, setMode] = useState<"mock" | "live">("mock");
+  const [mode, setMode] = useState<"mock" | "live" | "preview">("mock");
+  const [confirmed, setConfirmed] = useState(false);
+  const [processing, setProcessing] = useState("");
   const [scriptValid, setScriptValid] = useState(false);
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -95,13 +111,11 @@ export function SentenceExplainer({
 
   const trimmedSentence = sentence.trim();
   const words = useMemo(() => trimmedSentence.split(/\s+/u), [trimmedSentence]);
-  const sourceWordRanges = useMemo(
-    () =>
-      [...trimmedSentence.matchAll(/\S+/gu)].map((match) => {
-        const start = match.index ?? 0;
-        return { start, end: start + match[0].length };
-      }),
-    [trimmedSentence],
+  const sourceWordRanges = useMemo(() => wordRanges(trimmedSentence), [trimmedSentence]);
+  const isDemo = sentence === SENTENCE_DEMO;
+  const custom = useMemo(
+    () => (!isDemo && scriptValid ? linkedQuestion(sentence, explanation) : null),
+    [isDemo, scriptValid, sentence, explanation],
   );
   const activeIds = useMemo(
     () => new Set(explanation?.steps[step]?.componentIds ?? []),
@@ -138,6 +152,7 @@ export function SentenceExplainer({
 
   useEffect(
     () => () => {
+      analysis.current?.abort();
       if (playTimer.current) clearTimeout(playTimer.current);
       if (revealTimer.current) clearTimeout(revealTimer.current);
       if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
@@ -158,7 +173,7 @@ export function SentenceExplainer({
   }, [bookKey]);
 
   useEffect(() => {
-    if (!spatialView) return;
+    if (!spatialView || lesson) return;
     const box = spatialBoxRef.current;
     const paper = sentencePaperRef.current;
     if (!box || !paper) return;
@@ -180,10 +195,10 @@ export function SentenceExplainer({
       window.cancelAnimationFrame(frame);
       observer?.disconnect();
     };
-  }, [spatialView, explanation]);
+  }, [spatialView, explanation, lesson]);
 
   useEffect(() => {
-    if (!spatialView || typeof IntersectionObserver === "undefined") return;
+    if (lesson || !spatialView || typeof IntersectionObserver === "undefined") return;
     const box = spatialBoxRef.current;
     if (!box) return;
     const observer = new IntersectionObserver(
@@ -195,7 +210,7 @@ export function SentenceExplainer({
     );
     observer.observe(box);
     return () => observer.disconnect();
-  }, [spatialView]);
+  }, [spatialView, lesson]);
 
   function stopPlayback(): void {
     if (playTimer.current) clearTimeout(playTimer.current);
@@ -291,7 +306,33 @@ export function SentenceExplainer({
     }
   }
 
+  function changeSource(next: string, isSaved = false): void {
+    analysis.current?.abort();
+    setConfirmed(false);
+    setProcessing("");
+    setLoading(false);
+    stopPlayback();
+    window.speechSynthesis?.cancel();
+    setExplanation(null);
+    setScriptValid(false);
+    setSaved(isSaved);
+    setMessage("");
+    setSentence(next);
+  }
+
+  function startLesson(mode: LessonMode): void {
+    if (isPlaying) pausePlayback();
+    window.speechSynthesis?.cancel();
+    setConfirmed(false);
+    setLesson(mode);
+  }
+
   async function analyze(): Promise<void> {
+    if (loading || (analysis.current && !analysis.current.signal.aborted)) return;
+    setConfirmed(false);
+    setProcessing("正在核对权限与句子…");
+    const controller = new AbortController();
+    analysis.current = controller;
     setLoading(true);
     setMessage("");
     setExplanation(null);
@@ -309,19 +350,84 @@ export function SentenceExplainer({
     try {
       const response = await fetch("/api/learn/sentence", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...consentHeaders("sentence", confirmed) },
+        mode: "same-origin",
+        redirect: "error",
+        cache: "no-store",
+        signal: controller.signal,
         body: JSON.stringify({ sentence }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "拆解失败，请重试。");
-      setExplanation(result.explanation as SentenceExplanation);
-      setMode(result.mode);
-      setScriptValid(result.valid === true);
-      setMessage(result.warning ?? (result.mode === "mock" ? "模拟示例" : "拆解完成"));
-    } catch (error) {
-      setMessage(error instanceof Error ? error.message : "拆解失败，请重试。");
+      const result: unknown = await response.json();
+      if (controller.signal.aborted) return;
+      setProcessing("外发状态未核实 · 未采纳");
+      if (!response.ok) {
+        setMessage(
+          response.status === 401
+            ? "请先登录。"
+            : response.status === 400
+              ? "请输入 8—80 个词组成的英文单句。"
+              : "拆解暂不可用，请稍后再试。",
+        );
+        return;
+      }
+      if (
+        !result ||
+        typeof result !== "object" ||
+        !("explanation" in result) ||
+        !("mode" in result) ||
+        !("valid" in result)
+      )
+        return;
+      const parsed = sentenceExplanationSchema.safeParse(result.explanation);
+      if (!parsed.success || !validateSentenceExplanation(sentence, parsed.data)) {
+        setMessage("拆解结构无法对应原句，请检查输入后重试。");
+        return;
+      }
+      const receipt = teachingReceiptSchema.safeParse("receipt" in result ? result.receipt : null);
+      const live = result.mode === "live";
+      if (typeof result.valid !== "boolean" || (!live && result.mode !== "mock")) return;
+      if (receipt.success) {
+        const adopted = receipt.data.state === "adopted";
+        if (
+          live !== adopted ||
+          (adopted &&
+            (!confirmed ||
+              !result.valid ||
+              parsed.data.components.some((part) => part.label === "待分析") ||
+              !parsed.data.components.some((part) => part.label === "主干") ||
+              parsed.data.steps.some((step) => !step.componentIds.length)))
+        )
+          return;
+        setProcessing(receiptText(receipt.data));
+        if (!adopted) {
+          // A rejected model response must never supply the local teaching script.
+          const local = mockSentenceExplanation(sentence);
+          const usable = sentence.trim() === SENTENCE_DEMO;
+          setMode("mock");
+          setExplanation(local);
+          setScriptValid(usable);
+          setMessage(usable ? "" : "自定义句子的结构与译文待分析，暂时只能查看原句。");
+          return;
+        }
+        setMode("live");
+      } else {
+        if (confirmed || "receipt" in result || !result.valid) return;
+        setProcessing("无外发回执 · 未采纳，仅供对照");
+        setMode("preview");
+      }
+      setExplanation(parsed.data);
+      setScriptValid(result.valid);
+      setMessage("");
+    } catch {
+      if (!controller.signal.aborted) {
+        setProcessing("外发状态未核实 · 未采纳");
+        setMessage("未收到可用结果，请稍后再试。");
+      }
     } finally {
-      setLoading(false);
+      if (analysis.current === controller) {
+        analysis.current = null;
+        setLoading(false);
+      }
     }
   }
 
@@ -385,6 +491,22 @@ export function SentenceExplainer({
     return parts;
   }
 
+  if (lesson) {
+    return (
+      <SentenceLab
+        key={accountId}
+        initial={lesson}
+        custom={custom}
+        onExit={() => {
+          setLesson(null);
+          window.requestAnimationFrame(() =>
+            (lesson === "teach" ? teachTrigger : practiceTrigger).current?.focus(),
+          );
+        }}
+      />
+    );
+  }
+
   return (
     <div className={styles.root}>
       <section className={`${styles.panel} ${styles.inputPanel} ${styles.inputSection}`}>
@@ -440,9 +562,7 @@ export function SentenceExplainer({
                               className={styles.candidateAction}
                               disabled={count < 8 || count > 80 || loading}
                               onClick={() => {
-                                setSentence(candidate);
-                                setExplanation(null);
-                                setSaved(false);
+                                changeSource(candidate);
                                 setMessage("已选中句子，可编辑后开始拆解。");
                               }}
                             >
@@ -466,22 +586,64 @@ export function SentenceExplainer({
           <textarea
             id="sentence-input"
             value={sentence}
-            onChange={(event) => setSentence(event.target.value)}
+            onChange={(event) => changeSource(event.target.value)}
             maxLength={1000}
             rows={4}
             className={styles.textarea}
           />
         </label>
+        <TeachingPermission
+          action="sentence"
+          status={processing}
+          confirmed={confirmed}
+          onChange={setConfirmed}
+          locked={loading}
+        />
         <div className={styles.inputFooter}>
           <span className={styles.wordCount}>{words.length} 个词 · 支持 8—80 个词</span>
           <button
             type="button"
             className={styles.primaryAction}
-            disabled={loading}
+            disabled={loading || imageLoading}
             onClick={() => void analyze()}
           >
             {loading ? "正在拆解…" : "开始拆解"}
           </button>
+          {loading && (
+            <button
+              type="button"
+              className={styles.toggleButton}
+              onClick={() => {
+                analysis.current?.abort();
+                setLoading(false);
+                setProcessing("已取消 · 外发状态未核实，未采纳");
+              }}
+            >
+              取消拆解
+            </button>
+          )}
+          {(isDemo || custom) && (
+            <button
+              type="button"
+              className={styles.toggleButton}
+              disabled={loading || imageLoading}
+              ref={practiceTrigger}
+              onClick={() => startLesson("practice")}
+            >
+              我先试试
+            </button>
+          )}
+          {isDemo && (
+            <button
+              type="button"
+              className={styles.toggleButton}
+              disabled={loading || imageLoading}
+              ref={teachTrigger}
+              onClick={() => startLesson("teach")}
+            >
+              教会小鲸鱼
+            </button>
+          )}
           <span role="status" className={styles.statusText}>
             {message}
           </span>
@@ -527,7 +689,9 @@ export function SentenceExplainer({
                       {index + 1}
                     </button>
                   ))}
-                  <span className={styles.modeTag}>{mode === "mock" ? "模拟示例" : "AI 拆解"}</span>
+                  <span className={styles.modeTag}>
+                    {mode === "preview" ? "结构对照" : mode === "mock" ? "本地模板" : "AI 拆解"}
+                  </span>
                 </div>
                 <div className={styles.toolRow} role="group" aria-label="句子结构视图">
                   <button
@@ -751,7 +915,7 @@ export function SentenceExplainer({
             )}
             {mode === "mock" && (
               <p className={styles.mockNote}>
-                模拟模式展示分步交互示例。连接模型后可分析自定义句子。
+                本地示例可分步查看。自定义句子需要本次授权，并在学习页开启 AI 生成。
               </p>
             )}
           </section>
@@ -768,9 +932,7 @@ export function SentenceExplainer({
                     type="button"
                     className={styles.bookItem}
                     onClick={() => {
-                      setSentence(item.sentence);
-                      setExplanation(null);
-                      setSaved(true);
+                      changeSource(item.sentence, true);
                       setMessage("已载入句子，请重新拆解。");
                     }}
                   >

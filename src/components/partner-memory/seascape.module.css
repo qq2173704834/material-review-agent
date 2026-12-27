@@ -1,0 +1,285 @@
+/* Match the layer order of the app reset when PostCSS compiles modules separately. */
+@layer theme, base, components, utilities;
+
+.scene {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      ellipse 46% 115% at 79% -12%,
+      #baffe9 0%,
+      #61d8dccc 23%,
+      #328ace65 67%,
+      transparent
+    ),
+    radial-gradient(ellipse at 66% 130%, #364dba70, transparent 50%),
+    linear-gradient(118deg, #1b1e56, #24458c 43%, #176395 76%, #158da3);
+}
+.beams,
+.reef,
+.water {
+  position: absolute;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 60%;
+}
+.beams {
+  transform-origin: 75% 0;
+  background:
+    linear-gradient(131deg, transparent 36%, #baffff08 36.4%, #e7fffd2b 40%, transparent 40.4%),
+    linear-gradient(124deg, transparent 47%, #abfcff22 47.4%, #a0fff807 49%, transparent 49.6%),
+    linear-gradient(120deg, transparent 52%, #efffff23 52.6%, transparent 57%),
+    linear-gradient(110deg, transparent 68%, #baffff26 68.6%, transparent 77%),
+    linear-gradient(97deg, transparent 79%, #e0ffff21 81%, #94effb0a 87%, transparent 87.4%);
+  animation: sway 10s ease-in-out infinite alternate;
+}
+.reef {
+  width: 58%;
+}
+.water {
+  width: 55%;
+  background:
+    radial-gradient(1.6px 1.6px at 38% 23%, #dbffff85, transparent) 0 0 / 97px 85px,
+    radial-gradient(2px 2px at 72% 30%, #baffff90, transparent) 0 0 / 163px 119px,
+    radial-gradient(1.3px 1.3px at 8% 73%, #baffff85, transparent) 0 0 / 133px 93px;
+}
+.bubble {
+  position: absolute;
+  bottom: -34px;
+  border-radius: 50%;
+  border: 1px solid #c7ffff9e;
+  background:
+    radial-gradient(ellipse at 28% 20%, #ebffff 0 2%, #c8ffff8c 7%, transparent 24%),
+    radial-gradient(ellipse at 48% 36%, transparent 41%, #6ffff77d 85%, #cdfffc);
+  box-shadow: inset 0 1px 2px #e6ffff6b;
+  animation: rise linear infinite;
+  --alpha: 0.72;
+}
+.bubble[data-depth="far"] {
+  --alpha: 0.52;
+  background: #a9f8ff7a;
+}
+.bubble[data-depth="near"] {
+  --alpha: 0.85;
+}
+.scene .bottle {
+  display: grid;
+  place-items: center;
+  width: 158px;
+  height: 188px;
+  position: absolute;
+  left: 76%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 0;
+  pointer-events: auto;
+  background: transparent;
+  border-radius: 40%;
+}
+/* 瓶口上浮气泡：桌面 3 泡、手机 2 泡，620ms 内收尾；文字回执独立保留。 */
+.celebration {
+  position: absolute;
+  left: 76%;
+  top: calc(50% - 76px);
+  width: 48px;
+  height: 64px;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.celebration i {
+  position: absolute;
+  bottom: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid #d7ffff;
+  background: radial-gradient(circle at 28% 20%, #ffffff, #9ef8f2 55%, #48cde0);
+  box-shadow: 0 0 8px #9bf5f2aa;
+  opacity: 0;
+  animation: bottleBurst 620ms ease-out both;
+}
+.celebration i:nth-of-type(1) {
+  left: 2px;
+  animation-delay: 0ms;
+}
+.celebration i:nth-of-type(2) {
+  left: 20px;
+  animation-delay: 90ms;
+}
+.celebration i:nth-of-type(3) {
+  left: 34px;
+  animation-delay: 170ms;
+}
+@keyframes bottleBurst {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  30% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-58px) scale(1.25);
+  }
+}
+.lift,
+.bob,
+.glass {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.lift {
+  transition: transform 0.3s ease;
+}
+.bob {
+  animation: bob 5.8s ease-in-out infinite;
+}
+.glass {
+  filter: drop-shadow(0 9px 7px #0e25684d);
+  transform: rotate(16deg);
+  animation: rock 6.6s ease-in-out infinite;
+}
+@media (hover: hover) {
+  .bottle:enabled:hover .lift {
+    transform: translateY(-4px) scale(1.05);
+  }
+}
+@keyframes bob {
+  0%,
+  100% {
+    transform: translateY(-7px);
+  }
+  50% {
+    transform: translateY(7px);
+  }
+}
+@keyframes rock {
+  0%,
+  100% {
+    transform: rotate(13deg);
+  }
+  50% {
+    transform: rotate(19deg);
+  }
+}
+@keyframes sway {
+  from {
+    transform: skewX(5deg);
+    opacity: 0.7;
+  }
+  to {
+    transform: skewX(-8deg);
+    opacity: 1;
+  }
+}
+@keyframes rise {
+  0% {
+    transform: translate(0, 0);
+    opacity: 0;
+  }
+  17%,
+  77% {
+    opacity: var(--alpha);
+  }
+  47% {
+    transform: translate(var(--drift), -130px);
+  }
+  100% {
+    transform: translate(-6px, -286px);
+    opacity: 0;
+  }
+}
+.scene:not([data-running="true"]) * {
+  animation-play-state: paused;
+}
+.scene[data-lite] .bubble:nth-child(even) {
+  display: none;
+}
+.scene[data-lite] .beams {
+  animation: none;
+}
+.scene[data-lite] .glass {
+  filter: none;
+}
+
+@media (max-width: 680px) {
+  .scene .bottle {
+    width: 105px;
+    height: 129px;
+    left: 78%;
+    top: 35%;
+  }
+  .bubble:nth-child(even) {
+    display: none;
+  }
+  .celebration {
+    left: 78%;
+    top: calc(35% - 52px);
+    width: 36px;
+  }
+  .celebration i:nth-of-type(3) {
+    display: none;
+  }
+  .beams {
+    width: 54%;
+  }
+  .reef {
+    width: 315px;
+    max-width: 84%;
+  }
+  .water {
+    width: 46%;
+  }
+}
+@container bay (max-width:680px) {
+  .scene .bottle {
+    width: 105px;
+    height: 129px;
+    left: 78%;
+    top: 35%;
+  }
+  .bubble:nth-child(even) {
+    display: none;
+  }
+  .celebration {
+    left: 78%;
+    top: calc(35% - 52px);
+    width: 36px;
+  }
+  .celebration i:nth-of-type(3) {
+    display: none;
+  }
+  .beams {
+    width: 54%;
+  }
+  .reef {
+    width: 315px;
+    max-width: 84%;
+  }
+  .water {
+    width: 46%;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene *,
+  .scene .bubble {
+    animation: none;
+    transition: none;
+  }
+  .celebration {
+    display: none;
+  }
+  .scene .bottle:hover .lift {
+    transform: none;
+  }
+  .bubble {
+    bottom: var(--height);
+    opacity: var(--alpha);
+  }
+}

@@ -13,6 +13,7 @@ import { studentGoals } from "@/lib/server/student-goals";
 import { listNotices } from "@/lib/server/exam-store";
 import type { ReactElement } from "react";
 import Link from "next/link";
+import { Fish } from "lucide-react";
 import { redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { AppShell } from "@/components/app-shell";
@@ -80,6 +81,10 @@ export default async function Page({
             <p>管理目标，开始今天的备考。</p>
           </div>
           <div className="me-head-actions">
+            <Link href="/partner" className="button-secondary">
+              <Fish size={20} strokeWidth={1.8} aria-hidden="true" />
+              我的伙伴
+            </Link>
             <Link href="/tasks/new" className="button-primary">
               新建材料自查
             </Link>
@@ -91,7 +96,7 @@ export default async function Page({
         </header>
         <details
           className={`content-settings me-tools${view === "overview" ? " me-tools-after" : ""}`}
-          open={view !== "overview"}
+          open
         >
           <summary>收藏与个人工具</summary>
           <nav className="page-tabs mt-3" aria-label="个人工具导航">

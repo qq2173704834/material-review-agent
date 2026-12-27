@@ -13,8 +13,8 @@ export function MistakeSearchStatus(): ReactElement {
         const result = (await response.json()) as { accountId?: string };
         if (!result.accountId) return "暂不可用";
         return localStorage.getItem(`mistake-semantic-search:${result.accountId}`) === "enabled"
-          ? "本机语义搜索：已启用"
-          : "本机语义搜索：未启用";
+          ? "相似题搜索：已启用"
+          : "相似题搜索：未启用";
       })
       .catch(() => "状态暂不可用")
       .then((value) => {

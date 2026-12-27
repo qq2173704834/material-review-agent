@@ -4,6 +4,12 @@ import { FilePicker } from "./file-picker";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { ExamSourcePicker } from "@/components/exam-source-picker";
+import { RequirementBasisEmpty } from "@/components/requirement-basis-empty";
+import {
+  REQUIREMENT_ADOPT_EVENT,
+  REQUIREMENT_MANUAL_EVENT,
+  isUsableRequirementSource,
+} from "@/lib/review-requirement-source";
 import styles from "./task-editor.module.css";
 import type { ExamImportPreview } from "@/domain/exam-import";
 import { useTaskActivity, useTaskWorkflow } from "@/components/task-workspace";
@@ -27,7 +33,11 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
   const [collaborationScope, setCollaborationScope] = useState<CollaborationScope>(
     task?.background.collaborationScope ?? "unknown",
   );
-  const [noticeText, setNoticeText] = useState(task?.noticeSource.originalText ?? "");
+  const [noticeText, setNoticeText] = useState(
+    task && isUsableRequirementSource(task.noticeSource) ? task.noticeSource.originalText : "",
+  );
+  const [noticeTouched, setNoticeTouched] = useState(false);
+  const [manualEntryOpen, setManualEntryOpen] = useState(false);
   const [sourceMode, setSourceMode] = useState<"text" | "webpage" | "file" | "exam">(
     initialSource ? "webpage" : "text",
   );
@@ -52,9 +62,37 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
       setProjectType(task.background.projectType);
       setProjectStage(task.background.projectStage);
       setCollaborationScope(task.background.collaborationScope);
-      setNoticeText(task.noticeSource.originalText);
+      if (isUsableRequirementSource(task.noticeSource)) {
+        setNoticeText(task.noticeSource.originalText);
+      } else {
+        // 未完整解析的识别结果不回填到“修改要求”，只在“查看识别结果”中按需预览。
+        setNoticeText("");
+        setManualEntryOpen(false);
+      }
+      setNoticeTouched(false);
     }
   }
+
+  useEffect(() => {
+    function openManualEntry(): void {
+      setManualEntryOpen(true);
+      window.requestAnimationFrame(() => document.getElementById("notice-text")?.focus());
+    }
+    function adoptRecognizedText(): void {
+      if (!task || isUsableRequirementSource(task.noticeSource)) return;
+      setManualEntryOpen(true);
+      setNoticeText(task.noticeSource.originalText);
+      setNoticeTouched(true);
+      setIsDirty(true);
+      window.requestAnimationFrame(() => document.getElementById("notice-text")?.focus());
+    }
+    window.addEventListener(REQUIREMENT_MANUAL_EVENT, openManualEntry);
+    window.addEventListener(REQUIREMENT_ADOPT_EVENT, adoptRecognizedText);
+    return () => {
+      window.removeEventListener(REQUIREMENT_MANUAL_EVENT, openManualEntry);
+      window.removeEventListener(REQUIREMENT_ADOPT_EVENT, adoptRecognizedText);
+    };
+  }, [task]);
 
   /** 保存当前依据；审查准备阶段由外层流程接续，普通保存才触发跳转和刷新。 */
   async function saveTask(forReview = false): Promise<boolean> {
@@ -70,6 +108,8 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
         collaborationScope,
       };
       const isFileSource = !task && sourceMode === "file";
+      // 未动过“修改要求”时沿用当前来源原文，避免把空表单误保存为新版本。
+      const noticeForSave = task && !noticeTouched ? task.noticeSource.originalText : noticeText;
       const formData = new FormData();
       if (isFileSource && sourceFile) {
         formData.set("sourceFile", sourceFile);
@@ -106,7 +146,8 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
                         name,
                         description,
                         background,
-                        noticeText,
+                        noticeText: noticeForSave,
+                        ...(task && noticeTouched ? { noticeManualConfirmed: true } : {}),
                       },
               ),
         },
@@ -274,18 +315,69 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
             <p className="mt-2 text-xs leading-5 text-muted-foreground">支持：PDF、DOCX、TXT</p>
           </div>
         ) : task ? (
-          <details className="rounded-xl border bg-muted/20 p-3">
-            <summary className="cursor-pointer text-sm text-primary">修改要求</summary>
-            <textarea
-              id="notice-text"
-              aria-labelledby="notice-heading"
-              className={`${fieldClassName} min-h-[180px] resize-y leading-7`}
-              value={noticeText}
-              maxLength={200000}
-              required
-              onChange={(event) => setNoticeText(event.target.value)}
-            />
-          </details>
+          isUsableRequirementSource(task.noticeSource) ? (
+            <details className="rounded-xl border bg-muted/20 p-3">
+              <summary className="cursor-pointer text-sm text-primary">修改要求</summary>
+              <textarea
+                id="notice-text"
+                aria-labelledby="notice-heading"
+                className={`${fieldClassName} min-h-[180px] resize-y leading-7`}
+                value={noticeText}
+                maxLength={200000}
+                required
+                onChange={(event) => {
+                  setNoticeText(event.target.value);
+                  setNoticeTouched(true);
+                }}
+              />
+            </details>
+          ) : (
+            <div>
+              <RequirementBasisEmpty parseStatus={task.noticeSource.parseStatus} />
+              {task.noticeSource.originalText.trim().length > 0 ? (
+                <details
+                  className="mt-3 rounded-xl border bg-muted/20 p-3"
+                  data-testid="recognized-text-preview"
+                >
+                  <summary className="flex min-h-11 cursor-pointer items-center text-sm text-primary">
+                    查看识别结果
+                  </summary>
+                  <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                    以下只是文件识别出的原文片段，可能不完整或有误；确认后才会成为检查要求。
+                  </p>
+                  <pre className="mt-2 max-h-56 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-background p-3 text-xs leading-5">
+                    {task.noticeSource.originalText}
+                  </pre>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      window.dispatchEvent(new CustomEvent(REQUIREMENT_ADOPT_EVENT, { detail: {} }))
+                    }
+                    className="mt-3 inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-card px-3 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+                  >
+                    确认使用识别结果
+                  </button>
+                </details>
+              ) : null}
+              {manualEntryOpen || noticeTouched ? (
+                <label className="mt-3 block text-sm font-medium">
+                  手动填写检查要求
+                  <textarea
+                    id="notice-text"
+                    className={`${fieldClassName} min-h-[180px] resize-y leading-7`}
+                    value={noticeText}
+                    maxLength={200000}
+                    required
+                    placeholder="例如：封面必须为蓝色。"
+                    onChange={(event) => {
+                      setNoticeText(event.target.value);
+                      setNoticeTouched(true);
+                    }}
+                  />
+                </label>
+              ) : null}
+            </div>
+          )
         ) : (
           <textarea
             id="notice-text"
@@ -294,16 +386,19 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
             value={noticeText}
             maxLength={200000}
             required
-            onChange={(event) => setNoticeText(event.target.value)}
+            onChange={(event) => {
+              setNoticeText(event.target.value);
+              setNoticeTouched(true);
+            }}
             placeholder="粘贴考试通知或材料要求。"
           />
         )}
       </section>
-      {task && (
+      {task && isUsableRequirementSource(task.noticeSource) ? (
         <p className="line-clamp-4 whitespace-pre-wrap break-words text-sm leading-7 text-muted-foreground">
           {task.noticeSource.originalText}
         </p>
-      )}
+      ) : null}
       <details
         open={!task}
         className="space-y-5 border-y border-border py-4"
@@ -380,13 +475,15 @@ export function TaskEditor({ task, initialSource }: TaskEditorProps): ReactEleme
           type="submit"
           disabled={
             isSaving ||
-            (sourceMode === "text" || task
-              ? noticeText.trim().length === 0
-              : sourceMode === "webpage"
-                ? sourceUrl.trim().length === 0
-                : sourceMode === "exam"
-                  ? !imported?.usable
-                  : !sourceFile)
+            (task
+              ? noticeTouched && noticeText.trim().length === 0
+              : sourceMode === "text"
+                ? noticeText.trim().length === 0
+                : sourceMode === "webpage"
+                  ? sourceUrl.trim().length === 0
+                  : sourceMode === "exam"
+                    ? !imported?.usable
+                    : !sourceFile)
           }
           className="inline-flex h-10 items-center justify-center rounded-lg bg-primary px-4 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary/90 disabled:opacity-50"
         >

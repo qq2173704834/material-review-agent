@@ -4,6 +4,9 @@ import { useEffect, useRef, useState, type ReactElement } from "react";
 import * as THREE from "three";
 import { voyageDayPhase } from "@/lib/voyage";
 import { updateVoyageFrameQuality } from "@/lib/voyage-performance";
+import { Check, Flag } from "lucide-react";
+import { createPaint, makeIsland, makeGuide, makeHorizon, makeHeadland } from "./voyage-landmarks";
+import styles from "./voyage.module.css";
 
 export interface VoyageScenePoint {
   id: string;
@@ -30,6 +33,275 @@ export interface Voyage3DProps {
   onFallback: () => void;
 }
 
+type Phase = ReturnType<typeof voyageDayPhase>;
+const palettes = {
+  night: ["#201c62", "#8267cb", "#ffc094", "#20285c", "#225887", "#70ddcf", "#ffddaa"],
+  dawn: ["#897bbd", "#f3a4a6", "#ffe1a6", "#385690", "#6cabc8", "#9df6da", "#ffdfac"],
+  day: ["#4895e7", "#8edcff", "#fff3d6", "#16599e", "#35a9cb", "#96f6db", "#fffad7"],
+  sunset: ["#6552b2", "#e9889a", "#ffbc76", "#342e75", "#7364a2", "#70dbcc", "#ffbd6f"],
+};
+const elevation = (27 * Math.PI) / 180;
+const slope = Math.sin(elevation);
+const rise = Math.cos(elevation);
+
+// The orthographic rig is aligned with the coast. One unit along the shore is one CSS pixel.
+// Projecting the labels and computing ray hits use the same camera as the water and buildings.
+function oceanSurface(
+  count: number,
+  phase: Phase,
+): THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> {
+  const geometry = new THREE.PlaneGeometry(1, 1, 96, 60);
+  geometry.rotateX(-Math.PI / 2);
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uTime: { value: 0 },
+      uSize: { value: new THREE.Vector2() },
+      uPalette: { value: palettes[phase].map((hex) => new THREE.Color(hex)) },
+      uShore: {
+        value: Array.from({ length: Math.max(count, 1) }, () => new THREE.Vector3(0, 0, 1)),
+      },
+      uGuide: { value: new THREE.Vector3() },
+      uHorizon: { value: 0.24 },
+      uSun: { value: new THREE.Vector3() },
+      uBeacon: { value: new THREE.Vector2() },
+    },
+    defines: { SHORES: Math.max(count, 1), NIGHT: phase === "night" ? 1 : 0 },
+    vertexShader: `
+      varying vec2 vPosition;
+      uniform float uTime;
+      uniform vec2 uSize;
+      uniform float uHorizon;
+      void main(){
+        vec4 world=modelMatrix*vec4(position,1.);
+        vPosition=vec2(world.x,world.z*${slope})+uSize*.5;
+        float depth=smoothstep(uHorizon,uHorizon+.15,vPosition.y/uSize.y);
+        world.y+=depth*(.47*sin(world.x*.049+world.z*.035+uTime)+.32*cos(world.z*.114-uTime*.68));
+        gl_Position=projectionMatrix*viewMatrix*world;
+      }`,
+    fragmentShader: `
+      varying vec2 vPosition;
+      uniform float uTime,uHorizon;
+      uniform vec2 uSize,uBeacon;
+      uniform vec3 uPalette[7],uShore[SHORES],uGuide,uSun;
+      float hash(vec2 p) {
+        vec3 q=fract(p.xyx*vec3(.1031,.103,.0973));
+        q+=dot(q,q.yzx+33.33);
+        return fract((q.x+q.y)*q.z);
+      }
+      float noise(vec2 p){
+        vec2 i=floor(p),f=fract(p);
+        f=f*f*(3.-2.*f);
+        return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),
+                   mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+      }
+      float fall(float x){return 1./(1.+x*x);}
+      void main(){
+        vec2 uv=vPosition/uSize;
+        float depth=(uv.y-uHorizon)/(1.-uHorizon);
+        vec3 c;
+        if(depth<0.){
+          float h=clamp(uv.y/uHorizon,0.,1.);
+          c=mix(uPalette[0],uPalette[1],h*h*.92);
+          c=mix(c,uPalette[2],smoothstep(.61,1.105,h)*.855);
+          float haze=noise(uv*vec2(7.,43.)+vec2(uTime*.013,0.));
+          c+=uPalette[2]*smoothstep(.57,.94,haze)*.067*h;
+          float d=length(vPosition-uSun.xy)/uSun.z;
+          c+=uPalette[6]*(fall(d*1.07)*.95+fall(d*.53)*.089);
+          vec2 light=(vPosition-uBeacon)/uSize.y;
+          #if NIGHT
+            c+=uPalette[6]*(fall(length(light)*46.)*.72+
+              smoothstep(0.,.044,-light.x)*(1.-smoothstep(.08,.42,-light.x))*
+              fall((light.y-.094*light.x)/(.006+abs(light.x)*.15))*.12);
+          #endif
+        }else{
+          float t=uTime*.46;
+          vec2 q=(vPosition-vec2(0.,uHorizon*uSize.y))/clamp(uSize.y/360.,.69,1.5);
+          q.y+=1.05*sin(q.x*.041+t)+.53*sin(q.x*.116-q.y*.05-t);
+          vec2 flow=vec2(q.x/(17.+depth*15.),q.y/(2.85+depth*3.4));
+          float wave=noise(flow+vec2(t,.38*t));
+          float chop=noise(flow*vec2(1.93,2.67)-vec2(.51*t,t*.41));
+          float swell=noise(q*vec2(.008,.026)+t*.16);
+          float light=.62*wave+.38*chop;
+          c=mix(uPalette[4],uPalette[3],smoothstep(.02,1.07,depth+.24*(swell-.38)));
+          c*=.745+.251*light+.241*swell;
+          c=mix(c,uPalette[1],.64*exp(-8.*depth));
+          float stripe=(vPosition.x-uSun.x)/uSize.y+.104*(wave-.5);
+          float reflection=fall(stripe/(.033+.105*depth));
+          c+=uPalette[6]*reflection*(.051+1.12*smoothstep(.548,.922,light))*(1.-depth*.8);
+          c+=vec3(.084,.26,.38)*smoothstep(.74,.966,light)*(.2+.8*swell);
+          float sparkle=smoothstep(.77,.9,chop)*smoothstep(.53,.81,wave);
+          c+=vec3(.48,.71,.87)*sparkle*mix(.36,1.,swell);
+          float lantern=fall((vPosition.x-uBeacon.x)/uSize.y*34.);
+          c+=uPalette[6]*lantern*exp(-depth*9.)*smoothstep(.415,.835,light)*.52;
+          float near=0.,edge=0.,refl=0.,shade=0.;
+          for(int i=0;i<SHORES;i++){
+            vec3 island=uShore[i];
+            vec2 delta=(vPosition-island.xy)/island.z;
+            vec2 radial=delta*vec2(1.,2.56);
+            float d=length(radial)+.067*(wave-.5)+.081*(swell-.5);
+            near=max(near,1.-smoothstep(.95,1.535,d));
+            shade=max(shade,1.-smoothstep(.952,1.132,d));
+            float ring=1.155+.043*sin(t*1.5+radial.x*5.)+.05*chop;
+            edge=max(edge,(1.-smoothstep(.0,.043,abs(d-ring)))*smoothstep(.24,.76,wave));
+            refl=max(refl,fall((delta.x+.25*(chop-.5))*3.)*smoothstep(.252,.436,delta.y)*(1.-smoothstep(.43,1.,delta.y)));
+          }
+          c=mix(c,uPalette[5],near*(.236+.37*wave));
+          c=mix(c,uPalette[3],shade*.88);
+          c+=vec3(.29,.56,.58)*edge+uPalette[6]*refl*.38*smoothstep(.47,.865,light);
+          vec2 wake=(vPosition-uGuide.xy)*vec2(1.,2.8)/max(1.,uGuide.z);
+          float r=length(wake);
+          c*=.56+.44*smoothstep(.19,.71,r);
+          c+=uPalette[5]*(1.-smoothstep(.29,.889,r))*.24;
+          c+=vec3(.36,.64,.72)*(1.-smoothstep(.0,.034,abs(r-.637-.046*wave)))*smoothstep(.238,.596,abs(wake.x))*(.37+.6*chop);
+          c+=uPalette[5]*(1.-smoothstep(0.,.016,abs(r-.782-.06*wave)))*smoothstep(.596,.788,abs(wake.x))*.51;
+        }
+        gl_FragColor=vec4(c,1.);
+        #include <colorspace_fragment>
+      }`,
+  });
+  return new THREE.Mesh(geometry, material);
+}
+
+interface Stop {
+  x: number;
+  y: number;
+  radius: number;
+}
+interface View {
+  width: number;
+  height: number;
+  top: number;
+  bottom: number;
+}
+
+function arrange(points: VoyageScenePoint[], view: View): Stop[] {
+  const { width: w, height: h, top, bottom } = view;
+  const room = Math.max(84, h - top - bottom);
+  const n = points.length;
+  const narrow = w < 550;
+  const columns = n < 6 ? n : Math.ceil(n / 2);
+  const stacked = n >= 6;
+  const pad = n === 2 ? 0.245 : n === 3 ? (narrow ? 0.155 : 0.195) : n < 6 ? 0.142 : 0.103;
+  return points.map((point, i) => {
+    const row = Math.floor(i / columns);
+    const col = row ? columns - 1 - (i % columns) : i;
+    let left = n === 1 ? 0.535 : pad + (col * (1 - 2 * pad)) / (columns - 1);
+    if (n === 3 && i === 1) left = 0.522;
+    if (n === 2 && i === 1) left = 0.699;
+    const active = point.current;
+    let y = stacked ? (row ? 0.743 : 0.375) : i % 2 ? 0.678 : 0.569;
+    if (n === 3) {
+      y = i === 0 ? (narrow ? 0.531 : 0.616) : i === 1 ? 0.694 : 0.589;
+      if (narrow && !points[1]?.current) y = active ? 0.656 : 0.511;
+    }
+    if (n === 2) y = i ? 0.676 : 0.558;
+    if (n === 1) y = 0.658;
+    const radius =
+      n === 1
+        ? Math.min(w * 0.201, room * 0.292)
+        : n === 2
+          ? Math.min(w * 0.143, room * 0.252)
+          : n === 3
+            ? Math.min(w * (narrow ? 0.119 : 0.088), room * 0.239)
+            : Math.min(w * (0.341 / columns), room * (stacked ? 0.105 : 0.195));
+    const r = radius * (active && n > 1 ? (n === 3 ? 1.189 : 1.087) : 1);
+    // Leave the top of the clock and the label clear of the parent's toolbar and task links.
+    const cap = h - bottom - r * 0.462 - (w < 550 && !active ? 6 : 48);
+    const anchor = Math.min(cap, Math.max(top + r * 1.82 + 7, top + room * y));
+    return { x: w * left, y: anchor, radius: r };
+  });
+}
+
+function journey(
+  points: VoyageScenePoint[],
+  stops: Stop[],
+  view: View,
+  preview: boolean,
+): THREE.Mesh {
+  // A thin continuous purple keel with a luminous completed leg and dashed future legs.
+  const vertices: number[] = [],
+    indices: number[] = [],
+    colors: number[] = [];
+  let offset = 0;
+  const { width, height } = view;
+  const world = (stop: Stop): THREE.Vector3 =>
+    new THREE.Vector3(stop.x - width / 2, 1.29, (stop.y - height / 2) / slope);
+  const thickness = width < 550 ? 1.28 : 2.07;
+  for (let i = 1; i < stops.length; i++) {
+    const a = world(stops[i - 1]!),
+      b = world(stops[i]!);
+    const bend = (i % 2 ? -1 : 1) * Math.min(34, Math.abs(b.x - a.x) * 0.14);
+    const mid = a.clone().lerp(b, 0.5);
+    if (Math.abs(b.x - a.x) < 2) mid.x += Math.min(width * 0.083, 80);
+    else mid.z += (bend * 2) / slope;
+    const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+    const done = points[i - 1]!.complete;
+    const core = new THREE.Color(preview ? "#ffd18e" : done ? "#9ffff2" : "#ede4ff");
+    const aura = new THREE.Color(done && !preview ? "#34c4d6" : "#6d4fd8");
+    const count = Math.ceil(a.distanceTo(b) / 4);
+    const side = new THREE.Vector3();
+    for (let j = 0; j <= count; j++) {
+      const t = j / count;
+      const p = curve.getPoint(t);
+      const d = curve.getTangent(t);
+      side.set(-d.z * slope, 0, d.x).normalize();
+      const lit = (!preview && done) || j % 5 < 3;
+      for (const k of [-3.5, -1.32, -0.68, 0.68, 1.32, 3.5]) {
+        const line = Math.abs(k) < 1 && lit;
+        vertices.push(p.x + side.x * thickness * k, p.y, p.z + (side.z * thickness * k) / slope);
+        const c = line ? core : aura;
+        colors.push(c.r, c.g, c.b, line ? 1 : Math.abs(k) > 3 ? 0 : done ? 0.6 : 0.84);
+      }
+      if (j > 0)
+        for (let k = 0; k < 5; k++) {
+          const v = offset - 6 + k;
+          indices.push(v, v + 1, v + 6, v + 6, v + 1, v + 7);
+        }
+      offset += 6;
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(vertices, 3));
+  geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
+  geometry.setIndex(indices);
+  return new THREE.Mesh(
+    geometry,
+    new THREE.MeshBasicMaterial({
+      transparent: true,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+      depthWrite: false,
+      forceSinglePass: true,
+    }),
+  );
+}
+
+// Reuse the existing layout's actual occupied height, including wrapping links.
+function measure(container: HTMLDivElement): View {
+  const width = Math.max(1, container.clientWidth);
+  const height = Math.max(1, container.clientHeight);
+  const map = container.closest(`.${styles.map}`);
+  const toolbar = map?.closest(`.${styles.home}`)?.querySelector(`.${styles.heading}`);
+  const rect = container.getBoundingClientRect();
+  const head = toolbar?.getBoundingClientRect();
+  const foot = map?.querySelector(`.${styles.mapCopy}`)?.getBoundingClientRect();
+  const top =
+    head && head.bottom > rect.top && head.top < rect.bottom ? head.bottom - rect.top + 6 : 0;
+  const bottom = foot?.height ? rect.bottom - foot.top + 6 : 0;
+  return { width, height, top, bottom };
+}
+
+function disposeObject(object: THREE.Object3D): void {
+  const materials = new Set<THREE.Material>();
+  object.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    child.geometry.dispose();
+    for (const material of Array.isArray(child.material) ? child.material : [child.material])
+      materials.add(material);
+  });
+  materials.forEach((material) => material.dispose());
+}
+
 export function Voyage3D({
   points,
   preview,
@@ -45,57 +317,51 @@ export function Voyage3D({
   onFallback,
 }: Voyage3DProps): ReactElement {
   const host = useRef<HTMLDivElement>(null);
-  const whaleRef = useRef<THREE.Group | null>(null);
-  const sceneApi = useRef<{
-    selectedId?: string;
+  const api = useRef<{
     setSelected: (id?: string) => void;
-    resetView: () => void;
     handoff: (open: boolean) => void;
     playProgress: (kind: "none" | "celebrate" | "advance", fromIndex?: number) => void;
   } | null>(null);
-  const select = useRef(onSelect);
-  const hover = useRef(onHover);
-  const fallback = useRef(onFallback);
+  const callbacks = useRef({ onSelect, onHover, onFallback });
   const [phase, setPhase] = useState(() => voyageDayPhase(new Date().getHours()));
   useEffect(() => {
-    select.current = onSelect;
-    hover.current = onHover;
-    fallback.current = onFallback;
+    callbacks.current = { onSelect, onHover, onFallback };
   }, [onSelect, onHover, onFallback]);
   useEffect(() => {
-    const updatePhase = (): void => setPhase(voyageDayPhase(new Date().getHours()));
-    const timer = window.setInterval(updatePhase, 60_000);
-    document.addEventListener("visibilitychange", updatePhase);
+    const update = (): void => setPhase(voyageDayPhase(new Date().getHours()));
+    const timer = window.setInterval(update, 60_000);
+    document.addEventListener("visibilitychange", update);
     return () => {
       window.clearInterval(timer);
-      document.removeEventListener("visibilitychange", updatePhase);
+      document.removeEventListener("visibilitychange", update);
     };
   }, []);
-  const pointData = points.map(({ id, name, complete, current, selected, proposed, merged }) => ({
+  // Selection can refer to a child of the merged stage. Keep the same canvas on selection.
+  const selected =
+    points.find((p) => p.id === selectedId)?.id ?? points.find((p) => p.selected)?.id;
+  const stageGeometry = points.map(({ id, name, complete, current, proposed, merged }) => ({
     id,
     name,
     complete,
     current,
-    selected,
     proposed,
     merged,
   }));
   const signature = JSON.stringify([
-    pointData,
-    preview,
+    stageGeometry,
+    phase,
     goalId,
     campusSchoolId,
     campusSchoolName,
-    phase,
+    preview,
   ]);
 
   useEffect(() => {
     const container = host.current;
-    if (!container || !window.WebGLRenderingContext) {
-      fallback.current();
+    if (!container || !window.WebGLRenderingContext || !points.length) {
+      callbacks.current.onFallback();
       return;
     }
-
     let renderer: THREE.WebGLRenderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -104,1341 +370,539 @@ export function Voyage3D({
         powerPreference: "low-power",
       });
     } catch {
-      fallback.current();
+      callbacks.current.onFallback();
       return;
     }
-
-    const width = Math.max(1, container.clientWidth);
-    const height = Math.max(1, container.clientHeight);
-    const scene = new THREE.Scene();
-    const palettes = {
-      dawn: {
-        sky: "#efc1a9",
-        fog: "#f5ded0",
-        shallow: "#c1eee1",
-        deep: "#538faf",
-        highlight: "#ffe1b1",
-        ambient: "#f5e6dd",
-      },
-      day: {
-        sky: "#8fd6df",
-        fog: "#bcefeb",
-        shallow: "#a2e8de",
-        deep: "#367eb9",
-        highlight: "#fff9df",
-        ambient: "#f5ffff",
-      },
-      sunset: {
-        sky: "#db9a92",
-        fog: "#eed0b8",
-        shallow: "#9bdfd4",
-        deep: "#5059a6",
-        highlight: "#ffcb83",
-        ambient: "#f3d9c6",
-      },
-      night: {
-        sky: "#183251",
-        fog: "#2c506c",
-        shallow: "#498f9e",
-        deep: "#1b315f",
-        highlight: "#b4dfff",
-        ambient: "#abc4e5",
-      },
-    };
-    const palette = palettes[phase];
-    scene.background = new THREE.Color(palette.sky);
-    scene.fog = new THREE.Fog(palette.fog, 26, 52);
-    const frustumWidth = pointData.length > 1 ? 22 : 16;
-    const frustumHeight = (frustumWidth * height) / width;
-    const camera = new THREE.OrthographicCamera(
-      -frustumWidth / 2,
-      frustumWidth / 2,
-      frustumHeight / 2,
-      -frustumHeight / 2,
-      0.1,
-      80,
-    );
-    camera.position.set(8, 12, 15);
-    camera.lookAt(0, 0, 0);
-    const overviewPosition = camera.position.clone();
-    const overviewTarget = new THREE.Vector3(0, 0, 0);
+    const canvas = renderer.domElement;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.setPixelRatio(
       Math.min(window.devicePixelRatio || 1, window.innerWidth < 768 ? 1 : 1.5),
     );
-    renderer.setSize(width, height);
-    renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
-    container.appendChild(renderer.domElement);
-
-    const hemisphere = new THREE.HemisphereLight(
-      palette.ambient,
-      "#6e9ca4",
-      phase === "night" ? 1.15 : 2.1,
-    );
-    scene.add(hemisphere);
-    const sunlight = new THREE.DirectionalLight(
-      phase === "night" ? "#a9c9ed" : "#fff5d6",
-      phase === "night" ? 1.15 : 3.3,
-    );
-    sunlight.position.set(-7, 12, 6);
-    sunlight.castShadow = true;
-    sunlight.shadow.mapSize.set(1024, 1024);
-    scene.add(sunlight);
-
-    const markers = new Map<string, THREE.Group>();
-    const pickTargets: THREE.Object3D[] = [];
-    const total = Math.max(1, pointData.length);
-    const positions = pointData.map((point, index) => {
-      if (total === 1) return { x: 0, z: 0 };
-      if (total <= 5)
-        return {
-          x: -4.3 + (index * 8.6) / (total - 1),
-          z: index % 2 === 0 ? -0.95 : 0.95,
-        };
-      const row = Math.floor(index / 6);
-      const column = index % 6;
-      return {
-        x: (row % 2 === 0 ? -1 : 1) * (4.2 - column * 1.68),
-        z: row === 0 ? -1.85 : 1.85,
-      };
-    });
-    const islandRadii = positions.map(() => (total === 1 ? 1.65 : total <= 5 ? 1.1 : 0.78));
-
-    const oceanY = -0.12;
-    const oceanGeometry = new THREE.PlaneGeometry(1, 1, 64, 40);
-    oceanGeometry.rotateX(-Math.PI / 2);
-    const oceanBase = Float32Array.from(oceanGeometry.getAttribute("position").array);
-    const oceanUniforms = {
-      uShallow: { value: new THREE.Color(palette.shallow) },
-      uDeep: { value: new THREE.Color(palette.deep) },
-      uHighlight: { value: new THREE.Color(palette.highlight) },
-      uIslands: {
-        value: positions.map(
-          (point, index) => new THREE.Vector3(point.x, point.z, islandRadii[index]!),
-        ),
-      },
-      uOceanSpan: { value: new THREE.Vector2(1, 1) },
-      uOceanCenter: { value: new THREE.Vector2(0, 0) },
-      uRight: { value: new THREE.Vector2(1, 0) },
-      uForward: { value: new THREE.Vector2(0, 1) },
-      uPixelScale: { value: 0.03 },
-      uWaterGain: { value: phase === "night" ? 1.65 : 0.73 },
-      uBandX: { value: 0 },
-      uTime: { value: 0 },
-      uStreakCount: { value: width < 768 ? 6 : 14 },
-    };
-    const oceanMaterial = new THREE.MeshStandardMaterial({
-      color: "#ffffff",
-      roughness: 0.34,
-      metalness: 0.02,
-      flatShading: false,
-      fog: false,
-    });
-    oceanMaterial.onBeforeCompile = (shader) => {
-      Object.assign(shader.uniforms, oceanUniforms);
-      shader.vertexShader = shader.vertexShader
-        .replace("#include <common>", "#include <common>\nvarying vec3 vOceanWorld;")
-        .replace(
-          "#include <project_vertex>",
-          "#include <project_vertex>\nvOceanWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;",
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-#define OCEAN_ISLANDS ${positions.length}
-uniform vec3 uShallow;
-uniform vec3 uDeep;
-uniform vec3 uHighlight;
-uniform vec3 uIslands[OCEAN_ISLANDS];
-uniform vec2 uOceanSpan;
-uniform vec2 uOceanCenter;
-uniform vec2 uRight;
-uniform vec2 uForward;
-uniform float uPixelScale;
-uniform float uWaterGain;
-uniform float uBandX;
-uniform float uTime;
-uniform float uStreakCount;
-varying vec3 vOceanWorld;`,
-        )
-        .replace(
-          "#include <color_fragment>",
-          `#include <color_fragment>
-vec2 oceanLocal = vOceanWorld.xz - uOceanCenter;
-float shallow = 0.0;
-for (int i = 0; i < OCEAN_ISLANDS; i++) {
-  vec3 island = uIslands[i];
-  float d = length(oceanLocal - island.xy) - island.z;
-  shallow = max(shallow, 1.0 - smoothstep(0.0, island.z * 0.35, max(d, 0.0)));
-}
-vec3 waterColor = mix(uDeep, uShallow, shallow);
-float streak = 0.0;
-for (int i = 0; i < 16; i++) {
-  if (float(i) >= uStreakCount) break;
-  float seed = float(i);
-  float along = (fract(sin(seed * 12.9898) * 43758.5453) - 0.5) * uOceanSpan.x * 0.14;
-  float across = (fract(sin(seed * 78.233) * 19341.123) - 0.5) * uOceanSpan.y * 0.78;
-  vec2 center = vec2(uBandX, 0.0) + uRight * along + uForward * across;
-  float near = dot(oceanLocal, uForward) / max(uOceanSpan.y, 0.001) + 0.5;
-  float thick = 0.6 + 0.8 * near;
-  float halfW = mix(3.0, 11.0, fract(sin(seed * 39.346) * 28411.91)) * uPixelScale * thick;
-  float halfL = mix(8.0, 30.0, fract(sin(seed * 11.135) * 19871.77)) * uPixelScale;
-  float wave = 0.5 + 0.5 * sin(uTime * 1.5707963 + seed * 1.7);
-  float alpha = mix(0.08, 0.22, wave) * (1.0 - shallow * 0.8);
-  vec2 delta = oceanLocal - center;
-  float shape = (1.0 - smoothstep(halfL * 0.55, halfL, abs(dot(delta, uRight))))
-              * (1.0 - smoothstep(halfW * 0.55, halfW, abs(dot(delta, uForward))));
-  streak += shape * alpha;
-}
-waterColor = mix(waterColor, uHighlight, clamp(streak, 0.0, 0.28));
-diffuseColor.rgb = waterColor * uWaterGain;`,
-        );
-    };
-    const ocean = new THREE.Mesh(oceanGeometry, oceanMaterial);
-    ocean.position.y = oceanY;
-    ocean.receiveShadow = true;
-    scene.add(ocean);
-    const fitOcean = (viewWidth: number, viewHeight: number): void => {
-      camera.left = -frustumWidth / 2;
-      camera.right = frustumWidth / 2;
-      camera.top = (frustumWidth * viewHeight) / viewWidth / 2;
-      camera.bottom = -camera.top;
-      camera.updateProjectionMatrix();
-      camera.updateMatrixWorld(true);
-      const zoomOut = camera.clone();
-      zoomOut.left = camera.left * 1.08;
-      zoomOut.right = camera.right * 1.08;
-      zoomOut.top = camera.top * 1.08;
-      zoomOut.bottom = camera.bottom * 1.08;
-      zoomOut.updateProjectionMatrix();
-      zoomOut.updateMatrixWorld(true);
-      const ray = new THREE.Raycaster();
-      let minX = Infinity;
-      let maxX = -Infinity;
-      let minZ = Infinity;
-      let maxZ = -Infinity;
-      for (const activeCamera of [camera, zoomOut]) {
-        for (const [nx, ny] of [
-          [-1, -1],
-          [-1, 1],
-          [1, -1],
-          [1, 1],
-        ] as const) {
-          ray.setFromCamera(new THREE.Vector2(nx, ny), activeCamera);
-          const direction = ray.ray.direction;
-          if (Math.abs(direction.y) < 1e-6) continue;
-          const distance = (oceanY - ray.ray.origin.y) / direction.y;
-          if (distance <= 0) continue;
-          const x = ray.ray.origin.x + direction.x * distance;
-          const z = ray.ray.origin.z + direction.z * distance;
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-          minZ = Math.min(minZ, z);
-          maxZ = Math.max(maxZ, z);
-        }
-      }
-      const spanX = Math.max(4, maxX - minX) * 1.12;
-      const spanZ = Math.max(4, maxZ - minZ) * 1.12;
-      const centerX = (minX + maxX) / 2;
-      const centerZ = (minZ + maxZ) / 2;
-      ocean.scale.set(spanX, 1, spanZ);
-      ocean.position.set(centerX, oceanY, centerZ);
-      oceanUniforms.uOceanSpan.value.set(spanX, spanZ);
-      oceanUniforms.uOceanCenter.value.set(centerX, centerZ);
-      oceanUniforms.uBandX.value = spanX * 0.12;
-      oceanUniforms.uPixelScale.value = spanX / viewWidth;
-      oceanUniforms.uStreakCount.value = viewWidth < 768 ? 6 : 14;
-      const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
-      right.y = 0;
-      right.normalize();
-      const forward = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 2);
-      forward.y = 0;
-      forward.normalize();
-      oceanUniforms.uRight.value.set(right.x, right.z);
-      oceanUniforms.uForward.value.set(forward.x, forward.z);
-    };
-    fitOcean(width, height);
-    const rockMaterial = new THREE.MeshStandardMaterial({
-      color: "#506390",
-      roughness: 0.9,
-      metalness: 0.04,
-    });
-    const sandMaterial = new THREE.MeshStandardMaterial({
-      color: "#ffe1a8",
-      roughness: 0.93,
-      metalness: 0.02,
-    });
-    const grassMaterial = new THREE.MeshStandardMaterial({
-      color: "#53b997",
-      roughness: 0.86,
-      metalness: 0.03,
-    });
-    const futureGrassMaterial = new THREE.MeshStandardMaterial({
-      color: "#8fcab8",
-      roughness: 0.9,
-      metalness: 0.02,
-    });
-    const treeMaterial = new THREE.MeshStandardMaterial({ color: "#4fb482", roughness: 0.88 });
-    const trunkMaterial = new THREE.MeshStandardMaterial({ color: "#926a45", roughness: 0.94 });
-    const creamMaterial = new THREE.MeshStandardMaterial({ color: "#f7e9cf", roughness: 0.9 });
-    const tealRoofMaterial = new THREE.MeshStandardMaterial({ color: "#4e9aa8", roughness: 0.82 });
-    const terracottaMaterial = new THREE.MeshStandardMaterial({
-      color: "#b77954",
-      roughness: 0.88,
-    });
-    const orangeMaterial = new THREE.MeshStandardMaterial({ color: "#e89a5b", roughness: 0.84 });
-    const purpleMaterial = new THREE.MeshStandardMaterial({ color: "#6d4fd8", roughness: 0.8 });
-    const whiteMaterial = new THREE.MeshStandardMaterial({ color: "#fffaf0", roughness: 0.85 });
-    const poleMaterial = new THREE.MeshStandardMaterial({ color: "#fff7df", roughness: 0.85 });
-    const foamMaterial = new THREE.MeshBasicMaterial({
-      color: "#ffffff",
-      transparent: true,
-      opacity: 0.48,
-      depthWrite: false,
-    });
-    const flagMaterial = new THREE.MeshStandardMaterial({ color: "#6d4fd8", roughness: 0.8 });
-    const completeFlagMaterial = new THREE.MeshStandardMaterial({
-      color: "#2ea98b",
-      roughness: 0.8,
-    });
-    const futureFlagMaterial = new THREE.MeshStandardMaterial({
-      color: "#8fcab8",
-      roughness: 0.88,
-    });
-    const nightWindowMaterial = new THREE.MeshBasicMaterial({ color: "#ffd2a6" });
-    const trunkGeometry = new THREE.CylinderGeometry(0.07, 0.1, 0.42, 7);
-    const crownGeometry = new THREE.DodecahedronGeometry(0.28, 1);
-    const poleGeometry = new THREE.CylinderGeometry(0.024, 0.024, 0.62, 6);
-    const flagGeometry = new THREE.BoxGeometry(0.27, 0.15, 0.035);
-    const foamGeometry = new THREE.TorusGeometry(1.08, 0.016, 4, 12, 0.52);
-
-    const hashId = (value: string): number => {
-      let hash = 2166136261;
-      for (let index = 0; index < value.length; index++) {
-        hash ^= value.charCodeAt(index);
-        hash = Math.imul(hash, 16777619);
-      }
-      return hash >>> 0;
-    };
-    const makeContour = (
-      seed: number,
-      radius: number,
-      offsetX = 0,
-      offsetZ = 0,
-    ): THREE.Vector2[] => {
-      const archetype = seed % 3;
-      const heading = ((seed >>> 4) % 24) * (Math.PI / 12);
-      return Array.from({ length: 14 }, (_, index) => {
-        const angle = (index / 14) * Math.PI * 2;
-        const wobble =
-          0.96 + 0.06 * Math.sin(index * 2.3 + seed) + 0.04 * Math.cos(index * 3.7 + seed * 0.5);
-        let profile = 1;
-        if (archetype === 0) profile -= 0.1 * Math.max(0, Math.cos(angle - heading));
-        else if (archetype === 1) profile += 0.08 * Math.cos(2 * (angle - heading));
-        else profile += 0.1 * Math.max(0, Math.cos(angle - heading));
-        const scaled = radius * Math.min(1.1, Math.max(0.88, wobble * profile));
-        return new THREE.Vector2(
-          Math.cos(angle) * scaled + offsetX,
-          Math.sin(angle) * scaled + offsetZ,
-        );
-      });
-    };
-    const extrudeLayer = (
-      contour: THREE.Vector2[],
-      depth: number,
-      material: THREE.Material,
-    ): THREE.Mesh => {
-      const geometry = new THREE.ExtrudeGeometry(new THREE.Shape(contour), {
-        depth,
-        bevelEnabled: false,
-        curveSegments: 1,
-      });
-      geometry.rotateX(-Math.PI / 2);
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.castShadow = true;
-      mesh.receiveShadow = true;
-      return mesh;
-    };
-    const addTree = (parent: THREE.Group, x: number, z: number, height: number): void => {
-      const scale = height / 0.78;
-      const trunk = new THREE.Mesh(trunkGeometry, trunkMaterial);
-      trunk.position.set(x, height * 0.28, z);
-      trunk.scale.setScalar(scale);
-      trunk.castShadow = true;
-      parent.add(trunk);
-      const crown = new THREE.Mesh(crownGeometry, treeMaterial);
-      crown.position.set(x, height * 0.74, z);
-      crown.scale.set(scale * 1.3, scale, scale * 1.2);
-      crown.castShadow = true;
-      parent.add(crown);
-    };
-    type IslandTheme = "library" | "reading" | "listening" | "writing" | "clock" | "gable";
-    const themeRules: { theme: IslandTheme; pattern: RegExp }[] = [
-      { theme: "library", pattern: /基础|入门/u },
-      { theme: "reading", pattern: /阅读|精读|泛读/u },
-      { theme: "listening", pattern: /听力/u },
-      { theme: "writing", pattern: /写作/u },
-      { theme: "clock", pattern: /模拟|冲刺/u },
-    ];
-    const addBuilding = (
-      parent: THREE.Group,
-      theme: IslandTheme,
-      radius: number,
-      topY: number,
-      compact: boolean,
-    ): void => {
-      const house = new THREE.Group();
-      house.position.set(-radius * 0.16, topY, radius * 0.12);
-      const height = radius * 0.65;
-      const width = radius * 0.52;
-      const body = new THREE.Mesh(
-        new THREE.BoxGeometry(width, height * 0.72, width * 0.82),
-        creamMaterial,
-      );
-      body.position.y = height * 0.36;
-      body.castShadow = true;
-      house.add(body);
-      if (theme === "library") {
-        const roof = new THREE.Mesh(
-          new THREE.BoxGeometry(width * 1.08, height * 0.14, width * 0.9),
-          tealRoofMaterial,
-        );
-        roof.position.y = height * 0.79;
-        roof.castShadow = true;
-        house.add(roof);
-        if (!compact) {
-          for (let bay = -1; bay <= 1; bay++) {
-            const window = new THREE.Mesh(
-              new THREE.BoxGeometry(width * 0.16, height * 0.26, 0.02),
-              phase === "night" ? nightWindowMaterial : tealRoofMaterial,
-            );
-            window.position.set(bay * width * 0.27, height * 0.36, width * 0.42);
-            house.add(window);
-          }
-        }
-      } else if (theme === "reading") {
-        const leftPage = new THREE.Mesh(
-          new THREE.BoxGeometry(width * 0.52, height * 0.12, width * 0.78),
-          whiteMaterial,
-        );
-        leftPage.position.set(-width * 0.27, height * 0.82, 0);
-        leftPage.rotation.z = 0.32;
-        leftPage.castShadow = true;
-        house.add(leftPage);
-        const rightPage = new THREE.Mesh(
-          new THREE.BoxGeometry(width * 0.52, height * 0.12, width * 0.78),
-          whiteMaterial,
-        );
-        rightPage.position.set(width * 0.27, height * 0.82, 0);
-        rightPage.rotation.z = -0.32;
-        rightPage.castShadow = true;
-        house.add(rightPage);
-        const spine = new THREE.Mesh(
-          new THREE.BoxGeometry(width * 0.1, height * 0.2, width * 0.84),
-          purpleMaterial,
-        );
-        spine.position.y = height * 0.77;
-        house.add(spine);
-      } else if (theme === "listening") {
-        const band = new THREE.Mesh(
-          new THREE.TorusGeometry(width * 0.44, height * 0.07, 6, 16, Math.PI),
-          orangeMaterial,
-        );
-        band.position.y = height * 0.72;
-        band.castShadow = true;
-        house.add(band);
-        for (const side of [-1, 1]) {
-          const cup = new THREE.Mesh(
-            new THREE.CylinderGeometry(height * 0.14, height * 0.14, height * 0.16, 10),
-            orangeMaterial,
-          );
-          cup.rotation.z = Math.PI / 2;
-          cup.position.set(side * width * 0.44, height * 0.68, 0);
-          cup.castShadow = true;
-          house.add(cup);
-        }
-      } else if (theme === "writing") {
-        const holder = new THREE.Mesh(
-          new THREE.CylinderGeometry(width * 0.26, width * 0.22, height * 0.62, 10),
-          purpleMaterial,
-        );
-        holder.position.y = height * 0.4;
-        holder.castShadow = true;
-        house.add(holder);
-        const quill = new THREE.Mesh(
-          new THREE.ConeGeometry(width * 0.09, height * 0.75, 6),
-          whiteMaterial,
-        );
-        quill.position.set(width * 0.08, height * 0.92, 0);
-        quill.rotation.z = -0.28;
-        quill.castShadow = true;
-        house.add(quill);
-      } else if (theme === "clock") {
-        const roof = new THREE.Mesh(
-          new THREE.ConeGeometry(width * 0.62, height * 0.3, 4),
-          terracottaMaterial,
-        );
-        roof.rotation.y = Math.PI / 4;
-        roof.position.y = height * 0.87;
-        roof.castShadow = true;
-        house.add(roof);
-        const dial = new THREE.Mesh(
-          new THREE.CylinderGeometry(width * 0.2, width * 0.2, 0.03, 12),
-          whiteMaterial,
-        );
-        dial.rotation.x = Math.PI / 2;
-        dial.position.set(0, height * 0.5, width * 0.43);
-        house.add(dial);
-      } else {
-        const roof = new THREE.Mesh(
-          new THREE.ConeGeometry(width * 0.66, height * 0.34, 4),
-          terracottaMaterial,
-        );
-        roof.rotation.y = Math.PI / 4;
-        roof.position.y = height * 0.87;
-        roof.castShadow = true;
-        house.add(roof);
-      }
-      parent.add(house);
-    };
-
-    const selectionArcs = new Map<string, THREE.Object3D>();
-    pointData.forEach((point, index) => {
-      const position = positions[index]!;
-      const island = new THREE.Group();
-      island.position.set(position.x, 0, position.z);
-      island.userData.stageId = point.id;
-      const radius = islandRadii[index]!;
-      const seed = hashId(point.id);
-      const contour = makeContour(seed, radius);
-      const lower = extrudeLayer(contour, 0.26, rockMaterial);
-      lower.position.y = 0.02;
-      island.add(lower);
-      const sandContour = makeContour(seed, radius * 0.9);
-      const shore = extrudeLayer(sandContour, 0.12, sandMaterial);
-      shore.position.y = 0.28;
-      island.add(shore);
-      const grassContour = makeContour(seed + 7, radius * 0.78, radius * 0.12, -radius * 0.05);
-      const grass = extrudeLayer(
-        grassContour,
-        0.14,
-        point.complete || point.current ? grassMaterial : futureGrassMaterial,
-      );
-      grass.position.y = 0.4;
-      island.add(grass);
-
-      const foamHeading = ((seed >>> 8) % 24) * (Math.PI / 12);
-      for (const arc of [0, (Math.PI * 2) / 3]) {
-        const foam = new THREE.Mesh(foamGeometry, foamMaterial);
-        foam.scale.setScalar(radius);
-        foam.rotation.x = -Math.PI / 2;
-        foam.rotation.z = foamHeading + arc;
-        foam.position.y = 0.035;
-        island.add(foam);
-      }
-
-      const compact = total >= 6;
-      addTree(island, -radius * 0.38, -radius * 0.28, radius * 0.4);
-      if (!compact) {
-        addTree(island, radius * 0.36, -radius * 0.12, radius * 0.28);
-        addTree(island, radius * 0.08, radius * 0.42, radius * 0.18);
-      }
-      const matchedThemes = point.merged
-        ? []
-        : themeRules.filter(({ pattern }) => pattern.test(point.name));
-      const theme: IslandTheme = matchedThemes.length === 1 ? matchedThemes[0]!.theme : "gable";
-      addBuilding(island, theme, radius, 0.54, compact);
-
-      const flagPole = new THREE.Mesh(poleGeometry, poleMaterial);
-      flagPole.position.set(radius * 0.5, 0.82, -radius * 0.44);
-      island.add(flagPole);
-      const flag = new THREE.Mesh(
-        flagGeometry,
-        point.current ? flagMaterial : point.complete ? completeFlagMaterial : futureFlagMaterial,
-      );
-      flag.position.set(radius * 0.62, 1.02, -radius * 0.44);
-      island.add(flag);
-      if (point.complete) {
-        const checkA = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.025, 0.04), whiteMaterial);
-        checkA.position.set(radius * 0.58, 1.01, -radius * 0.41);
-        checkA.rotation.z = -0.7;
-        island.add(checkA);
-        const checkB = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.025, 0.04), whiteMaterial);
-        checkB.position.set(radius * 0.64, 1.04, -radius * 0.41);
-        checkB.rotation.z = 0.7;
-        island.add(checkB);
-      }
-      const arcPoints = contour
-        .slice(1, 6)
-        .map((vertex) => new THREE.Vector3(vertex.x * 1.08, 0.05, -vertex.y * 1.08));
-      const arcCurve = new THREE.CatmullRomCurve3(arcPoints);
-      const arc = new THREE.Mesh(
-        new THREE.TubeGeometry(arcCurve, 12, 0.018, 6, false),
-        new THREE.MeshBasicMaterial({
-          color: "#6d4fd8",
-          transparent: true,
-          opacity: 0.92,
-          depthWrite: false,
-        }),
-      );
-      arc.visible = false;
-      arc.raycast = () => {};
-      island.add(arc);
-      selectionArcs.set(point.id, arc);
-      scene.add(island);
-      markers.set(point.id, island);
-      pickTargets.push(lower, shore, grass);
-    });
-
-    const start = new THREE.Vector3(-4.8, 0.04, 3.0);
-    const finish = new THREE.Vector3(4.8, 0.04, -3.0);
-    const routePoints = [
-      start,
-      ...positions.map(({ x, z }) => new THREE.Vector3(x, 0.06, z)),
-      finish,
-    ];
-    const makeRoute = (color: string, y: number, opacity: number): THREE.Mesh => {
-      const curve = new THREE.CatmullRomCurve3(
-        routePoints.map((point) => new THREE.Vector3(point.x, y, point.z)),
-      );
-      const mesh = new THREE.Mesh(
-        new THREE.TubeGeometry(curve, Math.max(32, total * 10), 0.035, 7, false),
-        new THREE.MeshBasicMaterial({ color, transparent: opacity < 1, opacity }),
-      );
-      scene.add(mesh);
-      return mesh;
-    };
-    makeRoute(preview ? "#a795df" : "#6944cf", 0.04, preview ? 0.5 : 0.95);
-    if (preview) makeRoute("#7959da", 0.07, 0.86);
-
-    const port = new THREE.Group();
-    port.position.set(start.x, 0, start.z);
-    const wood = new THREE.MeshStandardMaterial({ color: "#9b704d", roughness: 0.94 });
-    const dock = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.12, 0.58), wood);
-    dock.position.set(0.1, 0.16, 0.15);
-    dock.castShadow = true;
-    dock.receiveShadow = true;
-    port.add(dock);
-    for (let index = -1; index <= 1; index++) {
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.42, 7), wood);
-      post.position.set(index * 0.48 + 0.1, 0.1, index === 0 ? 0.43 : -0.11);
-      post.castShadow = true;
-      port.add(post);
-    }
-    const boat = new THREE.Group();
-    boat.position.set(0.86, 0.08, -0.42);
-    const hull = new THREE.Mesh(
-      new THREE.SphereGeometry(0.3, 12, 8),
-      new THREE.MeshStandardMaterial({ color: "#745641", roughness: 0.85 }),
-    );
-    hull.scale.set(1.45, 0.34, 0.62);
-    boat.add(hull);
-    const mast = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.025, 0.035, 0.8, 6),
-      new THREE.MeshStandardMaterial({ color: "#f3e8cf", roughness: 0.8 }),
-    );
-    mast.position.y = 0.28;
-    boat.add(mast);
-    const sail = new THREE.Mesh(
-      new THREE.ConeGeometry(0.28, 0.58, 3),
-      new THREE.MeshStandardMaterial({ color: "#fff7df", side: THREE.DoubleSide, roughness: 0.9 }),
-    );
-    sail.position.set(0.14, 0.35, 0.02);
-    sail.rotation.z = Math.PI / 2;
-    boat.add(sail);
-    port.add(boat);
-    scene.add(port);
-
-    const lighthouse = new THREE.Group();
-    lighthouse.position.set(finish.x, 0, finish.z);
-    const stone = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.48, 0.62, 0.2, 10),
-      new THREE.MeshStandardMaterial({ color: "#f8dea7", roughness: 1 }),
-    );
-    stone.position.y = 0.1;
-    lighthouse.add(stone);
-    const towerMaterial = new THREE.MeshStandardMaterial({ color: "#f8f0dd", roughness: 0.82 });
-    const redMaterial = new THREE.MeshStandardMaterial({ color: "#d56c5e", roughness: 0.86 });
-    const towerBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.29, 0.48, 10), redMaterial);
-    towerBase.position.y = 0.44;
-    const towerMiddle = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.19, 0.22, 0.46, 10),
-      towerMaterial,
-    );
-    towerMiddle.position.y = 0.91;
-    const towerTop = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, 0.35, 10), redMaterial);
-    towerTop.position.y = 1.3;
-    for (const piece of [towerBase, towerMiddle, towerTop]) {
-      piece.castShadow = true;
-      lighthouse.add(piece);
-    }
-    const lantern = new THREE.Mesh(
-      new THREE.BoxGeometry(0.34, 0.26, 0.34),
-      new THREE.MeshStandardMaterial({
-        color: "#ffe6a0",
-        emissive: phase === "night" ? "#ffd2a6" : "#000000",
-        emissiveIntensity: phase === "night" ? 1.6 : 0,
-      }),
-    );
-    lantern.position.y = 1.61;
-    lighthouse.add(lantern);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.27, 0.2, 8), redMaterial);
-    roof.position.y = 1.84;
-    lighthouse.add(roof);
-    const lightBeam = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 1.05, 8, 1, true),
-      new THREE.MeshBasicMaterial({
-        color: "#ffe9aa",
-        transparent: true,
-        opacity: phase === "night" ? 0.16 : 0,
-        side: THREE.DoubleSide,
-      }),
-    );
-    lightBeam.position.set(0, 1.54, 0.58);
-    lightBeam.rotation.x = Math.PI / 2;
-    lighthouse.add(lightBeam);
-    scene.add(lighthouse);
-
-    const campus = new THREE.Group();
-    campus.position.set(start.x - 0.15, 0, start.z - 1.3);
-    const campusBase = new THREE.Mesh(
-      new THREE.BoxGeometry(2.7, 0.2, 1.35),
-      new THREE.MeshStandardMaterial({ color: "#d7c7a0", roughness: 0.95 }),
-    );
-    campusBase.position.y = 0.12;
-    campusBase.receiveShadow = true;
-    campus.add(campusBase);
-    const buildingMaterial = new THREE.MeshStandardMaterial({
-      color: campusSchoolId === "sspu" ? "#eee5d1" : "#f0dfbc",
-      roughness: 0.86,
-    });
-    const roofMaterial = new THREE.MeshStandardMaterial({
-      color: campusSchoolId === "sspu" ? "#377a92" : "#b77954",
-      roughness: 0.8,
-    });
-    const addWing = (x: number, width: number, height: number, z: number): void => {
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(width, height, 0.54), buildingMaterial);
-      wing.position.set(x, 0.22 + height / 2, z);
-      wing.castShadow = true;
-      wing.receiveShadow = true;
-      campus.add(wing);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(width + 0.1, 0.1, 0.64), roofMaterial);
-      roof.position.set(x, 0.25 + height, z);
-      roof.castShadow = true;
-      campus.add(roof);
-      for (let windowIndex = 0; windowIndex < Math.max(2, Math.floor(width * 2)); windowIndex++) {
-        const windowMesh = new THREE.Mesh(
-          new THREE.BoxGeometry(0.11, 0.13, 0.025),
-          new THREE.MeshBasicMaterial({ color: phase === "night" ? "#ffd2a6" : "#75afc1" }),
-        );
-        windowMesh.position.set(
-          x - width * 0.4 + (windowIndex * width * 0.8) / Math.max(1, Math.floor(width * 2) - 1),
-          0.38 + height * 0.58,
-          z + 0.28,
-        );
-        campus.add(windowMesh);
-      }
-    };
-    if (campusSchoolId === "sspu") {
-      // Procedural low-poly campus landmark; no external model or texture is downloaded.
-      addWing(-0.78, 1.0, 0.68, 0);
-      addWing(0.78, 1.0, 0.68, 0);
-      addWing(0, 0.78, 0.96, -0.04);
-      const entrance = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.26, 0.32), roofMaterial);
-      entrance.position.set(0, 0.35, 0.32);
-      campus.add(entrance);
-    } else {
-      addWing(0, 1.1, 0.58, 0);
-    }
-    const signCanvas = document.createElement("canvas");
-    signCanvas.width = 512;
-    signCanvas.height = 128;
-    const signContext = signCanvas.getContext("2d");
-    if (signContext) {
-      signContext.fillStyle = "#285b71";
-      signContext.fillRect(0, 0, signCanvas.width, signCanvas.height);
-      signContext.fillStyle = "#ffffff";
-      signContext.font = "bold 34px sans-serif";
-      signContext.textAlign = "center";
-      signContext.textBaseline = "middle";
-      signContext.fillText(
-        campusSchoolName ?? "校园港口",
-        signCanvas.width / 2,
-        signCanvas.height / 2,
-        490,
-      );
-      const sign = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.5, 0.38),
-        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(signCanvas) }),
-      );
-      sign.position.set(0, 1.08, 0.34);
-      campus.add(sign);
-    }
-    scene.add(campus);
-
-    const whale = new THREE.Group();
-    const whaleBack = new THREE.MeshStandardMaterial({ color: "#39bbd1", roughness: 0.66 });
-    const whaleSide = new THREE.MeshStandardMaterial({ color: "#238ab8", roughness: 0.7 });
-    const whalePale = new THREE.MeshStandardMaterial({ color: "#f6fdff", roughness: 0.8 });
-    const whaleInk = new THREE.MeshStandardMaterial({ color: "#154964", roughness: 0.78 });
-    const whaleBlush = new THREE.MeshStandardMaterial({ color: "#ffaeaa", roughness: 0.86 });
-    const whaleFold = new THREE.MeshStandardMaterial({ color: "#bfe3f0", roughness: 0.85 });
-    const whaleShadow = new THREE.MeshBasicMaterial({
-      color: "#0f3b4a",
-      transparent: true,
-      opacity: 0.16,
-      depthWrite: false,
-    });
-    const whaleRipple = new THREE.MeshBasicMaterial({
-      color: "#ffffff",
-      transparent: true,
-      opacity: 0.42,
-      depthWrite: false,
-    });
-    const whaleScale = (viewWidth: number): number => (viewWidth < 768 ? 2.4 : 1.85);
-    const body = new THREE.Mesh(new THREE.SphereGeometry(0.5, 22, 16), whaleSide);
-    body.scale.set(1, 0.76, 0.72);
-    body.castShadow = true;
-    whale.add(body);
-    const backDome = new THREE.Mesh(new THREE.SphereGeometry(0.46, 20, 14), whaleBack);
-    backDome.scale.set(0.98, 0.66, 0.68);
-    backDome.position.set(0, 0.08, -0.02);
-    whale.add(backDome);
-    const belly = new THREE.Mesh(new THREE.SphereGeometry(0.44, 18, 12), whalePale);
-    belly.scale.set(0.9, 0.4, 0.64);
-    belly.position.set(0, -0.17, 0.17);
-    whale.add(belly);
-    const face = new THREE.Group();
-    face.rotation.y = Math.PI / 9;
-    whale.add(face);
-    const eyes: THREE.Mesh[] = [];
-    const cheekHighlights: THREE.Mesh[] = [];
-    const creases: THREE.Mesh[] = [];
-    for (const side of [-1, 1]) {
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.04, 10, 8), whaleInk);
-      eye.position.set(side * 0.16, 0.06, 0.37);
-      face.add(eye);
-      eyes.push(eye);
-      const glint = new THREE.Mesh(
-        new THREE.SphereGeometry(0.01, 6, 6),
-        new THREE.MeshBasicMaterial({ color: "#ffffff" }),
-      );
-      glint.position.set(side * 0.16 + 0.012, 0.075, 0.404);
-      face.add(glint);
-      const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), whaleBlush);
-      cheek.scale.set(1, 0.6, 0.35);
-      cheek.position.set(side * 0.27, -0.04, 0.35);
-      face.add(cheek);
-      cheekHighlights.push(cheek);
-    }
-    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.008, 6, 12, Math.PI), whaleInk);
-    smile.rotation.z = Math.PI;
-    smile.position.set(0, -0.03, 0.4);
-    face.add(smile);
-    const hatBand = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.09, 8), whalePale);
-    hatBand.position.set(0, 0.36, 0);
-    hatBand.castShadow = true;
-    face.add(hatBand);
-    for (const [peakX, peakZ] of [
-      [-0.14, 0.02],
-      [0, -0.03],
-      [0.14, 0.02],
-    ] as const) {
-      const peak = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.14, 3), whalePale);
-      peak.position.set(peakX, 0.46, peakZ);
-      peak.castShadow = true;
-      face.add(peak);
-      const crease = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.11, 0.012), whaleFold);
-      crease.position.set(peakX + 0.02, 0.45, peakZ + 0.06);
-      face.add(crease);
-      creases.push(crease);
-    }
-    const bowLeft = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.11, 3), whaleInk);
-    bowLeft.rotation.z = -Math.PI / 2;
-    bowLeft.position.set(-0.055, -0.22, 0.39);
-    face.add(bowLeft);
-    const bowRight = new THREE.Mesh(new THREE.ConeGeometry(0.055, 0.11, 3), whaleInk);
-    bowRight.rotation.z = Math.PI / 2;
-    bowRight.position.set(0.055, -0.22, 0.39);
-    face.add(bowRight);
-    const bowKnot = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), whaleInk);
-    bowKnot.position.set(0, -0.22, 0.42);
-    face.add(bowKnot);
-    const fins: THREE.Mesh[] = [];
-    for (const side of [-1, 1]) {
-      const fin = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), whaleSide);
-      fin.scale.set(0.72, 0.3, 1.05);
-      fin.position.set(side * 0.48, -0.15, 0.02);
-      fin.rotation.z = side * -0.55;
-      fin.castShadow = true;
-      whale.add(fin);
-      fins.push(fin);
-    }
-    const tail = new THREE.Group();
-    tail.position.set(-0.52, 0.02, 0);
-    for (const side of [-1, 1]) {
-      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.13, 10, 8), whaleBack);
-      lobe.scale.set(0.95, 0.26, 0.62);
-      lobe.position.set(-0.1, 0.02, side * 0.09);
-      lobe.rotation.y = side * 0.32;
-      lobe.castShadow = true;
-      tail.add(lobe);
-    }
-    whale.add(tail);
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.38, 16), whaleShadow);
-    shadow.rotation.x = -Math.PI / 2;
-    shadow.position.y = -0.4;
-    whale.add(shadow);
-    for (const side of [-1, 1]) {
-      const ripple = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.008, 4, 10, 0.55), whaleRipple);
-      ripple.rotation.x = -Math.PI / 2;
-      ripple.rotation.z = side * 0.35;
-      ripple.position.set(side * 0.22, -0.38, 0.12);
-      whale.add(ripple);
-    }
-    whale.userData.assistant = true;
-    const initialPosition = positions.find((_, index) => pointData[index]!.current) ??
-      positions[0] ?? { x: -4, z: 0 };
-    const baseWhaleY = 0.62;
-    whale.scale.setScalar(whaleScale(width));
-    whale.position.set(initialPosition.x, baseWhaleY, initialPosition.z + 0.92);
-    const updateWhaleDetail = (viewWidth: number): void => {
-      const compact = viewWidth < 768;
-      whale.scale.setScalar(whaleScale(viewWidth));
-      for (const crease of creases) crease.visible = !compact;
-      for (const cheek of cheekHighlights) cheek.visible = !compact;
-    };
-    updateWhaleDetail(width);
-    whaleRef.current = whale;
-    scene.add(whale);
-    pickTargets.push(body, belly, backDome, ...fins);
-    const whaleParts = new Set<THREE.Object3D>([body, belly, backDome, ...fins]);
-    const whaleMaterials: THREE.Material[] = [];
-    whale.traverse((object) => {
-      if (!(object instanceof THREE.Mesh)) return;
-      const values = Array.isArray(object.material) ? object.material : [object.material];
-      for (const material of values) {
-        material.transparent = true;
-        whaleMaterials.push(material);
-      }
-    });
-
-    if (pointData.some((point) => point.proposed)) {
-      pointData.forEach((point, index) => {
-        if (!point.proposed) return;
-        const marker = new THREE.Mesh(
-          new THREE.TorusGeometry(0.82, 0.055, 8, 32),
-          new THREE.MeshBasicMaterial({ color: "#e79432" }),
-        );
-        marker.rotation.x = Math.PI / 2;
-        marker.position.set(positions[index]!.x, 0.75, positions[index]!.z);
-        scene.add(marker);
-      });
-    }
-
-    let frame = 0;
-    let lastTime = 0;
-    let visible = !document.hidden;
-    let inView = true;
-    let stopped = false;
-    let frameQuality = { lowSince: null as number | null, degraded: false };
-    let reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let currentSelectedId = selectedId;
-    const currentFocus = new THREE.Vector3();
-    const targetFocus = new THREE.Vector3();
-    const fromFocus = new THREE.Vector3();
-    let currentZoom = 1;
-    let targetZoom = 1;
-    let fromZoom = 1;
-    let transitionStart = 0;
-    let transitionDuration = 320;
-    let parallaxTarget = { x: 0, y: 0 };
-    let parallaxCurrent = { x: 0, y: 0 };
-    let pointerDown: { x: number; y: number } | null = null;
-    const easeOut = (ratio: number): number => 1 - Math.pow(1 - ratio, 4);
-    const startTransition = (
-      nextFocus: THREE.Vector3,
-      nextZoom: number,
-      duration: number,
-      now: number,
-    ): void => {
-      fromFocus.copy(currentFocus);
-      fromZoom = currentZoom;
-      targetFocus.copy(nextFocus);
-      targetZoom = nextZoom;
-      transitionStart = now;
-      transitionDuration = duration;
-      if (reduced) {
-        currentFocus.copy(targetFocus);
-        currentZoom = targetZoom;
-        applyCamera();
-        renderer.render(scene, camera);
-      }
-    };
-    const focusFor = (id?: string): THREE.Vector3 => {
-      const index = pointData.findIndex((point) => point.id === id);
-      const position = positions[index];
-      if (!position || width < 768) return new THREE.Vector3();
-      return new THREE.Vector3(position.x * 0.35, 0, position.z * 0.35);
-    };
-    const applyCamera = (): void => {
-      camera.position.copy(overviewPosition).add(currentFocus);
-      camera.zoom = currentZoom;
-      camera.updateProjectionMatrix();
-      camera.lookAt(overviewTarget.clone().add(currentFocus));
-      if (!reduced && width >= 768) {
-        const limit = (1.5 * Math.PI) / 180;
-        camera.rotation.y += parallaxCurrent.x * limit;
-        camera.rotation.x += -parallaxCurrent.y * limit;
-      }
-    };
-    const setSelected = (id?: string, applyCameraFocus = true): void => {
-      currentSelectedId = id;
-      for (const [stageId, arc] of selectionArcs) arc.visible = stageId === id;
-      if (!applyCameraFocus) return;
-      const now = performance.now();
-      startTransition(focusFor(id), width < 768 ? 1 : id ? 1.12 : 1, width < 768 ? 0 : 320, now);
-      if (reduced || !visible || !inView) renderer.render(scene, camera);
-    };
-    const resetView = (): void => {
-      startTransition(new THREE.Vector3(), 1, reduced ? 0 : 320, performance.now());
-      if (reduced || !visible || !inView) renderer.render(scene, camera);
-    };
-    let handoffFrame = 0;
-    let whaleOpacity = 1;
-    let whaleFadedOut = false;
-    let tailWagUntil = 0;
-    let swim: { from: THREE.Vector3; to: THREE.Vector3; start: number } | null = null;
-    let waveFadeUntil = 0;
-    const handoff = (open: boolean): void => {
-      window.cancelAnimationFrame(handoffFrame);
-      const fromOpacity = whaleOpacity;
-      const toOpacity = open ? 0 : 1;
-      const duration = open ? 180 : 200;
-      tailWagUntil = performance.now() + duration;
-      if (reduced) {
-        whaleOpacity = toOpacity;
-        whaleFadedOut = open;
-        whale.visible = !open;
-        whale.rotation.y = open ? 0.22 : 0;
-        for (const material of whaleMaterials) material.opacity = whaleOpacity;
-        renderer.render(scene, camera);
-        return;
-      }
-      whale.visible = true;
-      const startedAt = performance.now();
-      const step = (now: number): void => {
-        const ratio = Math.min(1, (now - startedAt) / duration);
-        whaleOpacity = fromOpacity + (toOpacity - fromOpacity) * ratio;
-        whale.rotation.y = (open ? 0.22 : 0) * ratio;
-        for (const material of whaleMaterials) material.opacity = whaleOpacity;
-        if (ratio < 1) handoffFrame = window.requestAnimationFrame(step);
-        else {
-          whaleFadedOut = open;
-          whale.visible = !open;
-          whale.rotation.y = open ? 0.22 : 0;
-          renderer.render(scene, camera);
-        }
-      };
-      handoffFrame = window.requestAnimationFrame(step);
-    };
-    const playProgress = (kind: "none" | "celebrate" | "advance", fromIndex?: number): void => {
-      if (kind === "celebrate") {
-        tailWagUntil = performance.now() + 320;
-        return;
-      }
-      if (kind !== "advance") return;
-      const from = positions[fromIndex ?? 0];
-      const currentIndex = pointData.findIndex((point) => point.current);
-      const to = positions[currentIndex] ?? positions[positions.length - 1];
-      if (!from || !to) return;
-      const target = new THREE.Vector3(to.x, baseWhaleY, to.z + 0.92);
-      if (reduced) {
-        whale.position.copy(target);
-        renderer.render(scene, camera);
-        return;
-      }
-      swim = {
-        from: new THREE.Vector3(from.x, baseWhaleY, from.z + 0.92),
-        to: target,
-        start: performance.now(),
-      };
-      waveFadeUntil = performance.now() + 940;
-    };
-    sceneApi.current = {
-      selectedId: currentSelectedId,
-      setSelected,
-      resetView,
-      handoff,
-      playProgress,
-    };
-    setSelected(currentSelectedId, false);
-
-    const raycaster = new THREE.Raycaster();
-    const pointer = new THREE.Vector2();
-    let hoveredId = "";
-    const resolveHit = (event: PointerEvent): THREE.Object3D | null | undefined => {
-      const rect = renderer.domElement.getBoundingClientRect();
-      pointer.set(
-        ((event.clientX - rect.left) / rect.width) * 2 - 1,
-        -((event.clientY - rect.top) / rect.height) * 2 + 1,
-      );
-      raycaster.setFromCamera(pointer, camera);
-      const targets = whaleFadedOut
-        ? pickTargets.filter((target) => !whaleParts.has(target))
-        : pickTargets;
-      return raycaster.intersectObjects(targets, false)[0]?.object.parent;
-    };
-    const onPointerMove = (event: PointerEvent): void => {
-      const hit = resolveHit(event);
-      const stageId = hit?.userData.stageId;
-      const nextId = typeof stageId === "string" ? stageId : "";
-      renderer.domElement.style.cursor = nextId || hit?.userData.assistant ? "pointer" : "grab";
-      if (nextId !== hoveredId) {
-        hoveredId = nextId;
-        hover.current(nextId);
-      }
-      if (event.pointerType === "mouse" && width >= 768 && !reduced) {
-        const rect = renderer.domElement.getBoundingClientRect();
-        parallaxTarget = {
-          x: Math.max(-1, Math.min(1, ((event.clientX - rect.left) / rect.width) * 2 - 1)),
-          y: Math.max(-1, Math.min(1, ((event.clientY - rect.top) / rect.height) * 2 - 1)),
-        };
-      }
-    };
-    const onPointerLeave = (): void => {
-      hoveredId = "";
-      parallaxTarget = { x: 0, y: 0 };
-      renderer.domElement.style.cursor = "grab";
-      hover.current("");
-    };
-    const onPointerDown = (event: PointerEvent): void => {
-      pointerDown = { x: event.clientX, y: event.clientY };
-    };
-    const onPointer = (event: PointerEvent): void => {
-      if (pointerDown) {
-        const moved = Math.hypot(event.clientX - pointerDown.x, event.clientY - pointerDown.y);
-        pointerDown = null;
-        if (event.pointerType === "touch" && moved > 8) return;
-      }
-      const hit = resolveHit(event);
-      const stageId = hit?.userData.stageId;
-      if (typeof stageId === "string") {
-        select.current(stageId);
-      } else if (hit?.userData.assistant && goalId) {
-        window.dispatchEvent(new CustomEvent("study-assistant:open", { detail: goalId }));
-      }
-    };
-    const onKeyDown = (event: KeyboardEvent): void => {
-      if (event.key !== "Escape") return;
-      resetView();
-    };
-    renderer.domElement.addEventListener("click", onPointer);
-    renderer.domElement.addEventListener("pointerdown", onPointerDown);
-    renderer.domElement.addEventListener("pointermove", onPointerMove);
-    renderer.domElement.addEventListener("pointerleave", onPointerLeave);
-    renderer.domElement.addEventListener("keydown", onKeyDown);
-    renderer.domElement.tabIndex = 0;
-    renderer.domElement.setAttribute(
+    container.appendChild(canvas);
+    canvas.tabIndex = 0;
+    canvas.setAttribute(
       "aria-label",
       "备考航线三维场景；悬停查看阶段，点击选择，按 Escape 回到全景",
     );
-    const onLost = (event: Event): void => {
-      event.preventDefault();
-      fallback.current();
-    };
-    renderer.domElement.addEventListener("webglcontextlost", onLost);
+    const labels = Array.from(container.querySelectorAll<HTMLElement>("[data-shore]"));
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 10000);
+    camera.position.set(0, 3500 * slope, 3500 * rise);
+    camera.lookAt(0, 0, 0);
+    const night = phase === "night";
+    const ambient = new THREE.HemisphereLight(
+      night ? "#e4efff" : "#fffbe7",
+      night ? "#969de0" : "#9bbceb",
+      night ? 2.064 : 2.24,
+    );
+    const key = new THREE.DirectionalLight(
+      phase === "day" ? "#fff8dd" : night ? "#ffefde" : "#ffd6ac",
+      night ? 2.06 : 2.23,
+    );
+    key.position.set(-6, 9, 6);
+    const paint = createPaint(night);
+    const ocean = oceanSurface(points.length, phase);
+    const water = ocean.material.uniforms;
+    const hills = [0, 1, 2].map((layer) => makeHeadland(layer, night));
+    const { cape, harbour } = makeHorizon(paint, campusSchoolId, night);
+    const sun = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 44, 24),
+      new THREE.MeshBasicMaterial({ color: night ? "#fff3ce" : "#fff9df" }),
+    );
+    scene.add(ambient, key, ocean, sun, cape, harbour, ...hills);
 
-    const onVisibility = (): void => {
-      visible = !document.hidden;
-      lastTime = 0;
-      scheduleFrame();
-    };
-    const onMotion = (event: MediaQueryListEvent): void => {
-      reduced = event.matches;
-      if (reduced) {
-        parallaxTarget = { x: 0, y: 0 };
-        parallaxCurrent = { x: 0, y: 0 };
-      }
-      scheduleFrame();
-    };
-    document.addEventListener("visibilitychange", onVisibility);
+    const pickTargets: THREE.Object3D[] = [];
+    const islands = points.map((point, i) => {
+      const island = makeIsland(point, paint, points.length >= 6, i);
+      pickTargets.push(
+        ...island.group.children.filter(
+          (child) =>
+            child instanceof THREE.Mesh &&
+            (child.material === paint.enamel || child.material === paint.luminous),
+        ),
+      );
+      scene.add(island.group);
+      return island;
+    });
+    const { whale, tail, flippers, eyes } = makeGuide(paint);
+    whale.traverse((part) => {
+      if (part instanceof THREE.Mesh) pickTargets.push(part);
+    });
+    scene.add(whale);
+    const guideIndex = points.findIndex((point) => point.current);
+    const home = guideIndex < 0 ? points.length - 1 : guideIndex;
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
-    motion.addEventListener("change", onMotion);
-    const animate = (time: number): void => {
-      if (stopped) {
-        frame = 0;
-        return;
+    let reduced = motion.matches;
+    let lastTime = 0,
+      frame = 0;
+    let quality = { lowSince: null as number | null, degraded: false };
+    let visible = !document.hidden,
+      inView = true,
+      stopped = false;
+    let hovered = "",
+      chosen: string | undefined;
+    let view = measure(container);
+    let stops: Stop[] = [];
+    let route: THREE.Mesh | undefined;
+    let pins: THREE.Vector3[] = [];
+    let bodyWidth = 1;
+    let facing = 1;
+    const parallax = new THREE.Vector2(),
+      pointerShift = new THREE.Vector2();
+    let selectionStarted = 0;
+    const focus = new THREE.Vector3(0, 0, 1),
+      fromFocus = focus.clone(),
+      toFocus = focus.clone();
+    const base = new THREE.Vector3();
+    const labelPoint = new THREE.Vector3();
+    const project = (x: number, y: number, z = 0): THREE.Vector3 =>
+      new THREE.Vector3(x - view.width * 0.5, z, (y - view.height * 0.5 + z * rise) / slope);
+    const positionLabels = (): void => {
+      for (const [i, label] of labels.entries()) {
+        if (label.hidden) continue;
+        const stop = stops[i]!;
+        labelPoint.copy(islands[i]!.group.position);
+        labelPoint.z += stop.radius * 1.014;
+        labelPoint.project(camera);
+        const x = THREE.MathUtils.clamp(
+          (labelPoint.x + 1) * view.width * 0.5,
+          baseMargins[i]!,
+          view.width - baseMargins[i]!,
+        );
+        const y = Math.min(
+          (1 - labelPoint.y) * view.height * 0.5 + 8,
+          view.height - view.bottom - 37,
+        );
+        const transform = `translate3d(${Math.round(x)}px,${Math.round(y)}px,0) translateX(-50%)`;
+        if (label.style.transform !== transform) label.style.transform = transform;
       }
-      if (!visible || reduced) {
-        frame = 0;
-        return;
+    };
+    const baseMargins: number[] = [];
+    const layout = (): void => {
+      view = measure(container);
+      const { width: w, height: h, top, bottom } = view;
+      renderer.setSize(w, h, false);
+      camera.left = -w / 2;
+      camera.right = w / 2;
+      camera.top = h / 2;
+      camera.bottom = -h / 2;
+      camera.updateProjectionMatrix();
+      const horizon = h * (top ? 0.235 : 0.251);
+      ocean.scale.set(w * 1.17, 1, (h * 1.19) / slope);
+      water.uSize!.value.set(w, h);
+      water.uHorizon!.value = horizon / h;
+      const solarX = w * (top ? 0.328 : 0.666),
+        solarY = horizon * 0.455;
+      const solarRadius = Math.min(h * 0.061, w * 0.046);
+      sun.position.copy(project(solarX, solarY, 9 + solarRadius));
+      sun.scale.setScalar(solarRadius);
+      water.uSun!.value.set(solarX, solarY, solarRadius);
+      hills.forEach((hill, i) => {
+        hill.scale.set(w, h * 0.715, h);
+        hill.position.copy(project(w * 0.5, horizon - 1 + i * 1.5));
+      });
+      const capeScale = Math.min(w * 0.066, h * 0.165);
+      cape.scale.setScalar(capeScale);
+      cape.position.copy(project(w * 0.94, horizon + h * 0.056));
+      water.uBeacon!.value.set(w * 0.94, horizon + h * 0.056 - 0.891 * capeScale * rise);
+      const dockSize = Math.min(w * (campusSchoolId ? 0.031 : 0.036), h * 0.099);
+      harbour.position.copy(project(w * (top ? 0.098 : 0.069), horizon + h * 0.067));
+      harbour.scale.setScalar(dockSize);
+      const room = Math.max(84, h - top - bottom);
+      stops = arrange(points, view);
+      if (route) {
+        scene.remove(route);
+        disposeObject(route);
       }
-      frame = window.requestAnimationFrame(animate);
-      if (lastTime && time - lastTime < 30) return;
-      const dt = lastTime ? time - lastTime : 16;
-      if (lastTime) {
-        const fps = 1000 / dt;
-        const quality = updateVoyageFrameQuality(frameQuality, time, fps);
-        frameQuality = quality.state;
-        if (quality.action === "reduce-resolution") renderer.setPixelRatio(1);
-        if (quality.action === "fallback") fallback.current();
+      if (stops.length > 1) {
+        route = journey(points, stops, view, preview);
+        scene.add(route);
       }
-      lastTime = time;
-      if (transitionDuration > 0 && time >= transitionStart) {
-        const ratio = Math.min(1, (time - transitionStart) / transitionDuration);
-        const eased = easeOut(ratio);
-        currentFocus.copy(fromFocus).lerp(targetFocus, eased);
-        currentZoom = fromZoom + (targetZoom - fromZoom) * eased;
-        if (ratio >= 1) transitionDuration = 0;
-      }
-      const parallaxEase = 1 - Math.exp(-dt / 110);
-      parallaxCurrent.x += (parallaxTarget.x - parallaxCurrent.x) * parallaxEase;
-      parallaxCurrent.y += (parallaxTarget.y - parallaxCurrent.y) * parallaxEase;
-      applyCamera();
-      oceanUniforms.uTime.value = time * 0.001;
-      const vertices = oceanGeometry.getAttribute("position");
-      for (let index = 0; index < vertices.count; index++) {
-        const x = oceanBase[index * 3]! * ocean.scale.x;
-        const z = oceanBase[index * 3 + 2]! * ocean.scale.z;
-        vertices.setY(
-          index,
-          Math.sin(x * 0.75 + time * 0.0005) * 0.035 + Math.cos(z * 0.7 + time * 0.00035) * 0.025,
+      const columns = points.length < 6 ? points.length : Math.ceil(points.length / 2);
+      const gap = columns <= 1 ? w : Math.abs(stops[0]!.x - stops[1]!.x);
+      const tight = w < 550 || gap < 106 || (points.length >= 6 && room < 307);
+      stops.forEach(({ x, y, radius }, i) => {
+        const island = islands[i]!.group;
+        island.position.copy(project(x, y));
+        island.scale.setScalar(radius);
+        water.uShore!.value[i].set(x, y, radius);
+        const label = labels[i]!;
+        label.hidden = tight && (guideIndex < 0 ? i !== home : i !== guideIndex);
+        const maxWidth = Math.max(
+          1,
+          Math.min(w - 22, tight ? Math.min(185, w * 0.493) : Math.min(214, gap * 0.81)),
+        );
+        label.style.maxWidth = maxWidth + "px";
+      });
+      // Only measure text after changing the layout. Leave the guide its own space
+      // between the two nearest labels, including the flukes and the open-panel pose.
+      for (const [i, label] of labels.entries())
+        baseMargins[i] = label.hidden ? 0 : Math.min(label.offsetWidth / 2 + 10, w / 2);
+      const single = points.length === 1;
+      const small = w < 550;
+      const dense = points.length > 3;
+      bodyWidth = Math.min(
+        w * (single ? 0.173 : dense ? 0.079 : small ? 0.151 : 0.104),
+        room * (dense ? 0.202 : 0.276),
+        gap * (dense ? 0.46 : 0.624),
+      );
+      const anchor = stops[home]!;
+      facing = anchor.x < w * 0.31 ? -1 : 1;
+      const channels = stops.map((stop) => {
+        const direction = stop.x < w * 0.31 ? -1 : 1;
+        const middle = stop.x - direction * (single ? w * 0.25 : gap * 0.5);
+        let left = 4,
+          right = w - 4;
+        for (const [i, other] of stops.entries()) {
+          const margin = baseMargins[i]!;
+          if (!margin || (stops.length >= 6 && i < columns)) continue;
+          const x = THREE.MathUtils.clamp(other.x, margin, w - margin);
+          if (other.x < middle) left = Math.max(left, x + margin);
+          else right = Math.min(right, x - margin);
+        }
+        return { direction, left, right };
+      });
+      const channel = channels[home]!;
+      bodyWidth = Math.min(bodyWidth, Math.max(w * 0.041, (channel.right - channel.left) / 1.86));
+      pins = stops.map((stop, i) => {
+        const { direction, left, right } = channels[i]!;
+        const offset = dense ? gap * 0.49 : stop.radius + bodyWidth * (single ? 0.76 : 0.647);
+        const x = THREE.MathUtils.clamp(
+          stop.x - direction * offset,
+          left + bodyWidth * (direction === 1 ? 1.02 : 0.84),
+          right - bodyWidth * (direction === 1 ? 0.84 : 1.02),
+        );
+        const targetY = dense
+          ? top + room * 0.892
+          : small
+            ? Math.max(stop.y + 0.132 * room, top + room * 0.796)
+            : Math.max(top + room * 0.773, stop.y + bodyWidth * 0.264);
+        const y = Math.min(targetY, h - bottom - bodyWidth * 0.792 - 4);
+        return project(x, y, bodyWidth * 0.362);
+      });
+      base.copy(pins[home]!);
+      fromFocus.set(0, 0, 1);
+      focus.copy(fromFocus);
+      toFocus.copy(focus);
+      pointerShift.set(0, 0);
+      parallax.set(0, 0);
+    };
+    layout();
+
+    let handoffStart = 0,
+      handoffFrom = 0,
+      handoffAmount = 0;
+    let open = false;
+    let swimStart = 0,
+      swimFrom = -1,
+      celebrateStart = 0;
+    const ease = (value: number): number => {
+      const t = THREE.MathUtils.clamp(value, 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const render = (time: number, dt: number): void => {
+      const cameraEase = reduced ? 1 : ease((time - selectionStarted) / 320);
+      focus.copy(fromFocus).lerp(toFocus, cameraEase);
+      parallax.lerp(pointerShift, reduced ? 1 : 1 - Math.exp(-dt / 110));
+      camera.position.set(
+        focus.x + parallax.x,
+        3500 * slope,
+        3500 * rise + (focus.y + parallax.y) / slope,
+      );
+      camera.zoom = focus.z;
+      camera.updateProjectionMatrix();
+      camera.updateMatrixWorld();
+      const idle = reduced ? 0 : time * 0.001;
+      water.uTime!.value = idle;
+      const elapsed = handoffStart ? time - handoffStart : Infinity;
+      const handoffEase = reduced ? 1 : ease(elapsed / (open ? 620 : 400));
+      handoffAmount = THREE.MathUtils.lerp(handoffFrom, open ? 1 : 0, handoffEase);
+      const arrival = handoffEase === 1 ? 0 : Math.sin(handoffEase * Math.PI);
+      const advancing = swimFrom >= 0 && !reduced;
+      const progress = advancing ? ease((time - swimStart) / 740) : 1;
+      const splash = progress < 1 ? Math.sin(progress * Math.PI) : 0;
+      const cheer =
+        !reduced && celebrateStart && time >= celebrateStart && time - celebrateStart < 440
+          ? Math.sin((Math.PI * (time - celebrateStart)) / 440)
+          : 0;
+      if (advancing) whale.position.copy(pins[swimFrom]!).lerp(base, progress);
+      else whale.position.copy(base);
+      if (progress === 1) swimFrom = -1;
+      const size = bodyWidth * (1 + 0.093 * handoffAmount);
+      whale.scale.set(size * facing, size, size);
+      whale.position.x += bodyWidth * facing * handoffAmount * 0.066;
+      whale.position.z += bodyWidth * (0.222 * handoffAmount + 0.083 * splash);
+      whale.position.y +=
+        bodyWidth *
+        (0.086 * arrival + 0.261 * splash + 0.074 * cheer + 0.016 * Math.sin(idle * 1.624));
+      whale.rotation.order = "XYZ";
+      whale.rotation.x = -elevation + 0.056 - 0.043 * handoffAmount;
+      whale.rotation.y = facing * (0.24 * (1 - handoffAmount) + 0.017 * Math.sin(idle * 0.93));
+      whale.rotation.z =
+        facing *
+        (0.037 * Math.sin(idle * 1.625) - 0.093 * arrival - 0.103 * cheer + 0.136 * splash);
+      tail.rotation.z =
+        0.102 * Math.sin(idle * 2.241) +
+        (0.34 * cheer + 0.27 * splash + 0.21 * arrival) * Math.sin(idle * 18);
+      for (const [i, fin] of flippers.entries())
+        fin.rotation.z = (i ? 1 : -1) * (-0.48 + 0.13 * Math.sin(idle * 2.16 + i) + 0.32 * cheer);
+      const blink = 1 - 0.94 * Math.max(0, 1 - Math.abs((idle % 5.829) - 5.5) / 0.109);
+      for (const eye of eyes) eye.scale.y = blink;
+      water.uGuide!.value.set(
+        whale.position.x + view.width * 0.5,
+        whale.position.z * slope + view.height * 0.5,
+        size,
+      );
+      for (const [i, { group }] of islands.entries()) {
+        const highlighted = points[i]!.id === hovered || points[i]!.id === chosen;
+        group.position.y = THREE.MathUtils.lerp(
+          group.position.y,
+          highlighted ? Math.min(4, stops[i]!.radius * 0.047) : 0,
+          reduced ? 1 : 1 - Math.exp(-dt / 55),
         );
       }
-      vertices.needsUpdate = true;
-      oceanGeometry.computeVertexNormals();
-      const bob = 3 / (width / frustumWidth);
-      if (swim) {
-        const ratio = Math.min(1, (time - swim.start) / 700);
-        const eased = 1 - Math.pow(1 - ratio, 3);
-        whale.position.x = swim.from.x + (swim.to.x - swim.from.x) * eased;
-        whale.position.z = swim.from.z + (swim.to.z - swim.from.z) * eased;
-        whale.position.y = baseWhaleY + Math.sin(ratio * Math.PI) * 0.35;
-        if (ratio >= 1) swim = null;
-      } else {
-        whale.position.y = baseWhaleY + Math.sin((time * Math.PI * 2) / 4800) * bob;
-      }
-      const wagging = time < tailWagUntil;
-      tail.rotation.y = wagging
-        ? Math.sin((time * Math.PI * 2) / 220) * ((14 * Math.PI) / 180)
-        : Math.sin((time * Math.PI * 2) / 2400) * ((8 * Math.PI) / 180);
-      const waveLeft = waveFadeUntil - time;
-      whaleRipple.opacity =
-        waveFadeUntil > 0 && waveLeft <= 240 ? Math.max(0, 0.42 * (waveLeft / 240)) : 0.42;
-      const blinkCycle = (time / 1000) % 6.5;
-      const isBlinking = blinkCycle > 6.36 && blinkCycle < 6.5;
-      for (const eye of eyes) eye.scale.y = isBlinking ? 0.08 : 1;
-      const lift = 4 / (width / frustumWidth);
-      const hoverEase = 1 - Math.exp(-dt / 55);
-      for (const [id, island] of markers) {
-        const targetY = id === hoveredId || id === currentSelectedId ? lift : 0;
-        island.position.y += (targetY - island.position.y) * hoverEase;
-      }
+      positionLabels();
       renderer.render(scene, camera);
     };
-    const scheduleFrame = (): void => {
-      window.cancelAnimationFrame(frame);
-      frame = 0;
-      if (stopped || !visible || !inView) {
-        container.dataset.animationState = "paused";
-        return;
-      }
-      if (reduced) {
-        applyCamera();
-        container.dataset.animationState = "static";
-        renderer.render(scene, camera);
-      } else {
-        container.dataset.animationState = "running";
-        frame = window.requestAnimationFrame(animate);
-      }
+    const requestStatic = (): void => {
+      if (reduced && visible && inView) render(performance.now(), 0);
     };
+    const setSelected = (id?: string): void => {
+      chosen = id;
+      for (const [i, { selection }] of islands.entries()) selection.visible = points[i]!.id === id;
+      const stop = stops[points.findIndex((point) => point.id === id)];
+      fromFocus.copy(focus);
+      if (stop && view.width >= 600 && points.length < 6) {
+        toFocus.set(
+          (stop.x - view.width * 0.5) * 0.045,
+          (stop.y - view.height * 0.5) * 0.04,
+          1.037,
+        );
+      } else toFocus.set(0, 0, 1);
+      selectionStarted = performance.now();
+      requestStatic();
+    };
+    const handoff = (next: boolean): void => {
+      if (next === open) return;
+      open = next;
+      swimFrom = -1;
+      celebrateStart = 0;
+      handoffFrom = handoffAmount;
+      handoffStart = performance.now();
+      requestStatic();
+    };
+    const playProgress = (kind: "none" | "celebrate" | "advance", from?: number): void => {
+      if (
+        kind === "none" ||
+        open ||
+        reduced ||
+        (handoffStart > 0 && performance.now() - handoffStart < 400)
+      )
+        return;
+      if (kind === "advance" && from !== undefined && pins[from]) {
+        swimFrom = from;
+        swimStart = performance.now();
+        celebrateStart = 0;
+      } else if (swimFrom < 0) celebrateStart = performance.now();
+    };
+    api.current = { setSelected, handoff, playProgress };
+    chosen = selected;
+    for (const [i, { selection }] of islands.entries())
+      selection.visible = points[i]!.id === chosen;
+    open = !!assistantOpen;
+    handoffAmount = handoffFrom = Number(open);
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const resolveHit = (event: MouseEvent): THREE.Object3D | undefined => {
+      const bounds = canvas.getBoundingClientRect();
+      pointer.set(
+        ((event.clientX - bounds.left) * 2) / bounds.width - 1,
+        1 - ((event.clientY - bounds.top) * 2) / bounds.height,
+      );
+      raycaster.setFromCamera(pointer, camera);
+      let hit = raycaster.intersectObjects(pickTargets, false)[0]?.object;
+      while (hit?.parent && hit.parent !== scene) hit = hit.parent;
+      return hit;
+    };
+    let pointerDown: { x: number; y: number } | undefined;
+    const pointDown = (event: PointerEvent): void => {
+      pointerDown = { x: event.clientX, y: event.clientY };
+    };
+    const click = (event: MouseEvent): void => {
+      const origin = pointerDown;
+      pointerDown = undefined;
+      if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) return;
+      const hit = resolveHit(event);
+      if (typeof hit?.userData.stageId === "string")
+        callbacks.current.onSelect(hit.userData.stageId);
+      else if (hit?.userData.assistant && goalId)
+        window.dispatchEvent(new CustomEvent("study-assistant:open", { detail: goalId }));
+    };
+    const over = (next: string): void => {
+      if (next === hovered) return;
+      hovered = next;
+      callbacks.current.onHover(next);
+      requestStatic();
+    };
+    const move = (event: PointerEvent): void => {
+      const hit = resolveHit(event);
+      const next = hit?.userData.stageId;
+      canvas.style.cursor = next || (hit?.userData.assistant && goalId) ? "pointer" : "default";
+      over(typeof next === "string" ? next : "");
+      if (!reduced && event.pointerType === "mouse" && view.width >= 768)
+        pointerShift.set(pointer.x * 4, -pointer.y * 2);
+    };
+    const leave = (): void => {
+      pointerShift.set(0, 0);
+      over("");
+    };
+    const keyDown = (event: KeyboardEvent): void => {
+      if (event.key !== "Escape") return;
+      fromFocus.copy(focus);
+      toFocus.set(0, 0, 1);
+      selectionStarted = performance.now();
+      pointerShift.set(0, 0);
+      requestStatic();
+    };
+    const lost = (event: Event): void => {
+      event.preventDefault();
+      callbacks.current.onFallback();
+    };
+    canvas.addEventListener("click", click);
+    canvas.addEventListener("pointerdown", pointDown);
+    canvas.addEventListener("pointermove", move);
+    canvas.addEventListener("pointerleave", leave);
+    canvas.addEventListener("keydown", keyDown);
+    canvas.addEventListener("webglcontextlost", lost);
+
+    const animate = (time: number): void => {
+      if (stopped || !visible || !inView || reduced) return;
+      frame = window.requestAnimationFrame(animate);
+      const dt = lastTime ? time - lastTime : 16;
+      if (lastTime && dt < 30) return;
+      if (lastTime) {
+        const next = updateVoyageFrameQuality(quality, time, 1000 / dt);
+        quality = next.state;
+        if (next.action === "reduce-resolution") renderer.setPixelRatio(1);
+        if (next.action === "fallback") callbacks.current.onFallback();
+      }
+      lastTime = time;
+      render(time, dt);
+    };
+    const schedule = (): void => {
+      window.cancelAnimationFrame(frame);
+      lastTime = 0;
+      const active = visible && inView && !stopped;
+      container.dataset.animationState = active ? (reduced ? "static" : "running") : "paused";
+      if (!active) return;
+      if (reduced) requestStatic();
+      else frame = window.requestAnimationFrame(animate);
+    };
+    const onVisibility = (): void => {
+      visible = !document.hidden;
+      schedule();
+    };
+    const onMotion = (): void => {
+      reduced = motion.matches;
+      if (reduced) {
+        pointerShift.set(0, 0);
+        swimFrom = -1;
+        celebrateStart = 0;
+        handoffStart = 0;
+        fromFocus.copy(toFocus);
+      }
+      schedule();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    motion.addEventListener("change", onMotion);
     const intersection = new IntersectionObserver(([entry]) => {
       inView = entry?.isIntersecting ?? false;
-      if (!inView) lastTime = 0;
-      scheduleFrame();
+      schedule();
     });
     intersection.observe(container);
     const resize = new ResizeObserver(() => {
-      const nextWidth = Math.max(1, container.clientWidth);
-      const nextHeight = Math.max(1, container.clientHeight);
-      fitOcean(nextWidth, nextHeight);
-      updateWhaleDetail(nextWidth);
-      renderer.setSize(nextWidth, nextHeight);
-      applyCamera();
-      renderer.render(scene, camera);
+      const next = measure(container);
+      if (
+        next.width === view.width &&
+        next.height === view.height &&
+        next.top === view.top &&
+        next.bottom === view.bottom
+      )
+        return;
+      layout();
+      render(performance.now(), 16);
     });
     resize.observe(container);
-    applyCamera();
-    renderer.render(scene, camera);
-    if (!reduced && visible && width >= 768) {
-      currentZoom = 0.96;
-      startTransition(new THREE.Vector3(), 1, 520, performance.now());
+    const toolbar = container.closest(`.${styles.home}`)?.querySelector(`.${styles.heading}`);
+    if (toolbar) resize.observe(toolbar);
+    const overlay = container.closest(`.${styles.map}`)?.querySelector(`.${styles.mapCopy}`);
+    if (overlay) resize.observe(overlay);
+    if (!reduced && view.width >= 768) {
+      fromFocus.z = 0.967;
+      selectionStarted = performance.now();
     }
-    if (!reduced && visible) frame = window.requestAnimationFrame(animate);
-    renderer.domElement.dataset.rendered = "true";
-
+    render(performance.now(), 16);
+    schedule();
+    canvas.dataset.rendered = "true";
     return () => {
       stopped = true;
       container.dataset.animationState = "disposed";
       window.cancelAnimationFrame(frame);
-      window.cancelAnimationFrame(handoffFrame);
+      api.current = null;
       resize.disconnect();
       intersection.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       motion.removeEventListener("change", onMotion);
-      renderer.domElement.removeEventListener("click", onPointer);
-      renderer.domElement.removeEventListener("pointerdown", onPointerDown);
-      renderer.domElement.removeEventListener("pointermove", onPointerMove);
-      renderer.domElement.removeEventListener("pointerleave", onPointerLeave);
-      renderer.domElement.removeEventListener("keydown", onKeyDown);
-      renderer.domElement.removeEventListener("webglcontextlost", onLost);
-      scene.traverse((object) => {
-        if (!(object instanceof THREE.Mesh)) return;
-        object.geometry.dispose();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => {
-          for (const value of Object.values(material)) {
-            if (value instanceof THREE.Texture) value.dispose();
-          }
-          material.dispose();
-        });
-      });
-      if (whaleRef.current === whale) whaleRef.current = null;
-      if (sceneApi.current?.setSelected === setSelected) sceneApi.current = null;
+      canvas.removeEventListener("click", click);
+      canvas.removeEventListener("pointerdown", pointDown);
+      canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerleave", leave);
+      canvas.removeEventListener("keydown", keyDown);
+      canvas.removeEventListener("webglcontextlost", lost);
+      disposeObject(scene);
       renderer.dispose();
-      renderer.domElement.remove();
+      canvas.remove();
     };
+    // Scene inputs are serialized above. Selection and assistant changes use the live rig below.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [signature]);
-
   useEffect(() => {
-    if (sceneApi.current?.selectedId === selectedId) return;
-    if (sceneApi.current) sceneApi.current.selectedId = selectedId;
-    sceneApi.current?.setSelected(selectedId);
-  }, [selectedId, signature]);
-
+    api.current?.setSelected(selected);
+  }, [selected]);
   useEffect(() => {
-    sceneApi.current?.handoff(!!assistantOpen);
-  }, [assistantOpen, signature]);
-
+    api.current?.handoff(!!assistantOpen);
+  }, [assistantOpen]);
   useEffect(() => {
-    if (progressEvent && progressEvent !== "none") {
-      sceneApi.current?.playProgress(progressEvent, progressFromIndex);
-    }
+    api.current?.playProgress(progressEvent, progressFromIndex);
   }, [progressEvent, progressFromIndex, signature]);
 
   return (
     <div
       ref={host}
-      className="absolute inset-0 overflow-hidden"
-      aria-hidden="true"
+      className={styles.archipelago}
       data-testid="voyage-3d-canvas"
       data-phase={phase}
-    />
+    >
+      <div aria-hidden="true" className={styles.shoreLabels}>
+        {points.map((point) => (
+          <span
+            key={point.id}
+            data-shore={point.id}
+            data-current={point.current}
+            data-selected={point.id === selected}
+            className={styles.shoreLabel}
+          >
+            {point.current && (
+              <>
+                <Flag size={15} fill="currentColor" strokeWidth={2.4} />
+                当前 ·{" "}
+              </>
+            )}
+            <span>{point.name}</span>
+            {point.complete && <Check size={16} strokeWidth={3} />}
+          </span>
+        ))}
+      </div>
+    </div>
   );
 }

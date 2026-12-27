@@ -1,0 +1,584 @@
+/* Match the layer order of the app reset when PostCSS compiles modules separately. */
+@layer theme, base, components, utilities;
+
+.bay,
+.dialog {
+  --ink: #1f1b3a;
+  --quiet: #605d7b;
+  --accent: #6d4fd8;
+  --line: #e6e3f4;
+  --soft: #f0edff;
+  min-width: 0;
+  color: var(--ink);
+  font: 400 15px/24px var(--font-sans, "Microsoft YaHei", sans-serif);
+}
+.bay {
+  container: bay / inline-size;
+}
+.bay *,
+.dialog *,
+.dialog {
+  box-sizing: border-box;
+}
+.bay :is(h2, h3, h4, p, dl, dd),
+.dialog :is(h2, p, fieldset) {
+  margin: 0;
+}
+.bay button,
+.dialog button,
+.options span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  background: transparent;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  padding: 9px 14px;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 13px;
+  transition:
+    background 0.18s,
+    color 0.18s;
+}
+.bay svg,
+.dialog svg {
+  flex-shrink: 0;
+}
+.bay :focus-visible,
+.dialog :focus-visible,
+.options input:focus-visible + span {
+  outline: 3px solid #7652e9;
+  outline-offset: 3px;
+}
+.bay button:disabled,
+.dialog button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #222258;
+  border-radius: 22px;
+  color: white;
+  min-height: 232px;
+  padding: 36px 42px;
+}
+.hero h2,
+.hero .summary,
+.controls {
+  position: relative;
+  width: fit-content;
+}
+.hero h2,
+.hero .summary {
+  max-width: 55%;
+}
+.hero h2 {
+  font-size: 27px;
+  line-height: 36px;
+  font-weight: 700;
+}
+.hero .summary {
+  margin: 9px 0 20px;
+  color: #e9f3ff;
+  overflow-wrap: anywhere;
+}
+.hero button:focus-visible {
+  outline-color: #ffce78;
+}
+.controls,
+.filters,
+.actions,
+.cardHeader,
+.dialogActions,
+.titleRow,
+.hint {
+  display: flex;
+  align-items: center;
+}
+.controls {
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.filters {
+  gap: 7px;
+}
+.hero .filters button {
+  color: white;
+  background: #14184842;
+  border: 1px solid #ffffff61;
+  padding: 10px 15px;
+}
+.hero .filters button:hover {
+  background: #ffffff35;
+}
+.hero .filters button[aria-pressed="true"],
+.hero .add {
+  color: #403480;
+  background: white;
+}
+.hero .add {
+  color: #5437b8;
+  padding: 11px 16px;
+  box-shadow: 0 4px 12px #15145126;
+}
+.hero .add:enabled:hover {
+  background: #d9f5f2;
+}
+.bay .heading {
+  font-size: 20px;
+  line-height: 30px;
+  font-weight: 700;
+  margin: 23px 0 15px;
+  width: fit-content;
+}
+.cards {
+  display: grid;
+  gap: 18px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.card,
+.state,
+.dialog {
+  border-radius: 22px;
+  background: white;
+  border: 1px solid var(--line);
+  box-shadow: 0 8px 24px #39307806;
+}
+.card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 23px;
+}
+.cardHeader {
+  gap: 11px;
+  flex-wrap: wrap;
+}
+.cardHeader strong {
+  font-size: 15px;
+  font-weight: 650;
+}
+.kind,
+.state,
+.confirmed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.kind {
+  width: 44px;
+  height: 44px;
+  border-radius: 15px;
+  color: var(--accent);
+  background: #eeeaff;
+}
+.kind[data-kind="time"] {
+  color: #08796f;
+  background: #d9f5f2;
+}
+.confirmed {
+  margin-left: auto;
+  gap: 3px;
+  padding: 4px 10px;
+  border-radius: 24px;
+  color: #086954;
+  background: #e1f7f0;
+  font-size: 13px;
+  font-weight: 600;
+}
+.card h4 {
+  margin: 18px 0 19px;
+  flex: 1;
+  font-size: 18px;
+  font-weight: 650;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.card dl {
+  padding-top: 15px;
+  border-top: 1px solid #eeecf6;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 17px;
+  color: var(--quiet);
+  font-size: 14px;
+}
+.card dd {
+  color: #454061;
+}
+.actions {
+  margin-top: 16px;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.bay .secondary,
+.dialog .secondary,
+.actions button:hover,
+.dialog .close:hover {
+  background: var(--soft);
+  color: #5a3bbc;
+}
+.bay .secondary:hover,
+.dialog .secondary:hover {
+  background: #e6dfff;
+}
+.actions button {
+  font-size: 14px;
+  padding: 8px 12px;
+}
+.actions button:nth-child(2) {
+  color: #565173;
+}
+.actions button:nth-child(2):hover {
+  color: #a43550;
+  background: #fff0f4;
+}
+.actions time {
+  font-size: 13px;
+  color: #706b89;
+  margin-left: auto;
+}
+.bay .hint {
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 14px;
+  color: var(--quiet);
+  margin-top: 20px;
+}
+.hint svg {
+  margin-top: 3px;
+}
+.state {
+  min-height: 166px;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 24px;
+  color: var(--quiet);
+  text-align: center;
+}
+.state > svg {
+  color: var(--accent);
+}
+.shelf {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.bay .receipt {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 13px 25px;
+  border-radius: 14px;
+  background: #def8f3;
+  color: #086555;
+  font-size: 14px;
+  line-height: 22px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.bay .receipt svg {
+  margin-top: 1px;
+}
+.options input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.overlay,
+.dialog {
+  position: fixed;
+}
+.overlay {
+  inset: 0;
+  z-index: 100;
+  background: #17143f70;
+}
+.dialog {
+  z-index: 101;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(470px, calc(100vw - 28px));
+  max-height: calc(100vh - 36px);
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 22px 26px 26px;
+  box-shadow: 0 26px 70px #12114538;
+}
+.titleRow {
+  justify-content: space-between;
+}
+.titleRow h2 {
+  font-size: 21px;
+  font-weight: 700;
+}
+.dialog .close {
+  color: var(--quiet);
+  padding: 0;
+  margin-right: -8px;
+}
+.dialog .description {
+  color: var(--quiet);
+  margin: 6px 0 18px;
+  overflow-wrap: anywhere;
+}
+.dialog fieldset {
+  min-width: 0;
+  margin-bottom: 15px;
+  padding: 0;
+  border: 0;
+}
+.dialog legend,
+.field > span {
+  font-weight: 600;
+  margin-bottom: 7px;
+}
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.options label {
+  position: relative;
+}
+.options span {
+  width: 100%;
+  padding: 9px 6px;
+  border: 1px solid #dcd8ec;
+  color: #524b73;
+  font-weight: 500;
+}
+.options input:checked + span {
+  border-color: #8063db;
+  color: #593abe;
+  background: var(--soft);
+  font-weight: 600;
+}
+.field {
+  display: block;
+}
+.field > span {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.field small {
+  font-weight: 400;
+  font-size: 13px;
+  color: var(--quiet);
+}
+.field textarea {
+  display: block;
+  padding: 11px 13px;
+  font: inherit;
+  font-size: 16px;
+  border: 1px solid #c6c0df;
+  border-radius: 13px;
+  resize: vertical;
+  width: 100%;
+  min-height: 88px;
+  max-height: 36vh;
+  background: white;
+  color: var(--ink);
+}
+.field textarea::placeholder {
+  color: #76718b;
+}
+.dialog .preview {
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: #f6f4ff;
+  color: #514091;
+  margin-bottom: 15px;
+}
+.dialog .preview p {
+  margin-top: 5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.dialog .warning,
+.field [data-invalid="true"] {
+  color: #a22947;
+}
+.dialog .warning {
+  margin-top: 12px;
+}
+.dialogActions {
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 21px;
+  flex-wrap: wrap;
+}
+.dialog .primary,
+.dialog .danger {
+  color: white;
+  background: var(--accent);
+  padding-inline: 19px;
+}
+.dialog .primary:hover {
+  background: #5839bd;
+}
+.dialog .danger {
+  background: #ad3551;
+}
+.dialog .danger:hover {
+  background: #95253f;
+}
+@media (max-width: 1024px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@container bay (max-width:958px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 680px) {
+  .hero {
+    min-height: 207px;
+    padding: 18px;
+  }
+  .hero h2 {
+    font-size: 21px;
+    line-height: 36px;
+  }
+  .hero .summary {
+    font-size: 14px;
+    line-height: 21px;
+    min-height: 63px;
+    margin: 6px 0 16px;
+  }
+  .filters,
+  .controls {
+    gap: 6px;
+  }
+  .hero .filters button,
+  .hero .add {
+    padding: 9px 8px;
+    font-size: 14px;
+    gap: 3px;
+  }
+  .hero .add {
+    padding: 0 13px;
+    min-height: 44px;
+  }
+  .bay .receipt {
+    padding: 12px 15px;
+  }
+  .card {
+    padding: 19px;
+  }
+  .dialog {
+    padding: 16px 18px 20px;
+  }
+}
+@container bay (max-width:680px) {
+  .hero {
+    min-height: 207px;
+    padding: 18px;
+  }
+  .hero h2 {
+    font-size: 21px;
+    line-height: 36px;
+  }
+  .hero .summary {
+    font-size: 14px;
+    line-height: 21px;
+    min-height: 63px;
+    margin: 6px 0 16px;
+  }
+  .filters,
+  .controls {
+    gap: 6px;
+  }
+  .hero .filters button,
+  .hero .add {
+    padding: 9px 8px;
+    font-size: 14px;
+    gap: 3px;
+  }
+  .hero .add {
+    padding: 0 13px;
+    min-height: 44px;
+  }
+  .bay .receipt {
+    padding: 12px 15px;
+  }
+  .card {
+    padding: 19px;
+  }
+}
+@media (max-width: 655px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container bay (max-width:625px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container bay (max-width:365px) {
+  .hero {
+    padding-inline: 16px;
+  }
+  .hero .add {
+    margin-left: auto;
+  }
+  .controls {
+    width: 100%;
+  }
+}
+@container bay (max-width:335px) {
+  .hero {
+    padding-inline: 12px;
+  }
+  .hero .filters button,
+  .hero .add {
+    font-size: 13px;
+    padding-inline: 6px;
+  }
+  .filters,
+  .controls {
+    gap: 4px;
+  }
+}
+@container bay (max-width:308px) {
+  .actions time {
+    display: none;
+  }
+  .hero .filters button,
+  .hero .add {
+    padding-inline: 4px;
+  }
+  .controls {
+    gap: 4px;
+  }
+  .filters {
+    flex-wrap: wrap;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .bay button,
+  .dialog button,
+  .options span {
+    transition: none;
+  }
+}

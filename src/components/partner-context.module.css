@@ -1,0 +1,130 @@
+.card,
+.notice {
+  color: #1f1b3a;
+  background: #f7f5ff;
+  border: 1px solid #dfd8fa;
+  border-radius: 20px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  line-height: 24px;
+}
+.notice {
+  padding: 12px 16px;
+}
+.card svg {
+  flex: none;
+  color: #6d4fd8;
+}
+.card button,
+.card .confirm,
+.target,
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  line-height: 24px;
+}
+.card button,
+.card .confirm {
+  cursor: pointer;
+  min-height: 44px;
+  border-radius: 12px;
+  color: #5036ad;
+  font-weight: 600;
+}
+.card .toggle {
+  width: 100%;
+  padding: 10px 14px;
+  background: transparent;
+  text-align: left;
+  color: #1f1b3a;
+}
+.toggle small {
+  margin-left: auto;
+  font-size: 13px;
+  color: #5036ad;
+  white-space: nowrap;
+}
+.toggle[aria-expanded="true"] svg:last-child {
+  transform: rotate(180deg);
+}
+.card :focus-visible {
+  outline: 3px solid #6d4fd8;
+  outline-offset: 2px;
+}
+.content {
+  padding: 0 14px 14px;
+}
+.card .target,
+.card .hint {
+  align-items: flex-start;
+  color: #524b6e;
+}
+.card .hint svg,
+.card .target svg {
+  margin-top: 3px;
+}
+.card ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0;
+  padding: 0;
+  list-style: none;
+}
+.card li {
+  background: white;
+  border-radius: 12px;
+  padding: 8px 12px;
+}
+.card li strong {
+  font-size: 13px;
+  color: #5036ad;
+}
+.card .confirm {
+  margin-top: 10px;
+  padding: 8px 12px;
+  background: #d9f5f2;
+  color: #1f1b3a;
+}
+.confirm input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #6d4fd8;
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .notice,
+  .content {
+    animation: reveal 160ms ease-out;
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .content {
+    padding: 0 12px 10px;
+  }
+  .card ul {
+    margin: 6px 0;
+    gap: 4px;
+  }
+  .card li {
+    padding: 5px 10px;
+  }
+  .card li strong {
+    display: block;
+    line-height: 20px;
+  }
+  .card .confirm {
+    margin-top: 6px;
+  }
+}

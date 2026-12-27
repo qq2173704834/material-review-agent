@@ -166,7 +166,7 @@ export function ExamAdmin(): ReactElement {
                   每{source.interval_hours}小时 · 下次：
                   {source.enabled
                     ? source.next_run > 0
-                      ? `${new Date(source.next_run).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}（北京时间）`
+                      ? `${new Date(source.next_run).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai" })}`
                       : "等待调度检查"
                     : "暂停"}
                 </span>

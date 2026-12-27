@@ -1,4 +1,6 @@
 "use client";
+import { PartnerContext } from "./partner-context";
+import type { PreferenceConsent } from "@/domain/assistant";
 import { StudyImageInput } from "./study-image-input";
 import { ContentFeedback } from "@/components/content-feedback";
 import { AgentResultCardView } from "./agent-result-card-view";
@@ -27,7 +29,7 @@ interface State {
     unknownTokenCalls: number;
   };
   conversations: Array<{ id: string; title: string }>;
-  goals: Array<{ id: string; category: string; edition: string }>;
+  goals: Array<{ id: string; category: string; edition: string; updatedAt: string }>;
   messages: Array<{
     role: string;
     payload: {
@@ -55,6 +57,14 @@ function AssistantPanel(): ReactElement {
     [learning, setLearning] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const consent = useRef<PreferenceConsent | null>(null);
+  const [receipt, setReceipt] = useState<AssistantAnswer["preferenceReceipt"]>();
+  const selectedGoal = state?.goals.find((item) => item.id === goal);
+  const target = selectedGoal
+    ? (CATEGORY_LABELS[selectedGoal.category as ExamCategoryId] ?? selectedGoal.category) +
+      " · " +
+      selectedGoal.edition
+    : "";
   const [celebrating, setCelebrating] = useState(false);
   const photoDraft = useRef(false);
   const celebrationTimer = useRef<number | undefined>(undefined);
@@ -71,10 +81,23 @@ function AssistantPanel(): ReactElement {
   const [historyLoading, setHistoryLoading] = useState(false);
   const scrollArea = useRef<HTMLDivElement>(null);
   const following = useRef(true);
+  const revealReply = useRef(false);
+  const replyEnd = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const area = scrollArea.current;
-    if (area && busy && following.current) area.scrollTop = area.scrollHeight;
-  }, [busy, partial, activeStep, finishedSteps]);
+    if (!area || !revealReply.current || !following.current) return;
+    const top = area.getBoundingClientRect().top;
+    if (busy) {
+      const end = replyEnd.current?.getBoundingClientRect().top;
+      if (end !== undefined) area.scrollTop += end - top - area.clientHeight + 8;
+    } else {
+      revealReply.current = false;
+      const last = area.querySelector<HTMLElement>(
+        '.assistant-message[data-role="assistant"]:last-child',
+      );
+      if (!error && last) area.scrollTop += last.getBoundingClientRect().top - top - 8;
+    }
+  }, [busy, partial, activeStep, finishedSteps, error]);
   useEffect(() => {
     window.dispatchEvent(new CustomEvent("study-assistant:panel", { detail: { open } }));
   }, [open]);
@@ -115,6 +138,7 @@ function AssistantPanel(): ReactElement {
             ? "complete"
             : "idle";
   const load = useCallback(async (id = ""): Promise<void> => {
+    setReceipt(undefined);
     historyAbort.current?.abort();
     const controller = new AbortController();
     historyAbort.current = controller;
@@ -149,7 +173,11 @@ function AssistantPanel(): ReactElement {
     window.addEventListener("exam-assistant:open", openAssistant);
     return () => window.removeEventListener("exam-assistant:open", openAssistant);
   }, [conversation, load]);
+  const restoreTriggerFocus = useRef(false);
   const close = useCallback((): void => {
+    revealReply.current = false;
+    restoreTriggerFocus.current = true;
+    setReceipt(undefined);
     sendSequence.current++;
     abort.current?.abort();
     historyAbort.current?.abort();
@@ -161,14 +189,19 @@ function AssistantPanel(): ReactElement {
     setPartial("");
     setActiveStep(null);
     setFinishedSteps([]);
-    if (trigger.current && getComputedStyle(trigger.current).display !== "none") {
-      trigger.current.focus();
-    } else {
-      window.dispatchEvent(new Event("exam-assistant:focus-return"));
-    }
   }, []);
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      if (!restoreTriggerFocus.current) return;
+      restoreTriggerFocus.current = false;
+      if (trigger.current && getComputedStyle(trigger.current).display !== "none") {
+        trigger.current.focus();
+      } else {
+        window.dispatchEvent(new Event("exam-assistant:focus-return"));
+      }
+      return;
+    }
+    restoreTriggerFocus.current = false;
     input.current?.focus();
     const escape = (event: KeyboardEvent): void => {
       if (event.key === "Escape") close();
@@ -204,13 +237,20 @@ function AssistantPanel(): ReactElement {
       const activeQuestion = questionOverride ?? question;
       if (pending.current || historyLoading || !activeQuestion.trim()) return;
       pending.current = true;
+      setReceipt(undefined);
       const sequence = ++sendSequence.current;
       setPartial("");
       setActiveStep(null);
       setFinishedSteps([]);
       const isPhoto = photoDraft.current;
+      const previewConsent =
+        !options && learning && context && consent.current?.goalId === goal
+          ? consent.current
+          : undefined;
       const submitted = {
         question: activeQuestion,
+        // 仅手动发送当前问题可携带授权，快捷入口与自动提问不继承。
+        preferenceConsent: state?.mode === "live" ? previewConsent : undefined,
         goalId: (options?.goalId ?? goal) || undefined,
         useContext: options?.goalId ? true : context,
         planning:
@@ -227,6 +267,8 @@ function AssistantPanel(): ReactElement {
       const fingerprint = JSON.stringify(submitted);
       if (attempt.current?.fingerprint !== fingerprint)
         attempt.current = { fingerprint, requestId: createClientId() };
+      following.current = true;
+      revealReply.current = true;
       setBusy(true);
       setError("");
       abort.current = new AbortController();
@@ -280,6 +322,8 @@ function AssistantPanel(): ReactElement {
         setFinishedSteps([]);
         setActiveStep(null);
         attempt.current = null;
+        if (sequence === sendSequence.current && previewConsent)
+          setReceipt(answer.preferenceReceipt ?? "not-provided");
         if (sequence === sendSequence.current && editRevision.current === revision) setQuestion("");
       } catch (cause) {
         if (sequence !== sendSequence.current) return;
@@ -305,7 +349,7 @@ function AssistantPanel(): ReactElement {
           .catch(() => undefined);
       }
     },
-    [context, conversation, goal, historyLoading, learning, load, question],
+    [context, conversation, goal, historyLoading, learning, load, question, state?.mode],
   );
   useEffect(() => {
     const startWithGoal = (event: Event): void => {
@@ -382,7 +426,9 @@ function AssistantPanel(): ReactElement {
                 ref={scrollArea}
                 onScroll={(event) => {
                   const area = event.currentTarget;
-                  following.current = area.scrollHeight - area.scrollTop - area.clientHeight < 48;
+                  const end = replyEnd.current?.getBoundingClientRect().top;
+                  following.current =
+                    end === undefined || end - area.getBoundingClientRect().bottom < 48;
                 }}
                 className="assistant-scroll min-h-0 flex-1 space-y-4 overflow-y-auto pr-1"
               >
@@ -623,6 +669,17 @@ function AssistantPanel(): ReactElement {
                     )}
                   </section>
                 )}
+                <div ref={replyEnd} aria-hidden="true" />
+                {receipt && selectedGoal && !busy && (
+                  <PartnerContext
+                    key={"receipt-" + goal}
+                    goalId={goal}
+                    target={target}
+                    goalUpdatedAt={selectedGoal.updatedAt}
+                    mock={state?.mode === "mock"}
+                    receipt={receipt}
+                  />
+                )}
                 {error && !busy && question.trim() && (
                   <button className="button-secondary min-h-11" onClick={() => void send()}>
                     重试回答
@@ -667,7 +724,10 @@ function AssistantPanel(): ReactElement {
                       <select
                         value={goal}
                         disabled={busy}
-                        onChange={(event) => setGoal(event.target.value)}
+                        onChange={(event) => {
+                          setReceipt(undefined);
+                          setGoal(event.target.value);
+                        }}
                         className="mt-2 w-full rounded-lg border p-2"
                       >
                         <option value="">不选择</option>
@@ -690,6 +750,24 @@ function AssistantPanel(): ReactElement {
                     </label>
                   </div>
                 </details>
+                {learning &&
+                  !busy &&
+                  !historyLoading &&
+                  state?.policy.enabled &&
+                  (context && selectedGoal ? (
+                    <PartnerContext
+                      key={goal + conversation + selectedGoal.updatedAt + state.mode}
+                      ref={consent}
+                      goalId={goal}
+                      target={target}
+                      goalUpdatedAt={selectedGoal.updatedAt}
+                      mock={state.mode === "mock"}
+                    />
+                  ) : (
+                    <p className="text-[15px] leading-6 text-muted-foreground">
+                      如需本次参考学习偏好，请在回答设置中选择考试目标并勾选目标信息。
+                    </p>
+                  ))}
               </div>
               <form
                 className="shrink-0 space-y-3"

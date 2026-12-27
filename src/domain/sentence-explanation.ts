@@ -83,7 +83,7 @@ export function mockSentenceExplanation(sentence: string): SentenceExplanation {
       label,
       start,
       end,
-      ...(id === "relative" ? { modifies: 14 } : {}),
+      ...(id === "relative" ? { modifies: 13 } : {}),
     }));
     return {
       tokens,

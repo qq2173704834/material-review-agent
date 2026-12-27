@@ -10,6 +10,11 @@ import type { ReviewRule, ReviewRuleSet } from "@/domain/review-rule";
 import { hasCurrentRuleSources } from "@/domain/review-rule";
 import { describeBound } from "@/lib/numeric-constraints";
 import { createClientId } from "@/lib/client-id";
+import { RequirementBasisEmpty } from "@/components/requirement-basis-empty";
+import {
+  isUsableRequirementSource,
+  usableRequirementSources,
+} from "@/lib/review-requirement-source";
 import type { RequirementSourceVersion } from "@/domain/review";
 import type { FormEvent, ReactElement } from "react";
 
@@ -74,6 +79,11 @@ export function RuleReview({
   );
   const displayedRuleSet = currentRuleSet ?? latestRuleSet;
   const hasCurrentRuleSet = Boolean(currentRuleSet);
+  const usableSources = usableRequirementSources(sources);
+  const hasUsableBasis = usableSources.length > 0;
+  const firstUnusableStatus = sources.find(
+    (source) => !isUsableRequirementSource(source),
+  )?.parseStatus;
   const materialRequirementGroups = new Map<
     string,
     { rules: ReviewRule[]; materialIds: Set<string> }
@@ -256,7 +266,7 @@ export function RuleReview({
     const description = String(form.get("description") ?? "").trim();
     const target = String(form.get("target") ?? "").trim();
     const sourceId = String(form.get("sourceId") ?? "");
-    const source = sources.find((candidate) => candidate.id === sourceId);
+    const source = usableSources.find((candidate) => candidate.id === sourceId);
     const quotedText = String(form.get("quotedText") ?? "").trim();
     const startOffset = source?.originalText.indexOf(quotedText) ?? -1;
     const segment = source?.segments.find(
@@ -328,7 +338,7 @@ export function RuleReview({
       aria-labelledby="rules-heading"
       className="mt-12 max-w-4xl border-t border-border pt-7"
     >
-      {!hasCurrentRuleSet && displayedRuleSet && (
+      {hasUsableBasis && !hasCurrentRuleSet && displayedRuleSet && (
         <p role="alert" className="mb-4 text-sm text-amber-900">
           来源已更新：当前来源 v{currentNoticeVersion}，旧要求基于 v{displayedRuleSet.sourceVersion}
           ，包含{" "}
@@ -350,12 +360,12 @@ export function RuleReview({
         <button
           type="button"
           onClick={extractRules}
-          disabled={isExtracting}
+          disabled={isExtracting || !hasUsableBasis}
           className="inline-flex h-9 items-center justify-center rounded-lg border border-border bg-card px-3 text-xs font-medium hover:bg-muted disabled:opacity-50"
         >
           {isExtracting ? "正在整理…" : hasCurrentRuleSet ? "重新整理审查要求" : "整理审查要求"}
         </button>
-        {hasCurrentRuleSet ? (
+        {hasCurrentRuleSet && hasUsableBasis ? (
           <button
             type="button"
             onClick={() => setIsAddingRule((visible) => !visible)}
@@ -365,7 +375,7 @@ export function RuleReview({
           </button>
         ) : null}
       </div>
-      {isAddingRule && currentRuleSet ? (
+      {isAddingRule && currentRuleSet && hasUsableBasis ? (
         <form
           onSubmit={addManualRule}
           onChangeCapture={() => setIsDirty(true)}
@@ -420,11 +430,11 @@ export function RuleReview({
             要求来源
             <select
               name="sourceId"
-              defaultValue={sources[0]?.id ?? ""}
+              defaultValue={usableSources[0]?.id ?? ""}
               required
               className="mt-1 h-9 w-full rounded-md border border-border bg-background px-2 text-sm"
             >
-              {sources.map((source) => (
+              {usableSources.map((source) => (
                 <option key={source.id} value={source.id}>
                   {source.displayName}
                 </option>
@@ -454,10 +464,13 @@ export function RuleReview({
           {error}
         </p>
       ) : null}
-      {!displayedRuleSet ? (
+      {!hasUsableBasis ? (
+        <RequirementBasisEmpty parseStatus={firstUnusableStatus} showScopeNote />
+      ) : null}
+      {hasUsableBasis && !displayedRuleSet ? (
         <p className="mt-5 text-sm text-muted-foreground">尚未生成规则草稿。</p>
       ) : null}
-      {displayedRuleSet ? (
+      {hasUsableBasis && displayedRuleSet ? (
         <div className="mt-6 space-y-5">
           {!hasCurrentRuleSet ? (
             <p className="border-l-2 border-amber-500 pl-3 text-sm leading-6 text-amber-900">
@@ -857,7 +870,7 @@ export function RuleReview({
           ) : null}
         </div>
       ) : null}
-      {ruleSets.length > 1 ? (
+      {hasUsableBasis && ruleSets.length > 1 ? (
         <details className="mt-6">
           <summary className="cursor-pointer text-xs text-muted-foreground">
             查看 {ruleSets.length - 1} 个历史提取版本

@@ -11,7 +11,8 @@ import {
   assistantMessages,
   assistantUsage,
 } from "@/lib/server/exam-assistant";
-import { studentGoals, portalPreferences } from "@/lib/server/student-goals";
+import { getTeachingContext } from "@/lib/server/partner-memory";
+import { studentGoal, studentGoals, portalPreferences } from "@/lib/server/student-goals";
 import { platformDb } from "@/lib/server/platform-db";
 import { getAiMode, modelErrorResponse, ModelServiceError } from "@/lib/server/model-client";
 import { assistantPolicy } from "@/lib/assistant-policy";
@@ -20,7 +21,25 @@ export async function GET(request: Request): Promise<Response> {
   const account = sessionAccount(request);
   if (!account) return NextResponse.json({ error: "请登录。" }, { status: 401 });
   try {
-    const id = new URL(request.url).searchParams.get("conversation");
+    const query = new URL(request.url).searchParams;
+    if (query.has("preferenceGoalId")) {
+      const goalId = z.uuid().parse(query.get("preferenceGoalId"));
+      const goal = studentGoal(account.id, goalId);
+      if (!goal || query.size !== 1)
+        return NextResponse.json({ error: "考试目标不可用。" }, { status: 404 });
+      const settings = portalPreferences(account.id);
+      const available = settings.personalized && settings.externalEnabled;
+      return NextResponse.json(
+        {
+          goalId,
+          goalUpdatedAt: goal.updatedAt,
+          available,
+          items: getTeachingContext(account.id, goalId, available),
+        },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+    const id = query.get("conversation");
     return NextResponse.json({
       mode: getAiMode(),
       policy: assistantPolicy(process.env),
@@ -39,8 +58,13 @@ export async function POST(request: Request): Promise<Response> {
   if (!account) return NextResponse.json({ error: "请登录。" }, { status: 401 });
   try {
     const input = assistantInputSchema.parse(await readSmallJson(request, 14000));
+    const sessionStillValid = (): boolean => sessionAccount(request)?.id === account.id;
+    if (input.preferenceConsent && !sessionStillValid())
+      return NextResponse.json({ error: "请重新登录。" }, { status: 401 });
     if (!request.headers.get("accept")?.includes("text/event-stream"))
-      return NextResponse.json(await askExamAssistant(account.id, input, request.signal));
+      return NextResponse.json(
+        await askExamAssistant(account.id, input, request.signal, undefined, sessionStillValid),
+      );
     const cancel = new AbortController();
     const signal = AbortSignal.any([request.signal, cancel.signal]);
     const encoder = new TextEncoder();
@@ -52,8 +76,12 @@ export async function POST(request: Request): Promise<Response> {
         }
         try {
           emit({ type: "waiting" });
-          const answer = await askExamAssistant(account.id, input, signal, (step, running) =>
-            emit({ type: "step", step, running }),
+          const answer = await askExamAssistant(
+            account.id,
+            input,
+            signal,
+            (step, running) => emit({ type: "step", step, running }),
+            sessionStillValid,
           );
           // Only release answer text after source and output validation have succeeded.
           for (const chunk of answer.answer.match(/[\s\S]{1,20}/gu) ?? []) {

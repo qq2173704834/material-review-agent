@@ -1,0 +1,1198 @@
+:global(:not(#\#):not(#\#)) .hub {
+  --partner-purple: #6d4fd8;
+  --partner-purple-dark: #583cc0;
+  --partner-aqua: #d9f5f2;
+  --partner-ink: #1f1b3a;
+  --partner-muted: #656382;
+  --partner-bg: #f7f6fd;
+  --partner-border: #e6e3f4;
+  --partner-focus: #ffac5c;
+  max-width: 1370px;
+  margin: 0 auto;
+  padding: 20px 0 28px;
+  color: var(--partner-ink);
+  font-size: 15px;
+  line-height: 24px;
+  overflow-wrap: anywhere;
+}
+
+:global(:not(#\#):not(#\#)) .hub select,
+:global(:not(#\#):not(#\#)) .hub input,
+:global(:not(#\#):not(#\#)) .hub a {
+  font: inherit;
+  color: inherit;
+}
+
+:global(:not(#\#):not(#\#)) .hub button:focus-visible,
+:global(:not(#\#):not(#\#)) .hub a:focus-visible,
+:global(:not(#\#):not(#\#)) .hub select:focus-visible,
+:global(:not(#\#):not(#\#)) .hub input:focus-visible,
+:global(:not(#\#):not(#\#)) .hub [role="tabpanel"]:focus-visible {
+  outline: 3px solid var(--partner-focus);
+  outline-offset: 2px;
+}
+
+:global(:not(#\#):not(#\#)) .pageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 2px;
+}
+
+:global(:not(#\#):not(#\#)) .pageTitle {
+  margin: 0;
+  font-size: 29px;
+  line-height: 40px;
+  letter-spacing: -0.8px;
+  font-weight: 760;
+}
+
+/* 原型标题行只呈现标题与目标，说明文字保留给读屏，避免重复占用首屏高度。 */
+:global(:not(#\#):not(#\#)) .pageSubtitle {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:global(:not(#\#):not(#\#)) .settingsButton,
+:global(:not(#\#):not(#\#)) .secondaryButton,
+:global(:not(#\#):not(#\#)) .softButton,
+:global(:not(#\#):not(#\#)) .primaryButton,
+:global(:not(#\#):not(#\#)) .textLink,
+:global(:not(#\#):not(#\#)) .tabButton,
+:global(:not(#\#):not(#\#)) .metricButton,
+:global(:not(#\#):not(#\#)) .iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  border-radius: 12px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color 160ms ease,
+    color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+:global(:not(#\#):not(#\#)) .settingsButton {
+  background: #eeeafe;
+  color: #6141cf;
+}
+
+:global(:not(#\#):not(#\#)) .settingsButton:hover,
+:global(:not(#\#):not(#\#)) .softButton:hover,
+:global(:not(#\#):not(#\#)) .secondaryButton:hover {
+  background: #e4dcff;
+  color: #593ac7;
+}
+
+:global(:not(#\#):not(#\#)) .primaryButton {
+  min-height: 48px;
+  padding: 0 20px;
+  background: var(--partner-purple);
+  color: #fff;
+  font-weight: 650;
+  box-shadow:
+    0 4px 12px #5635c127,
+    inset 0 -2px 0 #3526711f;
+}
+
+:global(:not(#\#):not(#\#)) .primaryButton:hover {
+  background: var(--partner-purple-dark);
+  color: #fff;
+}
+
+:global(:not(#\#):not(#\#)) .secondaryButton,
+:global(:not(#\#):not(#\#)) .softButton {
+  min-height: 48px;
+  padding: 0 15px;
+  background: #f1edff;
+  color: #5836c0;
+}
+
+:global(:not(#\#):not(#\#)) .tabList {
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  margin: 14px 0 20px;
+  border-bottom: 1px solid #dfdbef;
+  overflow-x: auto;
+}
+
+:global(:not(#\#):not(#\#)) .tabButton {
+  min-height: 50px;
+  border-radius: 10px 10px 0 0;
+  border-bottom: 3px solid transparent;
+  background: transparent;
+  color: #666080;
+  font-size: 15px;
+  white-space: nowrap;
+  min-width: 0;
+  padding: 0 17px;
+}
+
+:global(:not(#\#):not(#\#)) .tabButton:hover {
+  background: #f3f0ff;
+  color: #593ac7;
+}
+
+:global(:not(#\#):not(#\#)) .tabSelected {
+  color: var(--partner-purple);
+  border-bottom-color: var(--partner-purple);
+  font-weight: 700;
+}
+
+:global(:not(#\#):not(#\#)) .tabPanel {
+  animation: partnerFadeIn 160ms ease-out;
+  border-radius: 20px;
+}
+
+@keyframes partnerFadeIn {
+  from {
+    opacity: 0.65;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+:global(:not(#\#):not(#\#)) .notice {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--partner-aqua);
+  color: #0b6b5b;
+  font-size: 13px;
+  line-height: 20px;
+  animation: partnerFadeIn 160ms ease-out;
+}
+
+:global(:not(#\#):not(#\#)) .hero {
+  display: grid;
+  grid-template-columns: minmax(0, 63fr) minmax(0, 37fr);
+  background: #fff;
+  border: 1px solid var(--partner-border);
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 5px 21px #37228106;
+}
+
+/* 港湾（718/419 海面 + 桌面 64 / 手机 52 操作带）按正常文档流撑高，
+   不再写死固定高度，避免操作带被 .hero 的圆角裁切。 */
+:global(:not(#\#):not(#\#)) .sceneSlot {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  background: transparent;
+}
+
+:global(:not(#\#):not(#\#)) .sceneSlot > * {
+  width: 100%;
+}
+
+:global(:not(#\#):not(#\#)) .suggestion {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 32px clamp(24px, 2.65vw, 42px);
+}
+
+:global(:not(#\#):not(#\#)) .pretag {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  color: #06756e;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 24px;
+}
+
+:global(:not(#\#):not(#\#)) .pretag svg {
+  color: #06756e;
+}
+
+:global(:not(#\#):not(#\#)) .greeting {
+  margin: 14px 0 10px;
+  font-size: 30px;
+  line-height: 1.4;
+  letter-spacing: -0.5px;
+  font-weight: 760;
+  text-wrap: balance;
+}
+
+:global(:not(#\#):not(#\#)) .introText {
+  margin: 0;
+  color: #544d6d;
+  font-size: 15px;
+  line-height: 26px;
+}
+
+:global(:not(#\#):not(#\#)) .topic {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin: 24px 0 26px;
+  padding: 16px 18px;
+  border-radius: 16px;
+  background: linear-gradient(105deg, #f1edff, #f7f6fe);
+}
+
+:global(:not(#\#):not(#\#)) .topicBody {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+:global(:not(#\#):not(#\#)) .topicBody strong {
+  display: block;
+  color: var(--partner-ink);
+  font-size: 17px;
+  line-height: 25px;
+}
+
+:global(:not(#\#):not(#\#)) .topicBody small {
+  color: var(--partner-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+:global(:not(#\#):not(#\#)) .cardIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 14px;
+  background: #fff;
+  color: #6147c9;
+  box-shadow: 0 2px 10px #38166c09;
+}
+
+:global(:not(#\#):not(#\#)) .introActions,
+:global(:not(#\#):not(#\#)) .dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+:global(:not(#\#):not(#\#)) .introActions .primaryButton {
+  flex: 1;
+}
+
+:global(:not(#\#):not(#\#)) .srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+:global(:not(#\#):not(#\#)) .recordHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 21px 0 10px;
+}
+
+:global(:not(#\#):not(#\#)) .recordHead h3 {
+  margin: 0;
+  font-size: 19px;
+  line-height: 24px;
+}
+
+:global(:not(#\#):not(#\#)) .textLink {
+  padding: 0 10px;
+  background: transparent;
+  color: #5836c0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .textLink:hover {
+  color: #4c2fb0;
+  text-decoration: underline;
+}
+
+:global(:not(#\#):not(#\#)) .record {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-height: 92px;
+  padding: 22px 24px;
+  border: 1px solid var(--partner-border);
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 5px 21px #37228106;
+}
+
+:global(:not(#\#):not(#\#)) .recordIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 14px;
+  background: var(--partner-aqua);
+  color: #06756e;
+}
+
+:global(:not(#\#):not(#\#)) .recordBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+:global(:not(#\#):not(#\#)) .recordBody strong {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+:global(:not(#\#):not(#\#)) .recordBody p {
+  margin: 0;
+  color: var(--partner-muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+:global(:not(#\#):not(#\#)) .recordBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 30px;
+  background: #e0f8ef;
+  color: #066a5b;
+  font-size: 13px;
+  line-height: 20px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+:global(:not(#\#):not(#\#)) .portraitGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: stretch;
+}
+
+:global(:not(#\#):not(#\#)) .portraitSide > :last-child { flex: 1; }
+.portraitSide {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+:global(:not(#\#):not(#\#)) .card {
+  padding: 24px;
+  border: 1px solid var(--partner-border);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 22px #38316706;
+  min-width: 0;
+}
+
+:global(:not(#\#):not(#\#)) .card h2 {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.45;
+}
+
+:global(:not(#\#):not(#\#)) .card h3 {
+  margin: 0;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+:global(:not(#\#):not(#\#)) .cardHeader {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+:global(:not(#\#):not(#\#)) .pillSmall {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  padding: 5px 12px;
+  border-radius: 24px;
+  background: #e1f6ef;
+  color: #086954;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+:global(:not(#\#):not(#\#)) .cardLead {
+  margin: 12px 0 16px;
+  color: var(--partner-muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+:global(:not(#\#):not(#\#)) .metricList,
+:global(:not(#\#):not(#\#)) .dimensionList,
+:global(:not(#\#):not(#\#)) .logList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+:global(:not(#\#):not(#\#)) .metricButton {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 0;
+  border-radius: 12px;
+  background: transparent;
+}
+
+:global(:not(#\#):not(#\#)) .metricButton:hover {
+  background: #faf9ff;
+}
+
+:global(:not(#\#):not(#\#)) .metricLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 9px;
+}
+
+:global(:not(#\#):not(#\#)) .metricTopic {
+  min-width: 0;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .metricValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  font-size: 13px;
+  color: #5c40c5;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .track {
+  display: block;
+  height: 10px;
+  border-radius: 10px;
+  background: #eeedf8;
+  overflow: hidden;
+}
+
+:global(:not(#\#):not(#\#)) .trackFill {
+  display: block;
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #8868ed, #6946d6);
+}
+
+:global(:not(#\#):not(#\#)) .divider {
+  border: 0;
+  border-top: 1px solid #ededf7;
+  margin: 20px 0;
+}
+
+:global(:not(#\#):not(#\#)) .sourceNote {
+  display: block;
+  color: var(--partner-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+:global(:not(#\#):not(#\#)) .subHeading {
+  margin: 22px 0 12px;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+:global(:not(#\#):not(#\#)) .subHeadingTight {
+  margin: 0 0 10px;
+  font-size: 18px;
+  line-height: 1.45;
+}
+
+:global(:not(#\#):not(#\#)) .emptyInline {
+  padding: 16px;
+  border-radius: 12px;
+  background: #f8f7ff;
+  color: var(--partner-muted);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+:global(:not(#\#):not(#\#)) .assessmentSummary {
+  padding: 14px;
+  border: 1px solid #e6e5f3;
+  border-radius: 14px;
+  background: #fcfbff;
+}
+
+:global(:not(#\#):not(#\#)) .assessmentCaption {
+  margin: 0 0 10px;
+  color: #5c40c5;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .dimensionRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 8px 0;
+  font-size: 14px;
+}
+
+:global(:not(#\#):not(#\#)) .dimensionRow .track {
+  grid-column: 1 / -1;
+}
+
+:global(:not(#\#):not(#\#)) .dimensionValue {
+  color: #5c40c5;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .observationText {
+  margin: 12px 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+:global(:not(#\#):not(#\#)) .selfDescription {
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--partner-muted);
+}
+
+:global(:not(#\#):not(#\#)) .selfDescription strong {
+  display: block;
+  color: var(--partner-ink);
+  margin-bottom: 4px;
+}
+
+:global(:not(#\#):not(#\#)) .selfDescription ul,
+:global(:not(#\#):not(#\#)) .selfDescription p {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+
+:global(:not(#\#):not(#\#)) .aquaCard {
+  background: linear-gradient(135deg, #e1f9f3, #e9f1ff);
+  border-color: #cdeee9;
+}
+
+:global(:not(#\#):not(#\#)) .observationTitle {
+  margin: 14px 0 8px !important;
+  font-size: 20px !important;
+}
+
+:global(:not(#\#):not(#\#)) .assessmentWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:global(:not(#\#):not(#\#)) .memoryTab {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+:global(:not(#\#):not(#\#)) .logList {
+  margin-top: 16px;
+}
+
+:global(:not(#\#):not(#\#)) .logItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 18px 0;
+  border-bottom: 1px solid #efedf7;
+}
+
+:global(:not(#\#):not(#\#)) .logIcon {
+  display: inline-grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: #ffedd9;
+  color: #b75a16;
+}
+
+:global(:not(#\#):not(#\#)) .logBody {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+:global(:not(#\#):not(#\#)) .logMeta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--partner-muted);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+:global(:not(#\#):not(#\#)) .sampleBadge {
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: #fff1c7;
+  color: #8b5a00;
+  font-size: 12px;
+}
+
+:global(:not(#\#):not(#\#)) .logBody small {
+  color: var(--partner-muted);
+  font-size: 12px;
+}
+
+:global(:not(#\#):not(#\#)) .dialog {
+  width: min(480px, calc(100vw - 28px));
+  max-height: 90vh;
+  overflow: auto;
+  padding: 24px;
+  border: 1px solid var(--partner-border);
+  border-radius: 20px;
+  color: var(--partner-ink);
+  background: #fff;
+  box-shadow: 0 20px 60px #1f1b3a33;
+}
+
+:global(:not(#\#):not(#\#)) .dialog::backdrop {
+  background: #19163d66;
+}
+
+:global(:not(#\#):not(#\#)) .dialogHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+:global(:not(#\#):not(#\#)) .dialogHead h3 {
+  margin: 0;
+  font-size: 19px;
+}
+
+:global(:not(#\#):not(#\#)) .iconButton {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: #f4f2ff;
+  color: #5c40c5;
+}
+
+:global(:not(#\#):not(#\#)) .field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .field input,
+:global(:not(#\#):not(#\#)) .field select {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  border: 1px solid #c7c3e6;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 15px;
+}
+
+:global(:not(#\#):not(#\#)) .fieldError {
+  margin: 8px 0 0;
+  color: #b42318;
+  font-size: 13px;
+}
+
+:global(:not(#\#):not(#\#)) .dialogNote,
+:global(:not(#\#):not(#\#)) .dialogBody {
+  margin: 14px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #f5f3ff;
+  color: #4d4670;
+  font-size: 14px;
+  line-height: 22px;
+}
+
+:global(:not(#\#):not(#\#)) .dialogBody {
+  background: transparent;
+  padding: 0;
+  font-weight: 600;
+  color: var(--partner-ink);
+}
+
+:global(:not(#\#):not(#\#)) .dialogActions {
+  margin-top: 18px;
+}
+
+:global(:not(#\#):not(#\#)) /* 独立页外壳（A 完成全局导航接入前由本页局部提供） */
+.standaloneHead,
+
+
+:global(:not(#\#):not(#\#)) .partnerFallback {
+  max-width: 1370px;
+  margin: 0 auto;
+  padding: 0;
+}
+
+:global(:not(#\#):not(#\#)) .standaloneHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 18px 0 0;
+  font-size: 13px;
+  color: var(--partner-muted);
+}
+
+:global(:not(#\#):not(#\#)) .standaloneCrumb,
+:global(:not(#\#):not(#\#)) .standaloneGoal {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+}
+
+:global(:not(#\#):not(#\#)) .standaloneCrumb strong {
+  color: var(--partner-ink);
+}
+
+:global(:not(#\#):not(#\#)) .standaloneGoal {
+  padding: 5px 14px;
+  border-radius: 22px;
+  background: var(--partner-aqua);
+  color: #086954;
+  font-weight: 600;
+}
+
+:global(:not(#\#):not(#\#)) .standaloneEdition {
+  color: #2b7e72;
+  font-size: 12px;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallback {
+  margin-top: 24px;
+  margin-bottom: 40px;
+  padding: 44px 36px;
+  border: 1px solid var(--partner-border);
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 8px 22px #38316706;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallback h1 {
+  margin: 14px 0 8px;
+  font-size: 26px;
+  line-height: 1.4;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallback p {
+  margin: 0;
+  max-width: 640px;
+  color: var(--partner-muted);
+  font-size: 15px;
+  line-height: 24px;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackIcon,
+:global(:not(#\#):not(#\#)) .partnerFallbackWhale {
+  display: inline-grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  background: #eeeaff;
+  color: var(--partner-purple);
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackWhale {
+  width: 104px;
+  height: 104px;
+  background: #e1f9f3;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackPrimary,
+:global(:not(#\#):not(#\#)) .partnerFallbackSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackPrimary {
+  background: var(--partner-purple);
+  color: #fff;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackPrimary:hover {
+  background: var(--partner-purple-dark);
+  color: #fff;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackSecondary {
+  background: #f1eeff;
+  color: #6141cf;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackSecondary:hover {
+  background: #e4dcff;
+}
+
+:global(:not(#\#):not(#\#)) .partnerFallbackNote {
+  margin-top: 16px !important;
+  font-size: 13px !important;
+  line-height: 20px !important;
+}
+
+/* 768 保持双栏；仅 650 以下转为纵向流。 */
+@media (max-width: 1050px) {
+  :global(:not(#\#):not(#\#)) .hub,
+  :global(:not(#\#):not(#\#)) .standaloneHead {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .partnerFallback {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  :global(:not(#\#):not(#\#)) .hero {
+    grid-template-columns: minmax(0, 1fr) 308px;
+  }
+
+  :global(:not(#\#):not(#\#)) .portraitGrid {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+
+  :global(:not(#\#):not(#\#)) .suggestion {
+    padding: 17px 18px;
+  }
+
+  :global(:not(#\#):not(#\#)) .greeting {
+    font-size: 21px;
+    line-height: 29.4px;
+    margin: 7px 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .introText {
+    line-height: 24px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topic {
+    gap: 8px;
+    margin: 11px 0 13px;
+    padding: 10px;
+  }
+}
+
+@media (min-width: 601px) and (max-width: 1000px) {
+  :global(:not(#\#):not(#\#)) .tabList {
+    margin: 7px 0 14px;
+  }
+
+  :global(:not(#\#):not(#\#)) .tabButton {
+    min-height: 45px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+
+  :global(:not(#\#):not(#\#)) .pretag {
+    font-size: 13px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topic .cardIcon {
+    width: 32px;
+    height: 36px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topicBody strong {
+    font-size: 16px;
+    line-height: 25px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topicBody small {
+    font-size: 12px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions {
+    gap: 7px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions .primaryButton {
+    gap: 6px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions button {
+    min-height: 45px;
+    padding-inline: 9px;
+    font-size: 14px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions .primaryButton {
+    padding: 0 9px;
+  }
+
+  :global(:not(#\#):not(#\#)) .recordHead {
+    margin: 21px 0 10px;
+  }
+
+  :global(:not(#\#):not(#\#)) .record {
+    padding: 15px;
+  }
+}
+
+@media (max-width: 650px) {
+  :global(:not(#\#):not(#\#)) .hub {
+    padding: 0 0 calc(96px + env(safe-area-inset-bottom));
+  }
+
+  :global(:not(#\#):not(#\#)) .standaloneHead {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .partnerFallback {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  :global(:not(#\#):not(#\#)) .pageHeader {
+    align-items: center;
+    margin-bottom: 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .pageTitle {
+    font-size: 23px;
+    line-height: 34px;
+    letter-spacing: -0.5px;
+  }
+
+  :global(:not(#\#):not(#\#)) .settingsButton {
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  :global(:not(#\#):not(#\#)) .tabList {
+    gap: 0;
+    justify-content: space-between;
+    margin: 2px 0 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .tabButton {
+    flex: 1;
+    min-height: 45px;
+    border-radius: 10px 10px 0 0;
+    padding: 0 1px;
+    font-size: 14px;
+    gap: 4px;
+  }
+
+  :global(:not(#\#):not(#\#)) .hero,
+  :global(:not(#\#):not(#\#)) .portraitGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :global(:not(#\#):not(#\#)) .hero {
+    border-radius: 18px;
+  }
+
+  :global(:not(#\#):not(#\#)) .suggestion {
+    padding: 4px 14px 4px;
+  }
+
+  :global(:not(#\#):not(#\#)) .pretag {
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  :global(:not(#\#):not(#\#)) .greeting {
+    font-size: 22px;
+    line-height: 28px;
+    margin: 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .introText {
+    font-size: 15px;
+    line-height: 20px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topic {
+    gap: 11px;
+    margin: 2px 0 2px;
+    padding: 6px 12px;
+    border-radius: 14px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topic .cardIcon {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topicBody {
+    gap: 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .topicBody strong {
+    font-size: 16px;
+    line-height: 21px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topicBody small {
+    font-size: 13px;
+    line-height: 17px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions {
+    gap: 9px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions .primaryButton {
+    flex: 1;
+    min-height: 48px;
+    padding: 0 13px;
+    font-size: 15px;
+    gap: 8px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introActions .secondaryButton {
+    min-height: 48px;
+    padding: 0 13px;
+    font-size: 14px;
+  }
+
+  :global(:not(#\#):not(#\#)) .recordHead {
+    margin: 16px 0 5px;
+  }
+
+  :global(:not(#\#):not(#\#)) .recordHead h3 {
+    font-size: 17px;
+    line-height: 24px;
+  }
+
+  :global(:not(#\#):not(#\#)) .record {
+    min-height: 85px;
+    padding: 13px 15px;
+    gap: 10px;
+  }
+
+  :global(:not(#\#):not(#\#)) .recordBody strong {
+    font-size: 15px;
+    line-height: 22px;
+  }
+
+  :global(:not(#\#):not(#\#)) .recordBody p {
+    font-size: 13px;
+    line-height: 20px;
+  }
+
+  :global(:not(#\#):not(#\#)) .recordIcon,
+  :global(:not(#\#):not(#\#)) .recordBadge {
+    display: none;
+  }
+
+  :global(:not(#\#):not(#\#)) .card,
+  :global(:not(#\#):not(#\#)) .dialog {
+    padding: 18px;
+  }
+
+  :global(:not(#\#):not(#\#)) .partnerFallback {
+    padding: 28px 18px;
+  }
+}
+
+@media (max-width: 375px) {
+  :global(:not(#\#):not(#\#)) .hub,
+  :global(:not(#\#):not(#\#)) .standaloneHead {
+    padding-left: 0;
+    padding-right: 0;
+  }
+
+  :global(:not(#\#):not(#\#)) .tabList {
+    margin-bottom: 2px;
+  }
+
+  :global(:not(#\#):not(#\#)) .suggestion {
+    padding: 6px 14px 6px;
+  }
+
+  :global(:not(#\#):not(#\#)) .introText {
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  :global(:not(#\#):not(#\#)) .topic {
+    margin: 2px 0 4px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:not(#\#):not(#\#)) .hub *,
+  :global(:not(#\#):not(#\#)) .partnerFallback * {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  :global(:not(#\#):not(#\#)) .tabPanel,
+  :global(:not(#\#):not(#\#)) .notice {
+    opacity: 1;
+    transform: none;
+  }
+}

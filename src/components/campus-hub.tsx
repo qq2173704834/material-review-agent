@@ -49,7 +49,7 @@ import {
   CAMPUS_SCHOOLS,
   CAMPUS_PROVINCES,
   CAMPUS_DIRECTORY_INFO,
-  CAMPUS_SOURCES,
+  ALL_CAMPUS_SOURCES,
   searchCampusSchools,
   hasCampusNoticeSource,
 } from "@/domain/campus-schools";
@@ -226,6 +226,26 @@ export function CampusHub({
   const schoolOptions = [...schoolResults.schools];
   if (selectedSchool && !schoolOptions.some((item) => item.id === selectedSchool.id))
     schoolOptions.unshift(selectedSchool);
+  const [refreshError, setRefreshError] = useState<string | null>(null),
+    [updatedAt, setUpdatedAt] = useState(""),
+    [refreshing, setRefreshing] = useState(false);
+  async function refreshNotices(): Promise<void> {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const response = await fetch("/api/campus?refreshSources=1", { cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || "暂时无法更新");
+      if (result.state) setState(result.state);
+      if (Array.isArray(result.notices)) setNotices(result.notices);
+      setUpdatedAt(typeof result.updatedAt === "string" ? result.updatedAt : "");
+      setRefreshError(typeof result.refreshError === "string" ? result.refreshError : null);
+    } catch {
+      setRefreshError("暂时无法更新，已保留上次缓存。");
+    } finally {
+      setRefreshing(false);
+    }
+  }
   const [category, setCategory] = useState(""),
     [unread, setUnread] = useState(false),
     [favoritesOnly, setFavoritesOnly] = useState(false),
@@ -426,7 +446,7 @@ export function CampusHub({
       (event) => !state.reminderReads.includes(campusReminderKey(event)),
     );
   const school = CAMPUS_SCHOOLS.find((item) => item.id === state.preferences.schoolId);
-  const schoolSources = CAMPUS_SOURCES.filter((source) => source.schoolId === school?.id);
+  const schoolSources = ALL_CAMPUS_SOURCES.filter((source) => source.schoolId === school?.id);
   const visibleNotices = notices.filter(
     (notice) =>
       (!category || notice.category === category) &&
@@ -684,6 +704,18 @@ export function CampusHub({
               <p className={noticeStyles.noticeCount}>
                 学校通知
                 <span className={noticeStyles.countBadge}>{notices.length} 条</span>
+                {updatedAt && (
+                  <span className={noticeStyles.updatedAt}>更新于 {updatedAt.slice(0, 10)}</span>
+                )}
+                <button
+                  type="button"
+                  className={noticeStyles.refreshButton}
+                  disabled={refreshing}
+                  onClick={() => void refreshNotices()}
+                  aria-label={`更新${school.name}通知`}
+                >
+                  {refreshing ? "更新中…" : "更新通知"}
+                </button>
               </p>
               <div className={noticeStyles.sourceLinks}>
                 {schoolSources.map((source) => (
@@ -846,32 +878,54 @@ export function CampusHub({
               onChange={(event) => setPreferences({ ...preferences, grade: event.target.value })}
             />
           </label>
-          <fieldset className="flex flex-wrap gap-3 sm:col-span-2">
-            <legend className="mb-2 text-sm">关注内容（优先展示）</legend>
-            {["教务考试", "奖助评优", "竞赛", "校园活动", "就业实习"].map((interest) => (
-              <label key={interest} className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  checked={preferences.interests.includes(interest)}
-                  onChange={(event) =>
-                    setPreferences({
-                      ...preferences,
-                      interests: event.target.checked
-                        ? [...preferences.interests, interest]
-                        : preferences.interests.filter((item) => item !== interest),
-                    })
-                  }
-                />
-                {interest}
-              </label>
-            ))}
+          <fieldset className={noticeStyles.interestGroup}>
+            <legend className={noticeStyles.interestLegend}>关注内容（优先展示）</legend>
+            <div className={noticeStyles.interestOptions}>
+              {["教务考试", "奖助评优", "竞赛", "校园活动", "就业实习"].map((interest) => {
+                const selected = preferences.interests.includes(interest);
+                return (
+                  <label
+                    key={interest}
+                    className={noticeStyles.interestOption}
+                    data-selected={selected ? "true" : "false"}
+                  >
+                    <span className={noticeStyles.interestControl}>
+                      <input
+                        type="checkbox"
+                        className={noticeStyles.interestCheckbox}
+                        checked={selected}
+                        onChange={(event) =>
+                          setPreferences({
+                            ...preferences,
+                            interests: event.target.checked
+                              ? [...preferences.interests, interest]
+                              : preferences.interests.filter((item) => item !== interest),
+                          })
+                        }
+                      />
+                      {selected && (
+                        <Check
+                          size={14}
+                          strokeWidth={2.6}
+                          aria-hidden="true"
+                          className={noticeStyles.interestCheck}
+                        />
+                      )}
+                    </span>
+                    <span className={noticeStyles.interestText}>{interest}</span>
+                  </label>
+                );
+              })}
+            </div>
           </fieldset>
           <button disabled={busy} className={buttonClass}>
             保存学校
           </button>
           <p className="text-sm text-muted-foreground sm:col-span-2">
             {selectedSchool && hasCampusNoticeSource(selectedSchool.id)
-              ? `当前提供${CAMPUS_SOURCES.filter((source) => source.schoolId === selectedSchool.id)
+              ? `当前提供${ALL_CAMPUS_SOURCES.filter(
+                  (source) => source.schoolId === selectedSchool.id,
+                )
                   .map((source) => source.department)
                   .join("、")}的公开通知。`
               : ""}
@@ -1152,15 +1206,29 @@ export function CampusHub({
               </button>
             )}
           </div>
+          {refreshError && (
+            <div className={noticeStyles.refreshAlert} role="alert">
+              <span>
+                {refreshError}
+                {updatedAt ? `（缓存更新于 ${updatedAt.slice(0, 10)}）` : ""}
+              </span>
+              <button
+                type="button"
+                className={noticeStyles.refreshButton}
+                disabled={refreshing}
+                onClick={() => void refreshNotices()}
+              >
+                {refreshing ? "重试中…" : "重试"}
+              </button>
+            </div>
+          )}
           {!visibleNotices.length && (
             <WhaleEmptyState
               message={
                 notices.length
-                  ? "没有符合筛选条件的通知。"
+                  ? "所选类别暂无匹配通知。"
                   : school
-                    ? hasCampusNoticeSource(school.id)
-                      ? "查看上方学校通知原文，或导入收到的通知。"
-                      : "查看上方学校官网，或到我的日程导入收到的消息。"
+                    ? "暂未收录该校通知。"
                     : "选择学校后查看本校通知，也可以先添加个人日程。"
               }
             >
@@ -1751,7 +1819,7 @@ function EventEditor({
             }}
           >
             <option value="date">仅日期</option>
-            <option value="time">具体时刻（北京时间）</option>
+            <option value="time">具体时刻</option>
           </select>
         </label>
         <label className="text-sm">

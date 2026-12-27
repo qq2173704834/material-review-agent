@@ -10,14 +10,16 @@ if (
       !["--data-dir", "--batch"].includes(args[args.indexOf(arg) - 1]),
   )
 )
-  throw new Error("仅支持 --apply、--data-dir <目录> 和 --batch initial|expansion。");
+  throw new Error("仅支持 --apply、--data-dir <目录> 和 --batch initial|expansion|winter。");
 const batchName = args.includes("--batch") ? args[args.indexOf("--batch") + 1] : "initial";
-if (!["initial", "expansion"].includes(batchName))
-  throw new Error("批次仅支持 initial 或 expansion。");
+if (!["initial", "expansion", "winter"].includes(batchName))
+  throw new Error("批次仅支持 initial、expansion 或 winter。");
 const batchFile =
-  batchName === "initial"
-    ? "official-notices-2026-11-14.json"
-    : "official-notices-expansion-2026-11-14.json";
+  batchName === "winter"
+    ? "official-notices-winter-2026.json"
+    : batchName === "initial"
+      ? "official-notices-2026-11-14.json"
+      : "official-notices-expansion-2026-11-14.json";
 if (args.includes("--data-dir")) {
   const directory = args[args.indexOf("--data-dir") + 1];
   if (!directory || directory.startsWith("--")) throw new Error("缺少数据目录。");
@@ -83,7 +85,10 @@ if (!args.includes("--apply")) {
   mkdirSync(backupDirectory, { recursive: true });
   const backupPath = resolve(backupDirectory, `before-official-import-${Date.now()}.sqlite`);
   await db.backup(backupPath);
-  const actor = "local-reviewed-import:2026-11-14";
+  const actor =
+    batchName === "winter"
+      ? "local-reviewed-import:2026-12-27"
+      : "local-reviewed-import:2026-11-14";
   const result = db.transaction(() => {
     const registered = sources();
     let added = 0;

@@ -29,6 +29,7 @@ import { TaskAccess } from "@/components/task-access";
 import { MaterialInsights } from "@/components/material-insights";
 import { LinkMaterial } from "@/components/link-material";
 import { getRequirementSourceSegmentId } from "@/domain/review";
+import { isUsableRequirementSource } from "@/lib/review-requirement-source";
 
 import type { Metadata } from "next";
 import type { ReactElement } from "react";
@@ -172,7 +173,7 @@ export default async function TaskPage({ params }: TaskPageProps): Promise<React
                 </ul>
               </section>
             ) : null}
-            <details className="mt-4 rounded-xl border p-3">
+            <details id="supplement-sources" className="mt-4 rounded-xl border p-3">
               <summary className="cursor-pointer text-sm text-primary">补充要求 / 来源附件</summary>
               <SupplementSourceUpload taskId={task.id} />
               {task.description.startsWith("[合成演示:competition]") ? (
@@ -191,7 +192,9 @@ export default async function TaskPage({ params }: TaskPageProps): Promise<React
         }
         materials={
           <>
-            <PhotoSelfCheck notice={task.noticeSource.originalText} />
+            <PhotoSelfCheck
+              notice={isUsableRequirementSource(task.noticeSource) ? task.noticeSource.originalText : ""}
+            />
             <MaterialUpload key={task.id} taskId={task.id} initialMaterials={task.materials} />
             <details className="mt-4 rounded-xl border p-3">
               <summary className="cursor-pointer text-sm text-primary">添加链接 / 代码仓库</summary>

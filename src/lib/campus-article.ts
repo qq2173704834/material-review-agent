@@ -6,7 +6,7 @@ interface Node {
   childNodes?: Node[];
   attrs?: Array<{ name: string; value: string }>;
 }
-export type CampusArticleProfile = "webplus" | "pku" | "vsb" | "ustc" | "sysu";
+export type CampusArticleProfile = "webplus" | "pku" | "vsb" | "ustc" | "sysu" | "fudan";
 
 function findNode(node: Node, matches: (node: Node) => boolean): Node | undefined {
   if (matches(node)) return node;
@@ -44,6 +44,7 @@ function articleNode(root: Node, profile: CampusArticleProfile): Node | undefine
     vsb: "v_news_content",
     ustc: "post",
     sysu: "field-body",
+    fudan: "wp_articlecontent",
   }[profile];
   // Drupal reuses field-body in banners; restrict the search to the article node.
   const scope =
@@ -89,6 +90,9 @@ export function campusPublicationDate(
       hasClass(node, profile === "ustc" ? "meta-date" : "article-date"),
     );
     declared = dateNode ? text(dateNode) : "";
+  } else if (profile === "fudan") {
+    const dateNode = findNode(root, (node) => hasClass(node, "arti_update"));
+    declared = dateNode ? text(dateNode) : "";
   } else {
     declared =
       /(?:发布时间|发布日期)[：:]\s*(?:<[^>]*>|\s|&nbsp;)*(20\d{2}-\d{2}-\d{2})/u.exec(html)?.[1] ||
@@ -96,8 +100,8 @@ export function campusPublicationDate(
   }
   const date = validPublicationDate(declared);
   if (date) return date;
-  // Only the existing WebPlus path format encodes the publication date.
-  if (profile === "webplus") {
+  // Only verified WebPlus path formats encode the publication date.
+  if (profile === "webplus" || profile === "fudan") {
     const path = /\/(20\d{2})\/(\d{2})(\d{2})\//u.exec(url);
     if (path) {
       const pathDate = validPublicationDate(`${path[1]}-${path[2]}-${path[3]}`);
@@ -113,7 +117,11 @@ export function campusArticleTitle(
 ): string {
   const root = parse(html) as Node;
   const titleClass =
-    profile === "webplus" ? "arti_title" : profile === "sysu" ? "article-title" : "single-title";
+    profile === "webplus" || profile === "fudan"
+      ? "arti_title"
+      : profile === "sysu"
+        ? "article-title"
+        : "single-title";
   const titleNode =
     profile === "pku"
       ? findNode(articleNode(root, profile) || root, (node) => node.nodeName === "h1")

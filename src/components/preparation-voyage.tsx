@@ -1173,144 +1173,142 @@ export function PreparationVoyage({
               </Link>
             )}
           </div>
-          <div className={styles.routeBody}>
-            <p className="sr-only" role="status">
-              {routeDescription}
-            </p>
-            <ol className={styles.stageList} aria-label="备考阶段">
-              {points.map((point) => (
-                <li key={point.stage.id}>
-                  <button
-                    type="button"
-                    aria-pressed={point.selected}
-                    onFocus={() => setHoveredStageId(point.stage.id)}
-                    onBlur={() => setHoveredStageId("")}
-                    onClick={() => {
-                      setSelectedId(
-                        point.stageIds.includes(point.stage.id)
-                          ? point.stage.id
-                          : (point.stageIds[0] ?? point.stage.id),
-                      );
-                      setShowMergedStages(false);
-                    }}
-                  >
-                    <span
-                      className={
-                        point.complete
-                          ? styles.completeDot
-                          : point.current
-                            ? styles.currentDot
-                            : styles.stageDot
-                      }
-                    />
-                    <span className={styles.stageName}>{point.stage.name}</span>
-                    <span className={styles.stageProgress}>
-                      {point.tasks.filter((task) => task.doneOn).length}/{point.tasks.length}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ol>
-            {active && (
-              <div className={styles.taskPanel}>
-                <div className={styles.taskHeading}>
-                  <div>
-                    <h3>
-                      {activeStageIds.length > 1 && activeChildStage
-                        ? `${active.stage.name} · ${activeChildStage.name}`
-                        : active.stage.name}
-                    </h3>
-                    <span>
-                      {activeTasks.filter((task) => task.doneOn).length}/{activeTasks.length} 项完成
-                    </span>
-                  </div>
-                  {view === "editor" && goalId && (
-                    <Link href={`/me/preparation?goal=${goalId}&view=roadmap`}>
-                      编辑阶段与任务 →
-                    </Link>
-                  )}
-                  {activeStageIds.length > 1 && (
+          {view !== "editor" && (
+            <div className={styles.routeBody}>
+              <p className="sr-only" role="status">
+                {routeDescription}
+              </p>
+              <ol className={styles.stageList} aria-label="备考阶段">
+                {points.map((point) => (
+                  <li key={point.stage.id}>
                     <button
                       type="button"
-                      aria-expanded={showMergedStages}
-                      onClick={() => setShowMergedStages((value) => !value)}
-                    >
-                      {showMergedStages
-                        ? "收起阶段"
-                        : `展开${active.stage.name}（${activeStageIds.length}）`}
-                    </button>
-                  )}
-                  {activeTasks.length > 2 && view === "home" && (
-                    <button type="button" onClick={() => setShowAllTasks((value) => !value)}>
-                      {showAllTasks ? "收起" : "查看全部"}
-                    </button>
-                  )}
-                </div>
-                {showMergedStages && activeStageIds.length > 1 && (
-                  <ol className={styles.mergedStages} aria-label="合并的后续阶段">
-                    {stages
-                      .filter((stage) => activeStageIds.includes(stage.id))
-                      .map((stage) => {
-                        const stageTasks = active.tasks.filter((task) => task.stageId === stage.id);
-                        return (
-                          <li key={stage.id}>
-                            <button
-                              type="button"
-                              aria-pressed={activeChildStage?.id === stage.id}
-                              onClick={() => setSelectedId(stage.id)}
-                            >
-                              <span>{stage.name}</span>
-                              <span>
-                                {stageTasks.filter((task) => task.doneOn).length}/
-                                {stageTasks.length}
-                              </span>
-                            </button>
-                          </li>
+                      aria-pressed={point.selected}
+                      onFocus={() => setHoveredStageId(point.stage.id)}
+                      onBlur={() => setHoveredStageId("")}
+                      onClick={() => {
+                        setSelectedId(
+                          point.stageIds.includes(point.stage.id)
+                            ? point.stage.id
+                            : (point.stageIds[0] ?? point.stage.id),
                         );
-                      })}
-                  </ol>
-                )}
-                {activeTasks.length ? (
-                  <ul className={styles.tasks} aria-label="阶段任务">
-                    {activeTasks
-                      .slice(0, view === "home" && !showAllTasks ? 2 : undefined)
-                      .map((task) => (
-                        <li key={task.id} data-proposal={task.id.startsWith("proposal-")}>
-                          <span className={task.doneOn ? styles.check : styles.taskDot}>
-                            {task.doneOn ? "✓" : ""}
-                          </span>
-                          <span className={styles.taskTitle}>{task.title}</span>
-                          <span className={styles.taskMeta}>
-                            {task.date || "日期待安排"} · {task.minutes} 分钟
-                          </span>
-                        </li>
-                      ))}
-                  </ul>
-                ) : (
-                  <p className={styles.emptyTask}>这个阶段还没有安排任务。</p>
-                )}
-              </div>
-            )}
-            {!!upcoming.length && (
-              <ul className={styles.deadlineList}>
-                {upcoming.map((event) => (
-                  <li key={`${event.date}-${event.label}`}>
-                    <Link href={event.href}>
-                      {event.label} · {event.date.slice(0, 10)}
-                    </Link>
+                        setShowMergedStages(false);
+                      }}
+                    >
+                      <span
+                        className={
+                          point.complete
+                            ? styles.completeDot
+                            : point.current
+                              ? styles.currentDot
+                              : styles.stageDot
+                        }
+                      />
+                      <span className={styles.stageName}>{point.stage.name}</span>
+                      <span className={styles.stageProgress}>
+                        {point.tasks.filter((task) => task.doneOn).length}/{point.tasks.length}
+                      </span>
+                    </button>
                   </li>
                 ))}
-              </ul>
-            )}
-          </div>
+              </ol>
+              {active && (
+                <div className={styles.taskPanel}>
+                  <div className={styles.taskHeading}>
+                    <div>
+                      <h3>
+                        {activeStageIds.length > 1 && activeChildStage
+                          ? `${active.stage.name} · ${activeChildStage.name}`
+                          : active.stage.name}
+                      </h3>
+                      <span>
+                        {activeTasks.filter((task) => task.doneOn).length}/{activeTasks.length}{" "}
+                        项完成
+                      </span>
+                    </div>
+                    {activeStageIds.length > 1 && (
+                      <button
+                        type="button"
+                        aria-expanded={showMergedStages}
+                        onClick={() => setShowMergedStages((value) => !value)}
+                      >
+                        {showMergedStages
+                          ? "收起阶段"
+                          : `展开${active.stage.name}（${activeStageIds.length}）`}
+                      </button>
+                    )}
+                    {activeTasks.length > 2 && view === "home" && (
+                      <button type="button" onClick={() => setShowAllTasks((value) => !value)}>
+                        {showAllTasks ? "收起" : "查看全部"}
+                      </button>
+                    )}
+                  </div>
+                  {showMergedStages && activeStageIds.length > 1 && (
+                    <ol className={styles.mergedStages} aria-label="合并的后续阶段">
+                      {stages
+                        .filter((stage) => activeStageIds.includes(stage.id))
+                        .map((stage) => {
+                          const stageTasks = active.tasks.filter(
+                            (task) => task.stageId === stage.id,
+                          );
+                          return (
+                            <li key={stage.id}>
+                              <button
+                                type="button"
+                                aria-pressed={activeChildStage?.id === stage.id}
+                                onClick={() => setSelectedId(stage.id)}
+                              >
+                                <span>{stage.name}</span>
+                                <span>
+                                  {stageTasks.filter((task) => task.doneOn).length}/
+                                  {stageTasks.length}
+                                </span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                    </ol>
+                  )}
+                  {activeTasks.length ? (
+                    <ul className={styles.tasks} aria-label="阶段任务">
+                      {activeTasks
+                        .slice(0, view === "home" && !showAllTasks ? 2 : undefined)
+                        .map((task) => (
+                          <li key={task.id} data-proposal={task.id.startsWith("proposal-")}>
+                            <span className={task.doneOn ? styles.check : styles.taskDot}>
+                              {task.doneOn ? "✓" : ""}
+                            </span>
+                            <span className={styles.taskTitle}>{task.title}</span>
+                            <span className={styles.taskMeta}>
+                              {task.date || "日期待安排"} · {task.minutes} 分钟
+                            </span>
+                          </li>
+                        ))}
+                    </ul>
+                  ) : (
+                    <p className={styles.emptyTask}>这个阶段还没有安排任务。</p>
+                  )}
+                </div>
+              )}
+              {!!upcoming.length && (
+                <ul className={styles.deadlineList}>
+                  {upcoming.map((event) => (
+                    <li key={`${event.date}-${event.label}`}>
+                      <Link href={event.href}>
+                        {event.label} · {event.date.slice(0, 10)}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
         </>
       ) : (
         <div className={styles.emptyVoyage}>
           <span aria-hidden="true">⚓</span>
           <p>先建立备考阶段，航线就会从这里出发。</p>
-          {goalId && (
-            <Link href={`/me/preparation?goal=${goalId}&view=roadmap`}>制定学习计划 →</Link>
-          )}
+          {goalId && <Link href={`/me/preparation?goal=${goalId}&view=plan`}>制定学习计划 →</Link>}
         </div>
       )}
     </section>

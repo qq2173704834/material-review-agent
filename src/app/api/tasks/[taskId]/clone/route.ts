@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 
 import { reviewTaskIdSchema } from "@/domain/review-task";
 import { getReviewStore } from "@/lib/server/review-store";
+import { isUsableRequirementSource } from "@/lib/review-requirement-source";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,12 +22,24 @@ export async function POST(_request: Request, context: RouteContext): Promise<Ne
     const store = getReviewStore();
     const sourceTask = store.getTask(taskId);
     if (!sourceTask) return NextResponse.json({ error: "没有找到该任务。" }, { status: 404 });
+    // 克隆只复用已确认可用的检查要求；部分/失败解析的识别结果不会被当作要求带入副本。
+    const noticeUsable = isUsableRequirementSource(sourceTask.noticeSource);
     const clone = store.createTask({
       ownerId: requestIdentity(_request),
       name: `${sourceTask.name}（副本）`.slice(0, 120),
       description: sourceTask.description,
       background: sourceTask.background,
-      noticeText: sourceTask.noticeSource.originalText,
+      noticeText: noticeUsable ? sourceTask.noticeSource.originalText : "",
+      sourceParseStatus: noticeUsable ? "text_extracted" : "failed",
+      sourceSegments: noticeUsable
+        ? sourceTask.noticeSource.segments.map((segment) => ({
+            paragraphIndex: segment.paragraphIndex,
+            text: segment.text,
+            startOffset: segment.startOffset,
+            endOffset: segment.endOffset,
+            location: segment.location,
+          }))
+        : [],
     });
     return NextResponse.json(
       { task: clone },

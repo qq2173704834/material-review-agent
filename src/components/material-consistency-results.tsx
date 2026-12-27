@@ -18,7 +18,7 @@ export function MaterialConsistencyResults({
   if (!issues.length) return null;
   return (
     <section className="my-5 space-y-3 rounded-xl border p-4">
-      <h3 className="font-semibold">材料信息核对</h3>
+      <h3 className="font-semibold">{task?.name === "示例报名材料自检" ? "示例材料核对" : "材料信息核对"}</h3>
       <p className="text-sm text-muted-foreground">
         {checks.length - issues.length}项一致{issues.length ? `，${issues.length}项需要处理` : ""} ·
         材料自查建议

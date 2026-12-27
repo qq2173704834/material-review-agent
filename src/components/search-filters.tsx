@@ -104,7 +104,9 @@ export function SearchFilters({
           )}
           <div className={styles.filterConditions}>
             {conditions.map((item) => field(item, "condition"))}
-            {extra.length > 0 && <FilterSheet>{extra.map((item) => field(item))}</FilterSheet>}
+            {extra.length > 0 && (
+              <FilterSheet submitOnApply>{extra.map((item) => field(item))}</FilterSheet>
+            )}
             <button className={styles.filterSubmit}>
               <Search size={16} aria-hidden="true" />
               {submit}

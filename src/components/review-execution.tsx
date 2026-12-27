@@ -760,13 +760,14 @@ export function ReviewExecutionPanel({
                 。下方保留原始结论，请重新检查当前材料。
               </p>
             ) : null}
+            {taskForConfirmation?.name === "示例报名材料自检" && <p role="note" className="rounded-xl bg-amber-50 p-4 font-semibold text-amber-900">这是体验账号的示例报告，问题来自预置文件。<a href="/me?view=overview" className="underline">返回我的备考，新建材料自查</a></p>}
             <MaterialConsistencyResults
               checks={currentExecution.metadata?.materialConsistency || []}
               task={taskForConfirmation}
             />
             <div className={`${styles.summaryCard} mb-5`} aria-label="自查结论">
               <h3 className={styles.headline}>
-                {attentionCount} 项需要处理{" "}
+                {taskForConfirmation?.name === "示例报名材料自检" ? "示例报告 · " : ""}{attentionCount} 项需要处理{" "}
                 <span className={styles.headlineTotal}>
                   · 共 {currentExecution.results.length} 项
                 </span>

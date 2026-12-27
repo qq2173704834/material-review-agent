@@ -240,12 +240,15 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Ne
     }
     const rules = parsedRules.flatMap((parsed) => (parsed.success ? [parsed.data] : []));
     const sources = [task.noticeSource, ...task.supplementalSources];
+    // 只有完整读取或人工确认（text_extracted）的来源才能作为规则依据；
+    // 部分解析、失败解析的识别结果与待审材料都不参与。
+    const usableSources = sources.filter((source) => source.parseStatus === "text_extracted");
     const ruleIds = new Set<string>();
     for (const rule of rules) {
       if (
         (rule.additionalSources ?? []).some(
           (citation) =>
-            !sources.some(
+            !usableSources.some(
               (source) =>
                 source.id === citation.sourceId &&
                 source.version === citation.sourceVersion &&
@@ -266,12 +269,12 @@ export async function PATCH(request: Request, context: RouteContext): Promise<Ne
         );
       }
       if (
-        !sources.some(
+        !usableSources.some(
           (source) =>
             source.id === rule.source.sourceId && source.version === rule.source.sourceVersion,
         ) ||
         ruleIds.has(rule.id) ||
-        !sources.some((source) => {
+        !usableSources.some((source) => {
           if (source.id !== rule.source.sourceId) return false;
           const segment = source.segments.find(
             (candidate) => candidate.paragraphIndex === rule.source.paragraphIndex,

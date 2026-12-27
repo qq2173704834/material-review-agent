@@ -8,11 +8,12 @@ import { LearningActions, LearningPreferences } from "@/components/learning-acti
 import { sessionAccount } from "@/lib/server/account-auth";
 import { learningRecommendations } from "@/lib/server/learning-store";
 import { studentGoals, portalPreferences } from "@/lib/server/student-goals";
-import { CATEGORY_LABELS } from "@/domain/exam-catalog";
+import { CATEGORY_LABELS, EXAM_CATEGORIES } from "@/domain/exam-catalog";
 import type { ReactElement } from "react";
 import { ResourceCover } from "@/components/resource-cover";
 import { normalizeSearchFilters } from "@/lib/search-filters";
 import { ArrowRight, BookOpen } from "lucide-react";
+import searchStyles from "@/components/exams/exam-center.module.css";
 import cardStyles from "@/components/learning/learning-shelf.module.css";
 import styles from "./learn.module.css";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,10 @@ export default async function Learn({
   const available = invalid
     ? []
     : learningRecommendations(account.id, goal?.id, filters.hidden === "1");
+  const categories = new Set(available.map((item) => item.content.category));
+  const selectedCategory = EXAM_CATEGORIES.find(([id]) => id === filters.category)?.[0];
+  if (selectedCategory) categories.add(selectedCategory);
+  const relatedCategory = selectedCategory ?? goal?.category;
   const extra: SearchField[] = [
     { name: "saved", label: "只看收藏", checkbox: true },
     { name: "hidden", label: "包含隐藏资料", checkbox: true },
@@ -43,20 +48,18 @@ export default async function Learn({
     if (values.length || filters[name])
       extra.unshift({ name, label, options: values.map((value) => ({ value, label: value })) });
   }
-  const resources = invalid
-    ? []
-    : learningRecommendations(account.id, goal?.id, filters.hidden === "1").filter(
-        (item) =>
-          (!filters.q ||
-            (item.content.title + item.content.text)
-              .toLowerCase()
-              .includes(filters.q.slice(0, 100).toLowerCase())) &&
-          (!filters.category || item.content.category === filters.category) &&
-          (!filters.format || item.content.format === filters.format) &&
-          (!filters.stage || item.content.studyStage === filters.stage) &&
-          (!filters.subject || item.content.subject.includes(filters.subject.slice(0, 120))) &&
-          (filters.saved !== "1" || item.saved),
-      );
+  const resources = available.filter(
+    (item) =>
+      (!filters.q ||
+        (item.content.title + item.content.text)
+          .toLowerCase()
+          .includes(filters.q.slice(0, 100).toLowerCase())) &&
+      (!filters.category || item.content.category === filters.category) &&
+      (!filters.format || item.content.format === filters.format) &&
+      (!filters.stage || item.content.studyStage === filters.stage) &&
+      (!filters.subject || item.content.subject.includes(filters.subject.slice(0, 120))) &&
+      (filters.saved !== "1" || item.saved),
+  );
   const page = Math.max(
     1,
     Math.min(Number.parseInt(filters.page ?? "1") || 1, Math.ceil(resources.length / 12) || 1),
@@ -117,7 +120,7 @@ export default async function Learn({
           </Link>
         </nav>
         <BrowsePosition identity={account.id} />
-        <div className={styles.controls}>
+        <div className={`${styles.controls} ${searchStyles.examSearchPage}`}>
           <SearchFilters
             path="/learn"
             filters={filters}
@@ -134,7 +137,7 @@ export default async function Learn({
               {
                 name: "category",
                 label: "考试 / 方向",
-                options: [...new Set(available.map((item) => item.content.category))].map((id) => ({
+                options: [...categories].map((id) => ({
                   value: id,
                   label: CATEGORY_LABELS[id] || id,
                 })),
@@ -155,12 +158,32 @@ export default async function Learn({
         </div>
         {invalid && <p role="alert">考试目标不存在，请重新选择。</p>}
         <p role="status" className={styles.resultCount}>
-          共{resources.length}条资源 · 第{page}页
+          共{resources.length}条资源{resources.length > 0 && ` · 第${page}页`}
         </p>
         {!resources.length && (
           <WhaleEmptyState
             message={filters.saved === "1" ? "还没有符合条件的收藏" : "暂时没有匹配资料"}
           >
+            {!invalid && relatedCategory && (
+              <div className="mb-3 flex flex-col items-center gap-2">
+                {(goal ||
+                  filters.q ||
+                  filters.subject ||
+                  filters.format ||
+                  filters.stage ||
+                  filters.saved === "1") && (
+                  <Link href={`/learn?category=${relatedCategory}`} className="button-secondary">
+                    只按考试类别查找
+                  </Link>
+                )}
+                <Link
+                  href={`/exams?category=${relatedCategory}#exam-directory`}
+                  className="inline-flex min-h-11 items-center underline"
+                >
+                  查看{CATEGORY_LABELS[relatedCategory]}报考信息
+                </Link>
+              </div>
+            )}
             <Link href="/learn" className="button-primary">
               清除筛选
             </Link>
@@ -219,10 +242,12 @@ export default async function Learn({
             </article>
           ))}
         </div>
-        <nav aria-label="学习资料分页" className={styles.pagination}>
-          {page > 1 && <Link href={pageUrl(page - 1)}>上一页</Link>}
-          {page * 12 < resources.length && <Link href={pageUrl(page + 1)}>下一页</Link>}
-        </nav>
+        {resources.length > 12 && (
+          <nav aria-label="学习资料分页" className={styles.pagination}>
+            {page > 1 && <Link href={pageUrl(page - 1)}>上一页</Link>}
+            {page * 12 < resources.length && <Link href={pageUrl(page + 1)}>下一页</Link>}
+          </nav>
+        )}
       </div>
     </AppShell>
   );

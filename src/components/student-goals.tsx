@@ -5,13 +5,27 @@ import { useEffect, useRef, useState } from "react";
 import { notifyScheduleChanged } from "@/components/schedule-refresh";
 import type { ScheduleNode } from "@/lib/schedule";
 import { formatScheduleTime, missingScheduleDateLabel } from "@/lib/schedule";
-import { Plus, Minus, LoaderCircle, Check, Target } from "lucide-react";
+import { Dialog, DropdownMenu } from "radix-ui";
+import { Plus, CheckCircle2, Target, ArrowRight, MoreHorizontal, AlertCircle } from "lucide-react";
 import type { ReactElement } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { EXAM_CATEGORIES, EXAM_GROUPS, EXAM_REGIONS, CATEGORY_LABELS } from "@/domain/exam-catalog";
 import type { StudentGoal } from "@/domain/student-goal";
 import type { ExamNotice } from "@/lib/server/exam-store";
+import styles from "./student-goals.module.css";
+
+const RECEIPT_KEY = "goals-save-receipt";
+const RECEIPT_TTL_MS = 3000;
+
+function mergeGoal(rows: StudentGoal[], saved: StudentGoal, isNew: boolean): StudentGoal[] {
+  const without = rows.filter((item) => item.id !== saved.id);
+  if (!isNew && rows.some((item) => item.id === saved.id)) {
+    return rows.map((item) => (item.id === saved.id ? saved : item));
+  }
+  return isNew ? [saved, ...without] : without;
+}
+
 export function StudentGoals({
   goals,
   notices,
@@ -29,70 +43,115 @@ export function StudentGoals({
   newCategory?: string;
   noticeId?: string;
 }): ReactElement {
-  const router = useRouter(),
-    [editing, setEditing] = useState<StudentGoal | null>(
-      goals.find((goal) => goal.id === editingGoalId) ?? null,
-    ),
-    [message, setMessage] = useState(""),
-    [busy, setBusy] = useState(false),
-    [failed, setFailed] = useState(false);
-  const editor = useRef<HTMLDetailsElement>(null),
-    saving = useRef(false);
-  // 成功反馈短暂显示后收起；错误反馈保留，便于用户查看和重试。
-  useEffect(() => {
-    if (!message || failed) return;
-    const timer = setTimeout(() => setMessage(""), 2200);
-    return () => clearTimeout(timer);
-  }, [message, failed]);
-  useEffect(() => {
-    if (editing) {
-      editor.current?.scrollIntoView({ block: "center", behavior: "instant" });
-      editor.current?.querySelector<HTMLInputElement>("input[name=edition]")?.focus();
-    }
-  }, [editing]);
-  const selected = notices.find((item) => item.id === noticeId);
-  const [category, setCategory] = useState(
-    editing?.category ?? newCategory ?? selected?.content.category ?? "cet4",
+  const router = useRouter();
+  const [rows, setRows] = useState<StudentGoal[]>(goals);
+  const [editing, setEditing] = useState<StudentGoal | null>(
+    goals.find((goal) => goal.id === editingGoalId) ?? null,
   );
-  async function save(form: HTMLFormElement): Promise<void> {
-    if (saving.current) return;
-    saving.current = true;
-    setBusy(true);
-    setMessage("");
-    setFailed(false);
-    const values = Object.fromEntries(new FormData(form));
-    try {
-      const response = await fetch("/api/goals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: editing?.id,
-          goal: {
-            ...values,
-            minutesPerDay: Number(values.minutesPerDay ?? 0),
-            formats: new FormData(form).getAll("formats"),
-            ...(values.noticeId ? {} : { noticeId: undefined }),
-          },
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error);
-      setMessage("考试目标已保存。");
-      setEditing(null);
-      // 目标会改变日程投影，保存成功后同时通知日程视图并刷新当前服务端数据。
-      notifyScheduleChanged();
-      if (editingGoalId && returnTo) router.replace(returnTo);
-      router.refresh();
-    } catch (error) {
-      setFailed(true);
-      setMessage(error instanceof Error ? error.message : "保存失败，请重试。");
-    } finally {
-      saving.current = false;
-      setBusy(false);
+  const [editorOpen, setEditorOpen] = useState(!!(newCategory || noticeId || editingGoalId));
+  const [editorDirty, setEditorDirty] = useState(false);
+  const [toast, setToast] = useState<{ text: string; error: boolean } | null>(null);
+  const [pendingReturn, setPendingReturn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [archiveBusy, setArchiveBusy] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [archiveError, setArchiveError] = useState("");
+  const [detailGoal, setDetailGoal] = useState<StudentGoal | null>(null);
+  const [archiveGoalTarget, setArchiveGoalTarget] = useState<StudentGoal | null>(null);
+  const [compact, setCompact] = useState(false);
+  const [narrow, setNarrow] = useState(false);
+  const editor = useRef<HTMLDetailsElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const saving = useRef(false);
+  const mutationSeq = useRef(0);
+  const pendingSync = useRef(false);
+  const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [category, setCategory] = useState(
+    editing?.category ??
+      newCategory ??
+      notices.find((item) => item.id === noticeId)?.content.category ??
+      "cet4",
+  );
+
+  function showToast(text: string, error = false): void {
+    setToast({ text, error });
+    if (typeof window !== "undefined") {
+      try {
+        window.sessionStorage.setItem(RECEIPT_KEY, JSON.stringify({ text, error, at: Date.now() }));
+      } catch {
+        /* Session storage is optional for cross-page receipts. */
+      }
     }
   }
-  const current = goals.find((goal) => goal.state === "active") ?? goals[0];
-  const others = current ? goals.filter((goal) => goal.id !== current.id) : [];
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const raw = window.sessionStorage.getItem(RECEIPT_KEY);
+        window.sessionStorage.removeItem(RECEIPT_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw) as { text?: string; error?: boolean; at?: number };
+        if (
+          typeof parsed.text === "string" &&
+          typeof parsed.at === "number" &&
+          Date.now() - parsed.at < RECEIPT_TTL_MS
+        ) {
+          setToast({ text: parsed.text, error: !!parsed.error });
+        }
+      } catch {
+        /* Ignore malformed receipts. */
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!toast || toast.error) return;
+    const timer = setTimeout(() => setToast(null), RECEIPT_TTL_MS);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(
+    () => () => {
+      if (returnTimer.current) clearTimeout(returnTimer.current);
+    },
+    [],
+  );
+
+  useEffect(() => {
+    if (pendingSync.current) return;
+    setRows(goals);
+  }, [goals]);
+
+  useEffect(() => {
+    const element = list.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver((entries) => {
+      const width = entries[0]?.contentRect.width ?? 0;
+      setCompact(width < 600);
+      setNarrow(width < 244);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [rows.length]);
+
+  useEffect(() => {
+    if (!pendingReturn || !returnTo) return;
+    returnTimer.current = setTimeout(() => {
+      router.replace(returnTo);
+    }, RECEIPT_TTL_MS);
+    return () => {
+      if (returnTimer.current) clearTimeout(returnTimer.current);
+    };
+  }, [pendingReturn, returnTo, router]);
+
+  useEffect(() => {
+    if (!editing) return;
+    editor.current?.scrollIntoView({ block: "center", behavior: "instant" });
+    editor.current?.querySelector<HTMLInputElement>("input[name=edition]")?.focus();
+  }, [editing]);
+
+  const selected = notices.find((item) => item.id === noticeId);
   const stateLabel = (state: StudentGoal["state"]): string =>
     state === "active" ? "备考中" : state === "paused" ? "已暂停" : "已归档";
   const dateText = (goal: StudentGoal): string => {
@@ -105,10 +164,141 @@ export function StudentGoals({
     if (node) return missingScheduleDateLabel(node);
     return goal.edition === "待确认考期" ? "尚未选择考期" : "考试日期未收录";
   };
-  const archiveGoal = async (goal: StudentGoal): Promise<void> => {
+  const goalName = (goal: StudentGoal): string => {
+    const label = CATEGORY_LABELS[goal.category] ?? goal.category;
+    const edition = goal.edition && goal.edition !== "待确认考期" ? ` · ${goal.edition}` : "";
+    const subject = goal.subject ? ` · ${goal.subject}` : "";
+    return goal.edition && goal.edition !== "待确认考期"
+      ? `${label}${edition}${subject}`
+      : `${label}${subject}`;
+  };
+  const metaText = (goal: StudentGoal): string => {
+    const parts: string[] = [];
+    if (goal.state !== "active") parts.push(stateLabel(goal.state));
+    if (goal.region) parts.push(goal.region);
+    if (goal.studyStage) parts.push(goal.studyStage);
+    parts.push(goal.minutesPerDay > 0 ? `每天 ${goal.minutesPerDay} 分钟` : "每日时长未设置");
+    const date = dateText(goal);
+    parts.push(
+      date === "尚未选择考期" || date === "尚未关联考试公告" || date === "考试日期未收录"
+        ? "考期待确认"
+        : date,
+    );
+    return parts.join(" · ");
+  };
+  async function syncAuthoritative(seq: number, savedId: string): Promise<boolean> {
+    try {
+      const response = await fetch("/api/goals", { cache: "no-store" });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(result.goals)) return false;
+      const list = result.goals as StudentGoal[];
+      if (seq !== mutationSeq.current || !list.some((item) => item.id === savedId)) return false;
+      setRows(list);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async function save(form: HTMLFormElement): Promise<void> {
+    if (saving.current) return;
+    saving.current = true;
+    const seq = ++mutationSeq.current;
+    pendingSync.current = true;
     setBusy(true);
-    setFailed(false);
-    setMessage("");
+    setToast(null);
+    setSubmitError("");
+    const formData = new FormData(form);
+    const values = Object.fromEntries(formData);
+    const isNew = !editing?.id;
+    try {
+      const response = await fetch("/api/goals", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: editing?.id,
+          goal: {
+            ...values,
+            minutesPerDay: Number(values.minutesPerDay ?? 0),
+            formats: formData.getAll("formats"),
+            ...(values.noticeId ? {} : { noticeId: undefined }),
+          },
+        }),
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        if (response.status === 401) throw new Error("登录已失效，请重新登录。");
+        throw new Error(result.error || "未能确认保存结果，请核对后重试。");
+      }
+      const saved = result?.goal as StudentGoal | undefined;
+      if (!saved || typeof saved.id !== "string") {
+        // Never replay a non-idempotent POST; reconcile against the authoritative list first.
+        const reconcile = await fetch("/api/goals", { cache: "no-store" });
+        const reconciled = await reconcile.json().catch(() => ({}));
+        const list = Array.isArray(reconciled.goals) ? (reconciled.goals as StudentGoal[]) : [];
+        const match = list.find(
+          (item) =>
+            item.category === values.category &&
+            item.edition === values.edition &&
+            item.region === values.region,
+        );
+        if (match && seq === mutationSeq.current) {
+          setRows(list);
+          setEditing(null);
+          setEditorOpen(false);
+          setEditorDirty(false);
+          showToast("考试目标已保存");
+          return;
+        }
+        throw new Error("未能确认保存结果，请核对后重试。");
+      }
+      if (seq !== mutationSeq.current) return;
+      setRows((previous) => mergeGoal(previous, saved, isNew));
+      notifyScheduleChanged();
+      router.refresh();
+      const synced = await syncAuthoritative(seq, saved.id);
+      if (seq !== mutationSeq.current) return;
+      if (!synced) {
+        setSubmitError("已保存，列表同步失败，重试同步");
+        showToast("已保存，列表同步失败，重试同步", true);
+      } else {
+        showToast("考试目标已保存");
+      }
+      setEditing(null);
+      setEditorOpen(false);
+      setEditorDirty(false);
+      if (editingGoalId && returnTo) {
+        setPendingReturn(true);
+      } else {
+        requestAnimationFrame(() => {
+          document.getElementById(`goal-title-${saved.id}`)?.focus();
+        });
+      }
+    } catch (error) {
+      if (seq !== mutationSeq.current) return;
+      setSubmitError(error instanceof Error ? error.message : "未能确认保存结果，请核对后重试。");
+    } finally {
+      if (seq === mutationSeq.current) {
+        saving.current = false;
+        pendingSync.current = false;
+        setBusy(false);
+      }
+    }
+  }
+  const startEdit = (goal: StudentGoal): void => {
+    if (editorDirty && !window.confirm("放弃当前未保存的修改？")) return;
+    setEditing(goal);
+    setCategory(goal.category);
+    setEditorOpen(true);
+    setSubmitError("");
+  };
+  async function archiveGoal(goal: StudentGoal): Promise<void> {
+    if (saving.current || archiveBusy) return;
+    saving.current = true;
+    setArchiveBusy(true);
+    const seq = ++mutationSeq.current;
+    pendingSync.current = true;
+    setBusy(true);
+    setArchiveError("");
     try {
       const response = await fetch("/api/goals", {
         method: "POST",
@@ -132,44 +322,75 @@ export function StudentGoals({
           },
         }),
       });
-      if (!response.ok) throw new Error("归档失败");
+      if (!response.ok) throw new Error("归档失败，请重试。");
+      const result = await response.json().catch(() => ({}));
+      if (seq !== mutationSeq.current) return;
+      if (result?.goal?.id)
+        setRows((previous) => mergeGoal(previous, result.goal as StudentGoal, false));
       notifyScheduleChanged();
       router.refresh();
-      setMessage("目标已归档，学习记录与材料任务已保留。");
-    } catch {
-      setFailed(true);
-      setMessage("归档失败，请重试。");
+      await syncAuthoritative(seq, goal.id);
+      setArchiveGoalTarget(null);
+      showToast("目标已归档，学习记录与材料任务已保留。");
+      requestAnimationFrame(() => {
+        document.getElementById(`goal-record-${goal.id}`)?.focus();
+      });
+    } catch (error) {
+      if (seq !== mutationSeq.current) return;
+      setArchiveError(error instanceof Error ? error.message : "归档失败，请重试。");
     } finally {
-      setBusy(false);
+      if (seq === mutationSeq.current) {
+        saving.current = false;
+        setArchiveBusy(false);
+        pendingSync.current = false;
+        setBusy(false);
+      }
     }
-  };
-  const goalName = (goal: StudentGoal): string => {
-    const label = CATEGORY_LABELS[goal.category] ?? goal.category;
-    return goal.edition && goal.edition !== "待确认考期" ? `${label} · ${goal.edition}` : label;
-  };
+  }
+  const goalTitle = (goal: StudentGoal): string => goalName(goal);
+  const moreLabel = "更多操作";
+
   return (
-    <section id="goals" className="surface goals-panel">
-      <div className="goals-head">
-        <div>
-          <h2 className="goals-title">我的考试目标</h2>
-          <p className="goals-sub">
-            {goals.length
-              ? `共 ${goals.length} 个目标，优先展示正在备考的目标`
-              : "选一门想准备的考试，开始安排路线与任务"}
-          </p>
-        </div>
+    <section id="goals" className={`surface goals-panel ${styles.goalsRoot}`}>
+      <header className={styles.head}>
+        <h2 className={styles.title}>我的考试目标</h2>
+        <span className={styles.count} data-testid="goals-count">
+          共 {rows.length} 个目标
+        </span>
+      </header>
+      <div
+        className={styles.statusSlot}
+        role="status"
+        aria-live="polite"
+        data-visible={toast && !toast.error ? "true" : "false"}
+      >
+        {toast && !toast.error && (
+          <>
+            <CheckCircle2 size={18} aria-hidden="true" />
+            <span>{toast.text}</span>
+            {pendingReturn && returnTo && (
+              <button
+                type="button"
+                className={styles.returnNow}
+                onClick={() => router.replace(returnTo)}
+              >
+                立即返回
+              </button>
+            )}
+          </>
+        )}
       </div>
-      {!goals.length && (
+      {!rows.length && (
         <div className="goals-empty">
           <WhaleEmptyState message="还没有考试目标，选一门想准备的考试吧。">
             <button
               type="button"
               className="button-primary"
               onClick={() => {
-                if (editor.current) {
-                  editor.current.open = true;
-                  editor.current.querySelector("select")?.focus();
-                }
+                setEditorOpen(true);
+                requestAnimationFrame(() =>
+                  editor.current?.querySelector<HTMLSelectElement>("select")?.focus(),
+                );
               }}
             >
               选择考试目标
@@ -177,124 +398,123 @@ export function StudentGoals({
           </WhaleEmptyState>
         </div>
       )}
-      {current && (
-        <article className="goal-current">
-          <span className="goal-current-icon" aria-hidden="true">
-            <Target size={24} strokeWidth={1.8} />
-          </span>
-          <div className="goal-current-main">
-            <h3 className="goal-current-name">{goalName(current)}</h3>
-            <p className="goal-current-meta">
-              {current.region} · {current.edition} · {stateLabel(current.state)}
-            </p>
-            <p className="goal-current-line">
-              {current.studyStage} ·{" "}
-              {current.minutesPerDay
-                ? `每天学习 ${current.minutesPerDay} 分钟`
-                : "每日学习时长未设置"}{" "}
-              · {dateText(current)}
-            </p>
-            <p className="goal-current-progress">{current.progress || "暂无个人进度记录"}</p>
-            <div className="goal-current-actions">
-              <Link className="button-secondary" href={`/me/schedule?goal=${current.id}`}>
-                查看相关日程
-              </Link>
-              <Link className="button-secondary" href={`/learn?goal=${current.id}`}>
-                目标学习资源
-              </Link>
-              <Link className="button-secondary" href={`/me/goals/${current.id}`}>
-                检查报名材料
-              </Link>
-              <button
-                type="button"
-                className="button-secondary"
-                disabled={busy}
-                onClick={() => {
-                  setEditing(current);
-                  setCategory(current.category);
-                }}
-              >
-                编辑目标
-              </button>
-            </div>
-            <details className="goal-archive">
-              <summary className="goal-summary">
-                <Minus size={16} aria-hidden="true" />
-                归档目标
-              </summary>
-              <p>
-                归档后停止提醒，练习、错题、材料与收藏继续保留。删除目标后，练习和错题仍可在专项练习中查看。
-              </p>
-              <button
-                disabled={busy}
-                className="goal-archive-button"
-                onClick={() => void archiveGoal(current)}
-              >
-                确认归档此目标
-              </button>
-            </details>
-          </div>
-          <div className="goal-current-side">
-            <Link
-              className="button-primary goal-current-main-action"
-              href={`/me/preparation?goal=${current.id}`}
-            >
-              继续准备 →
-            </Link>
-            <Link className="goal-quiet-link" href={`/me/records?goal=${current.id}`}>
-              查看学习记录
-            </Link>
-          </div>
-        </article>
-      )}
-      {others.length > 0 && (
-        <div className="goals-others">
-          <h3 className="goals-list-title">其他目标</h3>
-          <ul className="goal-list">
-            {others.map((goal) => (
-              <li key={goal.id} className="goal-row">
-                <span className="goal-row-icon" aria-hidden="true">
-                  <Target size={20} strokeWidth={1.8} />
-                </span>
-                <div className="goal-row-main">
-                  <h4 className="goal-row-name">{goalName(goal)}</h4>
-                  <p className="goal-row-meta">
-                    {goal.region} · {goal.edition} · {stateLabel(goal.state)} · {goal.studyStage}
-                    {goal.minutesPerDay ? ` · 每天 ${goal.minutesPerDay} 分钟` : ""}
-                  </p>
-                </div>
-                <div className="goal-row-actions">
-                  <Link
-                    className="goal-row-link"
-                    href={
-                      goal.state === "archived"
-                        ? `/me/records?goal=${goal.id}`
-                        : `/me/preparation?goal=${goal.id}`
-                    }
-                  >
-                    {goal.state === "archived" ? "查看记录" : "继续准备"}
-                  </Link>
-                  <button
-                    type="button"
-                    className="goal-row-edit"
-                    disabled={busy}
-                    onClick={() => {
-                      setEditing(goal);
-                      setCategory(goal.category);
-                    }}
-                  >
-                    编辑目标
-                  </button>
-                </div>
+      {rows.length > 0 && (
+        <ul
+          ref={list}
+          className={styles.list}
+          data-compact={compact ? "true" : "false"}
+          data-narrow={narrow ? "true" : "false"}
+        >
+          {rows.map((goal) => {
+            const name = goalTitle(goal);
+            const encoded = encodeURIComponent(goal.id);
+            const primaryHref =
+              goal.state === "archived"
+                ? `/me/records?goal=${encoded}`
+                : `/me/preparation?goal=${encoded}`;
+            const primaryLabel = goal.state === "archived" ? "查看记录" : "继续准备";
+            return (
+              <li key={goal.id} className={styles.listItem}>
+                <article className={styles.row} aria-labelledby={`goal-title-${goal.id}`}>
+                  <span className={styles.icon} aria-hidden="true">
+                    <Target size={18} strokeWidth={1.8} />
+                  </span>
+                  <div className={styles.copy}>
+                    <h3
+                      id={`goal-title-${goal.id}`}
+                      className={styles.name}
+                      tabIndex={-1}
+                      title={name}
+                    >
+                      {name}
+                    </h3>
+                    <p className={styles.meta} title={metaText(goal)}>
+                      {metaText(goal)}
+                    </p>
+                  </div>
+                  <div className={styles.actions}>
+                    <Link
+                      className={styles.primaryAction}
+                      href={primaryHref}
+                      id={`goal-record-${goal.id}`}
+                      aria-label={`${primaryLabel} ${name}`}
+                    >
+                      {primaryLabel}
+                      <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                    <button
+                      type="button"
+                      className={styles.editAction}
+                      disabled={busy}
+                      aria-label={`编辑目标 ${name}`}
+                      onClick={() => startEdit(goal)}
+                    >
+                      编辑目标
+                    </button>
+                    <DropdownMenu.Root>
+                      <DropdownMenu.Trigger
+                        className={styles.moreAction}
+                        aria-label={`${moreLabel} ${name}`}
+                      >
+                        <MoreHorizontal size={18} aria-hidden="true" />
+                      </DropdownMenu.Trigger>
+                      <DropdownMenu.Portal>
+                        <DropdownMenu.Content
+                          className={styles.menu}
+                          sideOffset={6}
+                          align="end"
+                          collisionPadding={12}
+                        >
+                          <DropdownMenu.Item
+                            className={styles.menuItem}
+                            onSelect={() => setDetailGoal(goal)}
+                          >
+                            查看目标详情
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item className={styles.menuItem} asChild>
+                            <Link href={`/me/schedule?goal=${encoded}`}>查看相关日程</Link>
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item className={styles.menuItem} asChild>
+                            <Link href={`/learn?goal=${encoded}`}>目标学习资源</Link>
+                          </DropdownMenu.Item>
+                          <DropdownMenu.Item className={styles.menuItem} asChild>
+                            <Link href={`/me/goals/${goal.id}`}>检查报名材料</Link>
+                          </DropdownMenu.Item>
+                          {goal.state !== "archived" && (
+                            <DropdownMenu.Item className={styles.menuItem} asChild>
+                              <Link href={`/me/records?goal=${encoded}`}>查看学习记录</Link>
+                            </DropdownMenu.Item>
+                          )}
+                          {goal.state !== "archived" && (
+                            <>
+                              <DropdownMenu.Separator className={styles.menuSep} />
+                              <DropdownMenu.Item
+                                className={styles.menuItem}
+                                disabled={busy}
+                                onSelect={() => {
+                                  setArchiveError("");
+                                  setArchiveGoalTarget(goal);
+                                }}
+                              >
+                                归档目标
+                              </DropdownMenu.Item>
+                            </>
+                          )}
+                        </DropdownMenu.Content>
+                      </DropdownMenu.Portal>
+                    </DropdownMenu.Root>
+                  </div>
+                </article>
               </li>
-            ))}
-          </ul>
-        </div>
+            );
+          })}
+        </ul>
       )}
       <details
         id="goal-editor"
         ref={editor}
-        open={!!(newCategory || noticeId || editing)}
+        open={editorOpen}
+        onToggle={(event) => setEditorOpen(event.currentTarget.open)}
         className="goal-editor"
       >
         <summary className="goal-summary goal-editor-summary">
@@ -307,6 +527,7 @@ export function StudentGoals({
             event.preventDefault();
             void save(event.currentTarget);
           }}
+          onInput={() => setEditorDirty(true)}
           className="mt-5 grid gap-4 sm:grid-cols-2"
         >
           <label>
@@ -472,31 +693,101 @@ export function StudentGoals({
               className="mt-1 w-full rounded border p-2"
             />
           </label>
-          <div className="flex items-center gap-4">
-            <button
-              disabled={busy}
-              className="rounded bg-primary px-4 py-2 text-primary-foreground"
-            >
+          <div className={styles.submitRow}>
+            <button disabled={busy} className={styles.submitButton}>
               {busy ? "保存中…" : "保存目标"}
             </button>
             {editing && (
-              <button type="button" onClick={() => setEditing(null)} className="underline">
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing(null);
+                  setEditorOpen(false);
+                  setEditorDirty(false);
+                  setSubmitError("");
+                }}
+                className={styles.cancelEdit}
+              >
                 取消编辑
               </button>
+            )}
+            {submitError && (
+              <p role="alert" className={styles.submitError}>
+                <AlertCircle size={16} aria-hidden="true" /> {submitError}
+              </p>
             )}
           </div>
         </form>
       </details>
-      {(busy || message) && (
-        <div className="save-toast" role={failed ? "alert" : "status"} aria-live="polite">
-          {busy ? (
-            <LoaderCircle size={17} className="animate-spin" />
-          ) : !failed ? (
-            <Check size={17} />
-          ) : null}
-          {busy ? "保存中…" : message}
-        </div>
-      )}
+
+      <Dialog.Root open={!!detailGoal} onOpenChange={(open) => !open && setDetailGoal(null)}>
+        <Dialog.Portal>
+          <Dialog.Overlay className={styles.dialogOverlay} />
+          <Dialog.Content className={styles.dialogContent}>
+            <Dialog.Title className={styles.dialogTitle}>
+              目标详情 · {detailGoal ? goalName(detailGoal) : ""}
+            </Dialog.Title>
+            <Dialog.Description className={styles.dialogBody}>
+              按当前目标记录展示，可用于核对与复制。
+            </Dialog.Description>
+            {detailGoal && (
+              <ul className={styles.dialogList}>
+                <li>考试名称：{goalName(detailGoal)}</li>
+                <li>地区：{detailGoal.region || "未填写"}</li>
+                <li>科目 / 岗位：{detailGoal.subject || "未填写"}</li>
+                <li>考试日期：{dateText(detailGoal)}</li>
+                <li>备考阶段：{detailGoal.studyStage || "未设置"}</li>
+                <li>
+                  每天学习时长：
+                  {detailGoal.minutesPerDay > 0 ? `${detailGoal.minutesPerDay} 分钟` : "未设置"}
+                </li>
+                <li>状态：{stateLabel(detailGoal.state)}</li>
+                <li>个人进度：{detailGoal.progress || "暂无个人进度记录"}</li>
+              </ul>
+            )}
+            <div className={styles.dialogActions}>
+              <Dialog.Close className={styles.dialogCancel}>关闭</Dialog.Close>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
+
+      <Dialog.Root
+        open={!!archiveGoalTarget}
+        onOpenChange={(open) => !open && !busy && setArchiveGoalTarget(null)}
+      >
+        <Dialog.Portal>
+          <Dialog.Overlay className={styles.dialogOverlay} />
+          <Dialog.Content className={styles.dialogContent}>
+            <Dialog.Title className={styles.dialogTitle}>
+              归档「{archiveGoalTarget ? goalName(archiveGoalTarget) : ""}」？
+            </Dialog.Title>
+            <Dialog.Description className={styles.dialogBody}>
+              归档后停止提醒，练习、错题、材料与收藏继续保留。
+            </Dialog.Description>
+            {archiveError && (
+              <p role="alert" className={styles.submitError}>
+                {archiveError}
+              </p>
+            )}
+            <div className={styles.dialogActions}>
+              <Dialog.Close className={styles.dialogCancel} disabled={busy}>
+                取消
+              </Dialog.Close>
+              <button
+                type="button"
+                className={styles.dialogConfirm}
+                disabled={busy}
+                onClick={() => {
+                  if (archiveGoalTarget) void archiveGoal(archiveGoalTarget);
+                }}
+              >
+                {busy ? "归档中…" : "确认归档"}
+              </button>
+            </div>
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
     </section>
   );
 }

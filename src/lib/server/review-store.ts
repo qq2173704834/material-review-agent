@@ -27,6 +27,10 @@ import type {
 import { reviewRuleSetSchema } from "@/domain/review-rule";
 import { classifyMaterial } from "@/lib/material-classification";
 import type { MaterialClassification } from "@/lib/material-classification";
+import {
+  CONFIRMED_RECOGNITION_LOCATION,
+  MANUAL_REQUIREMENT_LOCATION,
+} from "@/lib/review-requirement-source";
 
 import type { ReviewRuleSet } from "@/domain/review-rule";
 
@@ -57,6 +61,8 @@ interface CreateReviewTaskInput {
 
 interface UpdateReviewTaskInput extends CreateReviewTaskInput {
   taskId: string;
+  /** 用户明确手填或确认识别结果：即使文本与旧识别结果相同，也写入新的可用版本。 */
+  noticeManualConfirmed?: boolean;
 }
 
 interface CreateSupplementSourceInput {
@@ -352,6 +358,22 @@ function saveSourceVersion(
   }
 
   return segments;
+}
+
+/** 人工手填或人工确认识别结果时，记录“手工来源”标记到段落位置，便于追溯。 */
+function manualRequirementSegments(
+  originalText: string,
+  location: typeof MANUAL_REQUIREMENT_LOCATION | typeof CONFIRMED_RECOGNITION_LOCATION,
+): RequirementSourceSegment[] {
+  return [...originalText.matchAll(/[^\r\n]+/g)]
+    .filter((match) => match[0].trim().length > 0)
+    .map((match, paragraphIndex) => ({
+      paragraphIndex,
+      text: match[0],
+      startOffset: match.index,
+      endOffset: match.index + match[0].length,
+      location,
+    }));
 }
 
 function createReviewDatabase(databaseDirectory: string): Database.Database {
@@ -1108,12 +1130,14 @@ class ReviewStore {
             id: string;
             version: number;
             original_text: string;
+            parse_status: MaterialParseStatus;
           }
         >(
           `
           SELECT source.id,
                  source_version.version,
-                 source_version.original_text
+                 source_version.original_text,
+                 source_version.parse_status
           FROM requirement_sources AS source
           JOIN requirement_source_versions AS source_version ON source_version.source_id = source.id
           WHERE source.task_id = ? AND source.source_role = 'notice'
@@ -1127,13 +1151,24 @@ class ReviewStore {
         throw new Error("Saved task is missing its notice source");
       }
 
-      if (sourceRow.original_text !== input.noticeText) {
+      const textChanged = sourceRow.original_text !== input.noticeText;
+      const manualConfirmed = input.noticeManualConfirmed === true;
+      if (textChanged || (manualConfirmed && sourceRow.parse_status !== "text_extracted")) {
+        // 用户手填的文本、或人工确认识别结果后采纳的文本，才成为新的有效要求版本；
+        // 版本号递增保留历史，旧规则集随之失效，不会被自动套用。
         saveSourceVersion(
           this.database,
           sourceRow.id,
           sourceRow.version + 1,
           input.noticeText,
           updatedAt,
+          "text_extracted",
+          manualRequirementSegments(
+            input.noticeText,
+            input.noticeText === sourceRow.original_text
+              ? CONFIRMED_RECOGNITION_LOCATION
+              : MANUAL_REQUIREMENT_LOCATION,
+          ),
         );
       }
 
@@ -1399,6 +1434,7 @@ class ReviewStore {
         );
         if (
           !source ||
+          source.parseStatus !== "text_extracted" ||
           source.version !== citation.sourceVersion ||
           !sourceVersions.some(
             (candidate) => candidate.sourceId === source.id && candidate.version === source.version,

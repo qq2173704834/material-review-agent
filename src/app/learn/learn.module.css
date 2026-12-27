@@ -41,7 +41,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  overflow-x: auto;
+  flex-wrap: wrap;
   padding-bottom: 4px;
   border-bottom: 1px solid #e7e2fa;
   scrollbar-width: thin;
@@ -261,7 +261,7 @@
 
 @media (min-width: 1024px) {
   .controls:not(#\#):not(#\#) {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -274,5 +274,13 @@
 @media (prefers-reduced-motion: reduce) {
   .readingPage:not(#\#):not(#\#) {
     animation: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .directionTab:not(#\#):not(#\#) {
+    justify-content: center;
+    flex: 1 0 auto;
+    padding-inline: 8px;
   }
 }

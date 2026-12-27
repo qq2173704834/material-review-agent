@@ -8,6 +8,9 @@ import { studentGoal, studentGoals } from "@/lib/server/student-goals";
 import { learningEntry } from "@/lib/server/learning-store";
 import { practiceHistory } from "@/lib/server/practice-store";
 import { preparationState } from "@/lib/server/preparation-store";
+import { getRetryTrace } from "@/lib/server/retry-trace";
+import { getCoachRetryTarget } from "@/lib/server/coach-evidence-retry";
+import type { CoachRetryTarget } from "@/lib/coach-retry";
 import { requestTime } from "@/lib/server/request-time";
 import type { ReactElement } from "react";
 export const dynamic = "force-dynamic";
@@ -25,18 +28,35 @@ export default async function PracticePage({
     : query.resource
       ? undefined
       : studentGoals(user.id).find((g) => g.state === "active");
-  if ((query.goal && !goal) || (query.resource && !learningEntry(query.resource))) notFound();
+  if (query.goal && !goal && query.retry === undefined) notFound();
+  // 只读确认态：仅校验本人当前目标的未掌握错题与资料，不在这里调用出题或模型。
+  // 错题无效（含无权限、跨目标、跨人、非 uuid）统一回本人错题本，不区分原因。
+  let retryTarget: CoachRetryTarget | null = null;
+  if (query.retry !== undefined) {
+    if (!query.goal || !goal) redirect("/practice");
+    retryTarget = getCoachRetryTarget(user.id, goal.id, query.retry);
+    if (!retryTarget) redirect(`/practice?goal=${encodeURIComponent(goal.id)}`);
+  }
+  if (query.resource && !learningEntry(query.resource)) notFound();
   return (
     <AppShell activePage="learn">
       {goal || query.resource ? (
         <PracticeSession
-          key={goal?.id || query.resource}
+          key={[user.id, goal?.id || query.resource || "practice", retryTarget?.factId].join("/")}
           accountId={user.id}
           goalId={goal?.id}
-          resourceId={query.resource}
-          initialTopic={(query.topic || "").slice(0, 90)}
-          initialCount={/^(?:[1-9]|10)$/.test(query.count || "") ? Number(query.count) : 5}
-          initialHistory={practiceHistory(user.id, goal?.id)}
+          resourceId={retryTarget ? undefined : query.resource}
+          initialTopic={retryTarget ? "" : (query.topic || "").slice(0, 90)}
+          initialCount={
+            retryTarget ? 1 : /^(?:[1-9]|10)$/.test(query.count || "") ? Number(query.count) : 5
+          }
+          initialRetryTarget={retryTarget}
+          retryTrace={
+            retryTarget ? getRetryTrace(user.id, retryTarget.goalId, retryTarget.factId) : undefined
+          }
+          initialHistory={
+            retryTarget ? { mistakes: [], topics: [] } : practiceHistory(user.id, goal?.id)
+          }
           initialDueOnly={query.due === "1"}
           initialNow={now}
           initialStages={goal ? preparationState(user.id, goal.id).stages : []}
